@@ -150,6 +150,21 @@ export const Posts: CollectionConfig = {
         description: "Optional internal path (e.g. /quran/67 or /#/editor)",
       },
     },
+    {
+      name: "newsletterSentAt",
+      type: "date",
+      index: true,
+      access: {
+        create: () => false,
+        update: () => false,
+        read: ({ req }) => req.user?.collection === "admins",
+      },
+      admin: {
+        position: "sidebar",
+        readOnly: true,
+        description: "Auto-stamped once emailed in the Monday weekly newsletter",
+      },
+    },
   ],
   hooks: {
     beforeValidate: [

@@ -24,7 +24,7 @@ describe("Users access", () => {
   }
 
   // Billing & system metadata: admins may read it, nobody may write it.
-  for (const n of ["provider", "billingStatus", "proUntil", "cancelAtPeriodEnd", "lastFridayReminderSentAt"]) {
+  for (const n of ["provider", "billingStatus", "proUntil", "cancelAtPeriodEnd", "lastFridayReminderSentAt", "lastBlogNewsletterSentAt"]) {
     it(`${n} is readable by admins only and writable by nobody`, () => {
       neverWritable(n);
       expect(get(n).access.read(admin)).toBe(true);

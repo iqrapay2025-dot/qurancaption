@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, User } from "lucide-r
 import { SiteHeader } from "@/components/SiteHeader";
 import { SocialLinks } from "@/components/SocialLinks";
 import { BlogRichText } from "@/components/blog/BlogRichText";
+import { NewsletterSubscribeCard } from "@/components/blog/NewsletterSubscribeCard";
 import { getPublishedPostBySlug, getPublishedPostSlugs } from "@/lib/blog/posts";
 import { getCategoryLabel } from "@/lib/blog/utils";
 
@@ -157,6 +158,10 @@ export default async function BlogPostPage({
               </Link>
             </div>
           </aside>
+
+          <div className="mt-8">
+            <NewsletterSubscribeCard source="blog-post" />
+          </div>
         </article>
       </main>
 

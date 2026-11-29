@@ -51,6 +51,8 @@ export const Users: CollectionConfig = {
     { name: 'presets', type: 'json', access: { create: () => false, update: () => false, read: () => false } },
     { name: 'fridayReminderEnabled', type: 'checkbox', defaultValue: false, index: true },
     { name: 'lastFridayReminderSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
+    { name: 'blogNewsletterEnabled', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'lastBlogNewsletterSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
   ],
   versions: false,
 }

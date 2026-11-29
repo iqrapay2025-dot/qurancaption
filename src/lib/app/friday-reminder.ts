@@ -1,6 +1,7 @@
 import "server-only";
 
 import crypto from "node:crypto";
+import { renderEmailSocialLinksHtml } from "./email-templates";
 
 const DEFAULT_SECRET = "aayah-studio-payload-secret-fallback-key-min-32-chars-long";
 
@@ -122,7 +123,10 @@ export function buildFridayReminderEmail(params: {
               }
 
               <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0;" />
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
+              <div style="text-align:center;margin:0 0 12px 0;">
+                ${renderEmailSocialLinksHtml(cleanBase, "light")}
+              </div>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;text-align:center;">
                 You received this because you opted in to Friday reminders on Aayah Studio.
                 <a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#374151;text-decoration:underline;">Unsubscribe in one click</a>
                 or manage preferences in <a href="${escapeHtml(settingsUrl)}" style="color:#374151;text-decoration:underline;">Account Settings</a>.

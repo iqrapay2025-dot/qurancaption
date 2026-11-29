@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { getPayloadClient } from "@/lib/payload";
 import { sendMail } from "@/lib/app/mail";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
+import { renderBillingReminderEmailHtml } from "@/lib/app/email-templates";
 
 const DAY = 86_400_000;
 
@@ -58,10 +59,15 @@ export async function GET(req: Request) {
       if (!(await claimEvent(reminderKey, "billing:reminder"))) continue;
 
       try {
+        const html = renderBillingReminderEmailHtml({
+          expiresOn: fmtDate(proUntil),
+          settingsUrl: `${baseUrl}/#/settings`,
+          name: typeof u.name === "string" ? u.name : null,
+        });
         const sent = await sendMail(
           email,
-          "Your Qurancaption Pro access is expiring soon",
-          `<p>Your Pro access expires on ${fmtDate(proUntil)}.</p><p>You chose pay-each-month, so it won’t renew automatically. <a href="${baseUrl}/#/settings">Pay for next month</a> to keep using Pro.</p>`
+          "Your Aayah Studio Pro access is expiring soon",
+          html
         );
         if (!sent) {
           console.error("[cron] reminder email failed for", u.id);

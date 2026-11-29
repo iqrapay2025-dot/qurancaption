@@ -79,6 +79,8 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
   const [profileMsg, setProfileMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [fridayBusy, setFridayBusy] = useState(false);
   const [fridayMsg, setFridayMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [blogBusy, setBlogBusy] = useState(false);
+  const [blogMsg, setBlogMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [liteMode, setLiteMode] = useState<LiteModePreference>("auto");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -175,6 +177,27 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
       setFridayMsg({
         type: "success",
         text: next ? "Subscribed to Friday reminders." : "Friday reminders turned off.",
+      });
+    }
+  };
+
+  const handleToggleBlogNewsletter = async () => {
+    if (!user) return;
+    const next = !user.blogNewsletterEnabled;
+    setBlogBusy(true);
+    setBlogMsg(null);
+    const res = await appFetch<{ user: AppUser }>("/api/app/account", {
+      method: "PATCH",
+      body: { blogNewsletterEnabled: next },
+    });
+    setBlogBusy(false);
+    if (!res.ok) {
+      setBlogMsg({ type: "error", text: res.error });
+    } else {
+      await refresh();
+      setBlogMsg({
+        type: "success",
+        text: next ? "Subscribed to the weekly Monday Journal newsletter." : "Weekly Journal newsletter turned off.",
       });
     }
   };
@@ -422,6 +445,45 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                   }`}
                 >
                   {fridayBusy ? "Saving…" : user.fridayReminderEnabled ? "Subscribed" : "Subscribe"}
+                </button>
+              </div>
+
+              {blogMsg && (
+                <p
+                  role={blogMsg.type === "error" ? "alert" : "status"}
+                  className={`mt-4 rounded-sm border p-3 text-sm ${
+                    blogMsg.type === "error"
+                      ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+                      : "border-primary/40 bg-primary/10 text-primary"
+                  }`}
+                >
+                  {blogMsg.text}
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-sm border border-border bg-background/60 p-4">
+                <div>
+                  <div className="text-sm font-semibold">Weekly Journal &amp; Guides newsletter</div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Every Monday (7:00 UTC) when new Quran guides are published. One-click unsubscribe anytime.
+                  </p>
+                  {user.emailVerified === false && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                      Please verify your email address so we can deliver weekly Journal emails.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={blogBusy}
+                  onClick={handleToggleBlogNewsletter}
+                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    user.blogNewsletterEnabled
+                      ? "bg-primary text-primary-foreground hover:opacity-90"
+                      : "border border-border bg-card text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {blogBusy ? "Saving…" : user.blogNewsletterEnabled ? "Subscribed" : "Subscribe"}
                 </button>
               </div>
             </section>

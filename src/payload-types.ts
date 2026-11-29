@@ -62,16 +62,16 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_9423C7FC".
+ * via the `definition` "LexicalNodes_29872B0C".
  */
-export type LexicalNodes_9423C7FC =
+export type LexicalNodes_29872B0C =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_9423C7FC>
+  | SerializedParagraphNode<LexicalNodes_29872B0C>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_9423C7FC>
+  | SerializedQuoteNode<LexicalNodes_29872B0C>
   | SerializedRelationshipNode<
       | 'admins'
       | 'folders'
@@ -83,16 +83,17 @@ export type LexicalNodes_9423C7FC =
       | 'usage-projects'
       | 'usage-auto-time'
       | 'posts'
+      | 'newsletter-subscribers'
       | 'payload-kv'
       | 'payload-locked-documents'
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_9423C7FC, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_9423C7FC, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_9423C7FC>
-  | SerializedListItemNode<LexicalNodes_9423C7FC>
-  | SerializedHeadingNode<LexicalNodes_9423C7FC>;
+  | SerializedAutoLinkNode<LexicalNodes_29872B0C, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_29872B0C, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_29872B0C>
+  | SerializedListItemNode<LexicalNodes_29872B0C>
+  | SerializedHeadingNode<LexicalNodes_29872B0C>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -124,6 +125,7 @@ export interface Config {
     'usage-projects': UsageProject;
     'usage-auto-time': UsageAutoTime;
     posts: Post;
+    'newsletter-subscribers': NewsletterSubscriber;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -143,6 +145,7 @@ export interface Config {
     'usage-projects': UsageProjectsSelect<false> | UsageProjectsSelect<true>;
     'usage-auto-time': UsageAutoTimeSelect<false> | UsageAutoTimeSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
+    'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -280,6 +283,8 @@ export interface User {
     | null;
   fridayReminderEnabled?: boolean | null;
   lastFridayReminderSentAt?: string | null;
+  blogNewsletterEnabled?: boolean | null;
+  lastBlogNewsletterSentAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -645,7 +650,7 @@ export interface Post {
   publishedAt?: string | null;
   excerpt: string;
   coverImage?: (number | null) | Media;
-  content: LexicalRichText<LexicalNodes_9423C7FC>;
+  content: LexicalRichText<LexicalNodes_29872B0C>;
   authorName?: string | null;
   /**
    * Auto-estimated from article length if left blank
@@ -659,6 +664,45 @@ export interface Post {
    * Optional internal path (e.g. /quran/67 or /#/editor)
    */
   relatedLinkHref?: string | null;
+  /**
+   * Auto-stamped once emailed in the Monday weekly newsletter
+   */
+  newsletterSentAt?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers".
+ */
+export interface NewsletterSubscriber {
+  id: number;
+  email: string;
+  status: 'pending' | 'active' | 'unsubscribed';
+  source?: ('blog-index' | 'blog-post') | null;
+  confirmTokenHash?: string | null;
+  confirmTokenExpires?: string | null;
+  confirmedAt?: string | null;
+  unsubscribedAt?: string | null;
+  lastNewsletterSentAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -747,6 +791,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'posts';
         value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'newsletter-subscribers';
+        value: number | NewsletterSubscriber;
       } | null);
   globalSlug?: string | null;
   user:
@@ -941,6 +989,8 @@ export interface UsersSelect<T extends boolean = true> {
   presets?: T;
   fridayReminderEnabled?: T;
   lastFridayReminderSentAt?: T;
+  blogNewsletterEnabled?: T;
+  lastBlogNewsletterSentAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1055,6 +1105,25 @@ export interface PostsSelect<T extends boolean = true> {
   readingTimeMinutes?: T;
   relatedLinkLabel?: T;
   relatedLinkHref?: T;
+  newsletterSentAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers_select".
+ */
+export interface NewsletterSubscribersSelect<T extends boolean = true> {
+  email?: T;
+  status?: T;
+  source?: T;
+  confirmTokenHash?: T;
+  confirmTokenExpires?: T;
+  confirmedAt?: T;
+  unsubscribedAt?: T;
+  lastNewsletterSentAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1154,7 +1223,8 @@ export interface CollectionQueryWidget {
       | 'usage-verses'
       | 'usage-projects'
       | 'usage-auto-time'
-      | 'posts';
+      | 'posts'
+      | 'newsletter-subscribers';
     where?:
       | {
           [k: string]: unknown;
@@ -1189,6 +1259,7 @@ export interface ActivityWidget {
           | 'usage-projects'
           | 'usage-auto-time'
           | 'posts'
+          | 'newsletter-subscribers'
         )[]
       | null;
   };

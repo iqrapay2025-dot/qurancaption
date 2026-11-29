@@ -103,23 +103,23 @@ describe("PATCH /api/app/account", () => {
     expect(json.error).toMatch(/too large/i);
   });
 
-  it("updates fridayReminderEnabled when boolean and ignores non-boolean values", async () => {
+  it("updates fridayReminderEnabled and blogNewsletterEnabled when boolean and ignores non-boolean values", async () => {
     (currentUser as any).mockResolvedValue({ id: "u1", email: "a@b.com" });
-    mockPayload.update.mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: true });
-    (userWithPlan as any).mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: true, plan: "free" });
+    mockPayload.update.mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: true, blogNewsletterEnabled: true });
+    (userWithPlan as any).mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: true, blogNewsletterEnabled: true, plan: "free" });
 
-    const resOn = await PATCH(makeReq({ fridayReminderEnabled: true }));
+    const resOn = await PATCH(makeReq({ fridayReminderEnabled: true, blogNewsletterEnabled: true }));
     expect(resOn.status).toBe(200);
     expect(mockPayload.update).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: "users",
         id: "u1",
-        data: { fridayReminderEnabled: true },
+        data: { fridayReminderEnabled: true, blogNewsletterEnabled: true },
       })
     );
 
-    mockPayload.update.mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: false });
-    const resInvalid = await PATCH(makeReq({ fridayReminderEnabled: "yes" }));
+    mockPayload.update.mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: false, blogNewsletterEnabled: false });
+    const resInvalid = await PATCH(makeReq({ fridayReminderEnabled: "yes", blogNewsletterEnabled: 1 }));
     expect(resInvalid.status).toBe(200);
     expect(mockPayload.update).toHaveBeenLastCalledWith(
       expect.objectContaining({

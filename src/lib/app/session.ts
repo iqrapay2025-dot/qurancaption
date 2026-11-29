@@ -30,6 +30,7 @@ export function publicUser(u: User) {
     emailVerifiedAt?: string | null;
     avatarUrl?: string | null;
     fridayReminderEnabled?: boolean | null;
+    blogNewsletterEnabled?: boolean | null;
   };
   return {
     id: u.id,
@@ -38,5 +39,6 @@ export function publicUser(u: User) {
     avatarUrl: raw.avatarUrl ?? (u as any).avatarUrl ?? null,
     emailVerified: raw.emailVerified ?? !!raw.emailVerifiedAt,
     fridayReminderEnabled: Boolean(raw.fridayReminderEnabled),
+    blogNewsletterEnabled: Boolean(raw.blogNewsletterEnabled),
   };
 }
