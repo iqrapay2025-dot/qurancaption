@@ -43,6 +43,7 @@ import {
   CATEGORY_AUDIO_SIZE_ESTIMATES,
 } from "@/lib/adhkar/audio-downloader";
 import { AdhkarAudioProvider, useAdhkarAudio } from "@/lib/adhkar/audio-context";
+import { cachePagesForOffline } from "@/lib/offline/precache-pages";
 import { DhikrCard } from "@/components/adhkar/DhikrCard";
 import { CategoryProgressBar } from "@/components/adhkar/CategoryProgressBar";
 import { AdhkarSettingsDrawer } from "@/components/adhkar/AdhkarSettingsDrawer";
@@ -147,11 +148,14 @@ function CategoryPageContent({
     setAudioDownloadProgress(0);
 
     try {
+      await saveOfflineAdhkar(allItems);
+      setIsOfflineCached(true);
       const result = await downloadCategoryAudio(
         categorySlug,
         allItems,
         (p) => setAudioDownloadProgress(p.percent)
       );
+      cachePagesForOffline([`/adhkar/${categorySlug}`, "/adhkar", "/offline"]);
       setIsAudioOffline(true);
       showToast(`Saved ${result.savedCount} audio recitations offline!`);
     } catch (e: any) {

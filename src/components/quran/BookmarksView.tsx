@@ -29,6 +29,7 @@ import {
 } from "@/lib/library/storage";
 import type { ApiVerse } from "@/lib/quran/types";
 import { DEFAULT_TR1 } from "@/lib/quran/types";
+import { getOfflineSurahContent } from "@/lib/offline/db";
 
 interface SurahGroup {
   surah: number;
@@ -93,12 +94,18 @@ export function BookmarksView() {
         [surahId]: { verses: [], loading: true },
       }));
 
-      fetch(`/api/quran/verses?surah=${surahId}&translations=${DEFAULT_TR1}`)
-        .then((res) => {
+      getOfflineSurahContent(surahId)
+        .then(async (offline) => {
+          if (offline && offline.verses.length > 0) {
+            setSurahData((prev) => ({
+              ...prev,
+              [surahId]: { verses: offline.verses, loading: false },
+            }));
+            return;
+          }
+          const res = await fetch(`/api/quran/verses?surah=${surahId}&translations=${DEFAULT_TR1}`);
           if (!res.ok) throw new Error("Failed to load verses");
-          return res.json();
-        })
-        .then((data) => {
+          const data = await res.json();
           setSurahData((prev) => ({
             ...prev,
             [surahId]: {

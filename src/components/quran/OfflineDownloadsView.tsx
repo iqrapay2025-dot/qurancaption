@@ -10,22 +10,25 @@ import {
   CheckCircle2,
   Play,
   Pause,
-  RotateCcw,
-  AlertTriangle,
   Loader2,
 } from "lucide-react";
 import { useGlobalAudio } from "@/components/audio/GlobalAudioProvider";
+import { OfflineAdhkarSection } from "@/components/offline/OfflineAdhkarSection";
 import {
-  listOfflineDownloads,
+  getOfflineOverview,
   deleteOfflineSurah,
   clearAllOfflineData,
   formatBytes,
+  subscribeOfflineStorage,
   type OfflineDownloadSummary,
 } from "@/lib/offline/db";
 
 export function OfflineDownloadsView() {
   const {
     surah: currentSurah,
+    reciterId: currentReciterId,
+    audioUrl,
+    error: audioError,
     isPlaying: isAudioPlaying,
     play: audioPlay,
     pause: audioPause,
@@ -33,13 +36,18 @@ export function OfflineDownloadsView() {
   } = useGlobalAudio();
 
   const [downloads, setDownloads] = useState<OfflineDownloadSummary[]>([]);
+  const [totalStorage, setTotalStorage] = useState(0);
+  const [adhkarCount, setAdhkarCount] = useState(0);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
 
   const loadDownloads = useCallback(async () => {
     try {
-      const list = await listOfflineDownloads();
-      setDownloads(list);
+      const overview = await getOfflineOverview();
+      setDownloads(overview.downloads);
+      setTotalStorage(overview.storageSummary.totalBytes);
+      setAdhkarCount(overview.storageSummary.adhkarCategoriesCount);
     } catch {
       setDownloads([]);
     } finally {
@@ -49,11 +57,22 @@ export function OfflineDownloadsView() {
 
   useEffect(() => {
     loadDownloads();
+    setIsOnline(navigator.onLine);
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    const unsubStorage = subscribeOfflineStorage(loadDownloads);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      unsubStorage();
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
   }, [loadDownloads]);
 
-  const handleDelete = async (surah: number, reciterId?: number) => {
+  const handleDelete = async (item: OfflineDownloadSummary) => {
     try {
-      await deleteOfflineSurah(surah, reciterId);
+      await deleteOfflineSurah(item.surah, undefined, { deleteMushafPages: item.mushafPages });
       await loadDownloads();
     } catch {}
   };
@@ -65,8 +84,6 @@ export function OfflineDownloadsView() {
       await loadDownloads();
     } catch {}
   };
-
-  const totalStorage = downloads.reduce((acc, d) => acc + d.totalBytes, 0);
 
   if (isInitialLoading) {
     return (
@@ -90,12 +107,13 @@ export function OfflineDownloadsView() {
               Offline Storage: <span className="text-primary">{formatBytes(totalStorage)}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              {downloads.length} {downloads.length === 1 ? "Surah" : "Surahs"} downloaded on this device for offline reading and Muraja&apos;a.
+              {downloads.length} {downloads.length === 1 ? "Surah" : "Surahs"}
+              {adhkarCount > 0 ? ` · ${adhkarCount} Adhkar ${adhkarCount === 1 ? "category" : "categories"}` : ""} downloaded on this device.
             </p>
           </div>
         </div>
 
-        {downloads.length > 0 && (
+        {(downloads.length > 0 || adhkarCount > 0) && (
           <div>
             {confirmClear ? (
               <div className="flex items-center gap-2">
@@ -148,114 +166,147 @@ export function OfflineDownloadsView() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {downloads.map((item) => (
-            <div
-              key={`${item.surah}_${item.reciterId || 0}`}
-              className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-foreground/30 shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="grid size-9 place-items-center rounded-lg bg-muted text-xs font-bold text-foreground">
-                    {item.surah}
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-bold text-foreground">{item.surahName}</h3>
-                    <p className="text-xs text-muted-foreground font-mono">
-                      {item.versesCount} verses · {formatBytes(item.totalBytes)}
-                    </p>
+          {downloads.map((item) => {
+            const readHref = isOnline ? `/quran/${item.surah}` : `/offline/read?surah=${item.surah}`;
+            const mushafPage = item.mushafPages?.[0] || 1;
+            const mushafHref = isOnline ? `/mushaf/${mushafPage}` : `/offline/mushaf?page=${mushafPage}`;
+            const targetReciter = item.reciterId || 123;
+
+            return (
+              <div
+                key={`${item.surah}_${item.reciterId || 0}`}
+                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-foreground/30 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-9 place-items-center rounded-lg bg-muted text-xs font-bold text-foreground">
+                      {item.surah}
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">{item.surahName}</h3>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        {item.versesCount} verses · {formatBytes(item.totalBytes)}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleDelete(item.surah, item.reciterId)}
-                  title="Remove from offline"
-                  aria-label={`Delete download for Surah ${item.surahName}`}
-                  className="rounded-sm p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-
-              {item.reciterName && (
-                <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground bg-muted/50 rounded-md px-2.5 py-1">
-                  <Volume2 size={12} className="text-primary shrink-0" />
-                  <span className="truncate">{item.reciterName}</span>
-                </div>
-              )}
-
-              {item.hasMushaf && (
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gold-dark dark:text-gold bg-gold/10 rounded-md px-2.5 py-1">
-                  <BookOpen size={12} className="text-gold shrink-0" />
-                  <span className="truncate font-medium">
-                    Madani Mushaf (KFGQPC) {item.mushafPages?.length ? `p. ${item.mushafPages[0]}${item.mushafPages.length > 1 ? `–${item.mushafPages[item.mushafPages.length - 1]}` : ""}` : ""}
-                  </span>
-                </div>
-              )}
-
-              <div className="mt-4 flex items-center gap-2 border-t border-border/60 pt-3 flex-wrap">
-                {item.hasText && (
-                  <Link
-                    href={`/quran/${item.surah}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-sm bg-primary py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(item)}
+                    title="Remove from offline"
+                    aria-label={`Delete download for Surah ${item.surahName}`}
+                    className="rounded-sm p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                   >
-                    <BookOpen size={13} /> Read
-                  </Link>
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+
+                {item.reciterName && (
+                  <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground bg-muted/50 rounded-md px-2.5 py-1">
+                    <Volume2 size={12} className="text-primary shrink-0" />
+                    <span className="truncate">{item.reciterName}</span>
+                  </div>
                 )}
-                {item.hasAudio && (() => {
-                  const isThisSurah = currentSurah === item.surah;
-                  const isPlayingThis = isThisSurah && isAudioPlaying;
 
-                  const handleAudio = () => {
-                    if (isPlayingThis) {
-                      audioPause();
-                    } else if (isThisSurah) {
-                      audioPlay();
-                    } else {
-                      audioLoadSurah(item.surah, item.reciterId || 123, { autoplay: true });
-                    }
-                  };
-
-                  return (
-                    <button
-                      type="button"
-                      onClick={handleAudio}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-all ${
-                        isPlayingThis
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : isThisSurah
-                          ? "border border-primary/40 bg-primary/10 text-primary"
-                          : "border border-border bg-card text-foreground hover:bg-muted hover:border-primary/50"
-                      }`}
-                      title={isPlayingThis ? "Pause offline recitation" : "Play offline recitation"}
-                    >
-                      {isPlayingThis ? (
-                        <>
-                          <Pause size={13} className="fill-current" />
-                          <span>Pause</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={13} className="text-primary fill-primary" />
-                          <span>{isThisSurah ? "Resume" : "Play"}</span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })()}
                 {item.hasMushaf && (
-                  <Link
-                    href={`/mushaf/${item.mushafPages?.[0] || 1}`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold-dark dark:text-gold hover:bg-gold/20 transition-colors"
-                  >
-                    <BookOpen size={13} className="text-gold" /> Mushaf
-                  </Link>
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gold-dark dark:text-gold bg-gold/10 rounded-md px-2.5 py-1">
+                    <BookOpen size={12} className="text-gold shrink-0" />
+                    <span className="truncate font-medium">
+                      Madani Mushaf (KFGQPC) {item.mushafPages?.length ? `p. ${item.mushafPages[0]}${item.mushafPages.length > 1 ? `–${item.mushafPages[item.mushafPages.length - 1]}` : ""}` : ""}
+                    </span>
+                  </div>
                 )}
+
+                <div className="mt-4 flex items-center gap-2 border-t border-border/60 pt-3 flex-wrap">
+                  {item.hasText && (
+                    isOnline ? (
+                      <Link
+                        href={readHref}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-sm bg-primary py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+                      >
+                        <BookOpen size={13} /> Read
+                      </Link>
+                    ) : (
+                      <a
+                        href={readHref}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-sm bg-primary py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+                      >
+                        <BookOpen size={13} /> Read
+                      </a>
+                    )
+                  )}
+                  {item.hasAudio && (() => {
+                    const isThisSurah = currentSurah === item.surah;
+                    const isPlayingThis = isThisSurah && isAudioPlaying;
+                    const sameTrackLoaded =
+                      isThisSurah &&
+                      currentReciterId === targetReciter &&
+                      Boolean(audioUrl) &&
+                      !audioError;
+
+                    const handleAudio = () => {
+                      if (isPlayingThis) {
+                        audioPause();
+                      } else if (sameTrackLoaded) {
+                        audioPlay();
+                      } else {
+                        audioLoadSurah(item.surah, targetReciter, { autoplay: true });
+                      }
+                    };
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={handleAudio}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-all ${
+                          isPlayingThis
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : isThisSurah
+                            ? "border border-primary/40 bg-primary/10 text-primary"
+                            : "border border-border bg-card text-foreground hover:bg-muted hover:border-primary/50"
+                        }`}
+                        title={isPlayingThis ? "Pause offline recitation" : "Play offline recitation"}
+                      >
+                        {isPlayingThis ? (
+                          <>
+                            <Pause size={13} className="fill-current" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play size={13} className="text-primary fill-primary" />
+                            <span>{isThisSurah ? "Resume" : "Play"}</span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })()}
+                  {item.hasMushaf && (
+                    isOnline ? (
+                      <Link
+                        href={mushafHref}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold-dark dark:text-gold hover:bg-gold/20 transition-colors"
+                      >
+                        <BookOpen size={13} className="text-gold" /> Mushaf
+                      </Link>
+                    ) : (
+                      <a
+                        href={mushafHref}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold-dark dark:text-gold hover:bg-gold/20 transition-colors"
+                      >
+                        <BookOpen size={13} className="text-gold" /> Mushaf
+                      </a>
+                    )
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
+
+      {/* Downloaded Adhkar & Du'as Section */}
+      <OfflineAdhkarSection onChange={loadDownloads} />
     </div>
   );
 }

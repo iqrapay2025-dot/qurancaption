@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { ThemeSelector, type ThemeMode } from "@/components/shared";
 import type { AdhkarPreferences, ArabicFontChoice } from "@/lib/adhkar/storage";
 import {
+  DEFAULT_REMINDER_SETTINGS,
   loadReminderSettings,
   saveReminderSettings,
   requestBrowserNotificationPermission,
@@ -335,12 +336,14 @@ export function AdhkarSettingsDrawer({
             <button
               type="button"
               onClick={() => {
-                if (confirm("Delete your reminder history, snoozes, and today's tracking data?")) {
+                if (confirm("Delete your reminder settings, history, snoozes, and today's tracking data?")) {
                   try {
+                    localStorage.removeItem("qcs-adhkar-reminder-settings");
                     localStorage.removeItem("qcs-adhkar-dispatched-reminders");
                     localStorage.removeItem("qcs-adhkar-snoozed-reminders");
                     localStorage.removeItem("qcs-adhkar-today-dashboard");
                     localStorage.removeItem("qcs-adhkar-weekly-history");
+                    setReminders(DEFAULT_REMINDER_SETTINGS);
                     alert("Reminder and tracking data deleted successfully.");
                   } catch {}
                 }
@@ -351,7 +354,7 @@ export function AdhkarSettingsDrawer({
                 Delete My Reminder Data
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Clears dispatched reminders, snoozes, and today&apos;s schedule tracking
+                Clears reminder settings, dispatched reminders, snoozes, and today&apos;s schedule tracking
               </div>
             </button>
           </div>

@@ -1,5 +1,188 @@
-import { describe, it, expect } from "vitest";
-import { formatBytes, estimateJsonSize, STORES, DB_VERSION, getAllFromStore } from "./db";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import {
+  formatBytes,
+  estimateJsonSize,
+  STORES,
+  DB_VERSION,
+  getAllFromStore,
+  getReciterAliasIds,
+  saveOfflineFullAudio,
+  getOfflineFullAudio,
+  saveOfflineSurahAudio,
+  getOfflineSurahAudio,
+  saveOfflineMushafPage,
+  getOfflineMushafPage,
+  saveOfflineSurahContent,
+  getOfflineSurahContent,
+  deleteOfflineSurah,
+  saveOfflineAdhkar,
+  getOfflineAdhkar,
+  saveOfflineAdhkarAudio,
+  isAdhkarCategoryAudioOffline,
+  deleteOfflineAdhkarCategoryAudio,
+  deleteOfflineAdhkarCategory,
+  listOfflineAdhkarByCategory,
+} from "./db";
+
+function installMockIndexedDB() {
+  const storesData = new Map<string, Map<IDBValidKey, any>>();
+  const keyPaths = new Map<string, string>();
+
+  const makeReq = <T,>(run: () => T): IDBRequest<T> => {
+    const req: any = { result: undefined, error: null, onsuccess: null, onerror: null };
+    queueMicrotask(() => {
+      try {
+        req.result = run();
+        req.onsuccess?.({ target: req });
+      } catch (e) {
+        req.error = e;
+        req.onerror?.({ target: req });
+      }
+    });
+    return req;
+  };
+
+  const makeStoreApi = (storeName: string, onWriteComplete: () => void) => {
+    if (!storesData.has(storeName)) storesData.set(storeName, new Map());
+    const map = storesData.get(storeName)!;
+    const kp = keyPaths.get(storeName) || "id";
+
+    const api: any = {
+      get: (key: IDBValidKey) => makeReq(() => map.get(key)),
+      put: (val: any) =>
+        makeReq(() => {
+          const k = val[kp];
+          map.set(k, val);
+          onWriteComplete();
+          return k;
+        }),
+      delete: (key: IDBValidKey) =>
+        makeReq(() => {
+          map.delete(key);
+          onWriteComplete();
+          return undefined;
+        }),
+      clear: () =>
+        makeReq(() => {
+          map.clear();
+          onWriteComplete();
+          return undefined;
+        }),
+      getAll: () => makeReq(() => Array.from(map.values())),
+      getAllKeys: () => makeReq(() => Array.from(map.keys())),
+      count: (key?: IDBValidKey) =>
+        makeReq(() => (key !== undefined ? (map.has(key) ? 1 : 0) : map.size)),
+      openCursor: () => {
+        const entries = Array.from(map.entries());
+        let idx = 0;
+        const req: any = { result: null, error: null, onsuccess: null, onerror: null };
+        const step = () => {
+          queueMicrotask(() => {
+            if (idx >= entries.length) {
+              req.result = null;
+              req.onsuccess?.({ target: req });
+              return;
+            }
+            const [k, v] = entries[idx++];
+            const cursor: any = {
+              key: k,
+              value: v,
+              delete: () => {
+                map.delete(k);
+                onWriteComplete();
+              },
+              update: (newVal: any) => {
+                map.set(k, newVal);
+                onWriteComplete();
+              },
+              continue: step,
+            };
+            req.result = cursor;
+            req.onsuccess?.({ target: req });
+          });
+        };
+        step();
+        return req;
+      },
+      index: () => ({
+        count: () => makeReq(() => 0),
+        openCursor: () => api.openCursor(),
+      }),
+      createIndex: () => {},
+    };
+    return api;
+  };
+
+  const dbObj: any = {
+    objectStoreNames: {
+      contains: (name: string) => storesData.has(name),
+    },
+    createObjectStore: (name: string, opts?: { keyPath?: string }) => {
+      if (!storesData.has(name)) storesData.set(name, new Map());
+      if (opts?.keyPath) keyPaths.set(name, opts.keyPath);
+      return makeStoreApi(name, () => {});
+    },
+    transaction: (storeNames: string | string[]) => {
+      const names = Array.isArray(storeNames) ? storeNames : [storeNames];
+      const tx: any = {
+        oncomplete: null,
+        onerror: null,
+        onabort: null,
+        objectStore: (name: string) => makeStoreApi(name, scheduleComplete),
+      };
+      let timer: any = null;
+      const scheduleComplete = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => tx.oncomplete?.(), 5);
+      };
+      // Ensure readonly / empty transactions still settle if no writes occur
+      for (const n of names) {
+        if (!storesData.has(n)) storesData.set(n, new Map());
+      }
+      scheduleComplete();
+      return tx;
+    },
+    close: () => {},
+    onversionchange: null,
+    onclose: null,
+  };
+
+  const mockIndexedDB: any = {
+    open: () => {
+      const req: any = { result: dbObj, error: null, onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
+      queueMicrotask(() => {
+        if (storesData.size === 0) {
+          req.onupgradeneeded?.({ target: req });
+        }
+        req.onsuccess?.({ target: req });
+      });
+      return req;
+    },
+  };
+
+  const origWindow = (globalThis as any).window;
+  const origUrl = (globalThis as any).URL;
+
+  (globalThis as any).window = {
+    indexedDB: mockIndexedDB,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+  };
+
+  if (!origUrl.createObjectURL) {
+    origUrl.createObjectURL = (blob: Blob) => `blob:mock/${blob.size}/${Math.random()}`;
+  }
+
+  return () => {
+    dbObj.onclose?.();
+    if (origWindow === undefined) {
+      delete (globalThis as any).window;
+    } else {
+      (globalThis as any).window = origWindow;
+    }
+  };
+}
 
 describe("Offline DB & Storage Helpers", () => {
   it("formats byte values accurately into B, KB, MB, GB", () => {
@@ -31,10 +214,29 @@ describe("Offline DB & Storage Helpers", () => {
     expect(STORES.ADHKAR_AUDIO).toBe("adhkar_audio");
   });
 
+  it("computes bidirectional reciter alias IDs", () => {
+    const alafasy = getReciterAliasIds(123);
+    expect(alafasy).toContain(123);
+    expect(alafasy).toContain(1);
+
+    const legacyAlafasy = getReciterAliasIds(1);
+    expect(legacyAlafasy).toContain(1);
+    expect(legacyAlafasy).toContain(123);
+
+    const sudais = getReciterAliasIds(54);
+    expect(sudais).toContain(54);
+    expect(sudais).toContain(2);
+
+    const basit = getReciterAliasIds(51);
+    expect(basit).toContain(51);
+    expect(basit).toContain(3);
+    expect(basit).toContain(4);
+  });
+
   it("safely handles missing stores in getAllFromStore without crashing", async () => {
     const mockDbMissingStore = {
       objectStoreNames: {
-        contains: (name: string) => false,
+        contains: () => false,
       },
     } as unknown as IDBDatabase;
 
@@ -67,5 +269,96 @@ describe("Offline DB & Storage Helpers", () => {
 
     const result = await getAllFromStore(mockDb, "surah_content");
     expect(result).toEqual(mockRecords);
+  });
+});
+
+describe("Offline DB Behavioral Integration", () => {
+  let restore: () => void;
+
+  beforeEach(() => {
+    restore = installMockIndexedDB();
+  });
+
+  afterEach(() => {
+    restore();
+  });
+
+  it("enforces strict reciter matching unless allowAnyReciterFallback is enabled", async () => {
+    await saveOfflineFullAudio(1, 123, "Mishary Alafasi", new Blob(["abc"], { type: "audio/mpeg" }));
+
+    // Alias match (1 -> 123) succeeds strictly
+    const aliasHit = await getOfflineFullAudio(1, 1);
+    expect(aliasHit).not.toBeNull();
+    expect(aliasHit?.reciterId).toBe(123);
+
+    // Different reciter (54 = Sudais) returns null in strict mode
+    const strictMiss = await getOfflineFullAudio(1, 54);
+    expect(strictMiss).toBeNull();
+
+    // With allowAnyReciterFallback (offline mode), falls back to saved reciter
+    const fallbackHit = await getOfflineFullAudio(1, 54, { allowAnyReciterFallback: true });
+    expect(fallbackHit).not.toBeNull();
+    expect(fallbackHit?.reciterId).toBe(123);
+
+    // Same strict vs fallback check for verse audio store
+    await saveOfflineSurahAudio(2, 1, "Mishary", [
+      { verseKey: "2:1", blob: new Blob(["v1"], { type: "audio/mpeg" }), mimeType: "audio/mpeg" },
+    ]);
+    expect(await getOfflineSurahAudio(2, 54)).toBeNull();
+    const verseFallback = await getOfflineSurahAudio(2, 54, { allowAnyReciterFallback: true });
+    expect(verseFallback?.files).toHaveLength(1);
+  });
+
+  it("preserves shared-URL Adhkar audio across categories and deletes cleanly per category", async () => {
+    const sharedUrl = "/audio/opendua/OD-075.mp3";
+    const morningOnlyUrl = "/audio/opendua/OD-077-1.mp3";
+
+    await saveOfflineAdhkar([
+      { id: "m1", category: "morning", audioUrl: sharedUrl },
+      { id: "m2", category: "morning", audioUrl: morningOnlyUrl },
+      { id: "e1", category: "evening", audioUrl: sharedUrl },
+    ]);
+
+    await saveOfflineAdhkarAudio([
+      { url: sharedUrl, category: "morning", blob: new Blob(["a"]), mimeType: "audio/mpeg", sizeBytes: 10, downloadedAt: 1 },
+      { url: morningOnlyUrl, category: "morning", blob: new Blob(["b"]), mimeType: "audio/mpeg", sizeBytes: 10, downloadedAt: 1 },
+    ]);
+    await saveOfflineAdhkarAudio([
+      { url: sharedUrl, category: "evening", blob: new Blob(["a"]), mimeType: "audio/mpeg", sizeBytes: 10, downloadedAt: 2 },
+    ]);
+
+    expect(await isAdhkarCategoryAudioOffline("morning")).toBe(true);
+    expect(await isAdhkarCategoryAudioOffline("evening")).toBe(true);
+
+    // Delete morning audio: sharedUrl must stay available for evening!
+    await deleteOfflineAdhkarCategoryAudio("morning");
+    expect(await isAdhkarCategoryAudioOffline("morning")).toBe(false);
+    expect(await isAdhkarCategoryAudioOffline("evening")).toBe(true);
+
+    // Delete full evening category (audio + text)
+    await deleteOfflineAdhkarCategory("evening");
+    expect(await isAdhkarCategoryAudioOffline("evening")).toBe(false);
+    const remainingText = await getOfflineAdhkar();
+    expect(remainingText?.some((i) => i.category === "evening")).toBe(false);
+    expect(remainingText?.some((i) => i.category === "morning")).toBe(true);
+
+    const summaries = await listOfflineAdhkarByCategory();
+    expect(summaries.find((s) => s.category === "evening")).toBeUndefined();
+  });
+
+  it("awaits deletion of Surah text, audio, and Mushaf pages in deleteOfflineSurah", async () => {
+    await saveOfflineSurahContent(
+      114,
+      { id: 114, nameArabic: "الناس", nameSimple: "An-Nas", meaning: "Mankind", versesCount: 6, available: true },
+      [{ key: "114:1", n: 1, arabic: "قُلْ أَعُوذُ بِرَبِّ النَّاسِ", translations: { sahih_international: "Say..." } }]
+    );
+    await saveOfflineFullAudio(114, 123, "Mishary", new Blob(["x"], { type: "audio/mpeg" }));
+    await saveOfflineMushafPage({ page_number: 604, juz_number: 30, lines: [], surahs: [], verse_keys: [] });
+
+    await deleteOfflineSurah(114, undefined, { deleteMushafPages: [604] });
+
+    expect(await getOfflineSurahContent(114)).toBeNull();
+    expect(await getOfflineFullAudio(114, 123)).toBeNull();
+    expect(await getOfflineMushafPage(604)).toBeNull();
   });
 });

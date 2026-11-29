@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { csrf } from "@/lib/app/http";
+import { currentUser } from "@/lib/app/session";
+import { rateLimit } from "@/lib/app/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
 
 /**
  * Cloud Quran Whisper Speech Transcription Endpoint
@@ -9,13 +14,49 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
+    const badCsrf = csrf(req);
+    if (badCsrf) return badCsrf;
+
+    const user = await currentUser().catch(() => null);
+    if (!user) {
+      return NextResponse.json(
+        { error: "UNAUTHORIZED", message: "Sign in to use voice transcription." },
+        { status: 401 }
+      );
+    }
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        { error: "EMAIL_UNVERIFIED", message: "Please verify your email address before using voice transcription." },
+        { status: 403 }
+      );
+    }
+
+    const rl = await rateLimit(`quran:transcribe:${String(user.id)}`, 10, 60 * 1000, { failClosed: true });
+    if (!rl.ok) {
+      return NextResponse.json(
+        {
+          error: "RATE_LIMITED",
+          message: "Too many transcription requests. Please wait and try again.",
+          retryAfter: rl.retryAfter,
+        },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("audio") as Blob | null;
 
-    if (!file) {
+    if (!file || file.size === 0) {
       return NextResponse.json(
         { error: "NO_AUDIO", message: "No audio file provided in request." },
         { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_AUDIO_BYTES) {
+      return NextResponse.json(
+        { error: "FILE_TOO_LARGE", message: "Audio file exceeds the 10 MB limit." },
+        { status: 413 }
       );
     }
 

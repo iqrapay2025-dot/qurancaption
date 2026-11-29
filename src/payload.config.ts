@@ -15,6 +15,7 @@ import { BillingEvents } from './collections/BillingEvents'
 import { UsageVerses } from './collections/UsageVerses'
 import { UsageProjects } from './collections/UsageProjects'
 import { UsageAutoTime } from './collections/UsageAutoTime'
+import { Posts } from './collections/Posts'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -35,7 +36,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
   },
   i18n: { fallbackLanguage: 'en', supportedLanguages: { en: adminLanguage } },
-  collections: [Admins, Media, Folders, Tags, Users, Projects, BillingEvents, UsageVerses, UsageProjects, UsageAutoTime],
+  collections: [Admins, Media, Folders, Tags, Users, Projects, BillingEvents, UsageVerses, UsageProjects, UsageAutoTime, Posts],
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   localization: { locales: [{ code: 'en', label: 'English' }], fallback: true, defaultLocale: 'en' },
 storage: process.env.BLOB_READ_WRITE_TOKEN

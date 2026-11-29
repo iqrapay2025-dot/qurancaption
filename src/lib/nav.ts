@@ -96,10 +96,17 @@ export const LEARN_CHILDREN: NavChild[] = [
     href: "/guide",
     icon: "BookOpen",
   },
+  {
+    label: "Journal & Guides",
+    description: "Articles on Quran, Hifz, Adhkar & Studio",
+    href: "/blog",
+    icon: "BookOpen",
+  },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
+  { label: "Today", href: "/today" },
   { label: "Quran", children: QURAN_CHILDREN },
   { label: "Adhkar", children: ADHKAR_CHILDREN },
   { label: "Learn", children: LEARN_CHILDREN },
@@ -132,13 +139,15 @@ export function isActive(pathname: string | null | undefined, target: string): b
     );
   }
 
-  // "Learn" dropdown parent active for /how-it-works, /guide
+  // "Learn" dropdown parent active for /how-it-works, /guide, /blog
   if (cleanTarget === "Learn" || cleanTarget === "learn") {
     return (
       cleanPath === "/how-it-works" ||
       cleanPath.startsWith("/how-it-works/") ||
       cleanPath === "/guide" ||
-      cleanPath.startsWith("/guide/")
+      cleanPath.startsWith("/guide/") ||
+      cleanPath === "/blog" ||
+      cleanPath.startsWith("/blog/")
     );
   }
 

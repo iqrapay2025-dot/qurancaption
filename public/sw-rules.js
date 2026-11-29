@@ -54,14 +54,22 @@ function shouldCache(request) {
     return true;
   }
 
-  // Precached offline fallback page
-  if (pathname === "/offline") return true;
+  // Precached offline pages
+  if (pathname === "/offline" || pathname === "/offline/read" || pathname === "/offline/mushaf") {
+    return true;
+  }
 
   return false;
 }
 
 function isPageNavigation(request) {
   if (!request) return false;
+
+  const url = getUrl(request);
+  if (url.pathname.startsWith("/api/") || url.pathname === "/api" || url.pathname.startsWith("/_next/")) {
+    return false;
+  }
+
   if (request.mode === "navigate") return true;
 
   if (request.headers) {
@@ -69,8 +77,6 @@ function isPageNavigation(request) {
     if (typeof accept === "string" && accept.includes("text/html")) return true;
   }
 
-  const url = getUrl(request);
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return false;
   return false;
 }
 

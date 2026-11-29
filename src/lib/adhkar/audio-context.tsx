@@ -23,6 +23,7 @@ import {
   registerAudioPlayback,
   notifyAudioPlaybackStarted,
 } from "@/lib/audio/single-audio";
+import { getOfflineSurahAudio } from "@/lib/offline/db";
 
 export interface AdhkarAudioState {
   activeItem: AdhkarItem | null;
@@ -180,6 +181,26 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     const surah = parseInt(firstVerse.split(":")[0], 10) || 1;
 
     try {
+      // 1. Check offline Surah audio first (allows fallback to any downloaded reciter)
+      try {
+        const offline = await getOfflineSurahAudio(surah, reciterId, {
+          allowAnyReciterFallback: true,
+        });
+        if (offline && offline.files.length > 0) {
+          const offlineMatched: string[] = [];
+          for (const vKey of item.quranAudio.verses) {
+            const file = offline.files.find((f) => f.verseKey === vKey);
+            if (file?.audioUrl) offlineMatched.push(file.audioUrl);
+          }
+          if (offlineMatched.length === item.quranAudio.verses.length) {
+            return {
+              urls: offlineMatched,
+              reciterTitle: offline.reciterName || "Offline Reciter",
+            };
+          }
+        }
+      } catch {}
+
       const res = await fetch(`/api/quran/audio?surah=${surah}&reciter=${reciterId}`);
       if (!res.ok) throw new Error("Could not load Quran recitation");
       const data = await res.json();

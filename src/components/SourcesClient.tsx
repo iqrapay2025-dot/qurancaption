@@ -235,7 +235,109 @@ export function SourcesClient() {
           </section>
         )}
 
-        {/* Section 5: Caption Timing */}
+        {/* Section 5: Adhkar, Mushaf Fonts & Audio Networks */}
+        <section className="rounded-xl border border-border bg-card p-6 sm:p-8 shadow-xs">
+          <div className="flex items-center gap-2.5 text-lg font-semibold text-foreground mb-3">
+            <BookOpen size={20} className="text-primary" />
+            <h2>Adhkar, Mushaf Fonts &amp; External Services</h2>
+          </div>
+          <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              <strong className="text-foreground">Adhkar Audio:</strong> Recitations by{" "}
+              <strong className="text-foreground">Muhammad Jumah</strong> for{" "}
+              <a
+                href="https://opendua.org"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                OpenDua
+              </a>{" "}
+              under{" "}
+              <a
+                href="https://opendua.hdfund.org/licence/audio"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                CC BY 4.0 (Audio)
+              </a>{" "}
+              and{" "}
+              <a
+                href="https://opendua.hdfund.org/licence/data"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                CC BY 4.0 (Data)
+              </a>
+              . Audio is matched only on exact normalized Arabic text. This usage does not imply endorsement by OpenDua, Ihsan Labs, or the Human Development Fund.
+            </p>
+            <p>
+              <strong className="text-foreground">Adhkar Text &amp; References:</strong> Compiled from{" "}
+              <em>Hisn al-Muslim</em> and authentic hadith collections via{" "}
+              <a
+                href="https://github.com/fitrahive/dua-dhikr"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                fitrahive/dua-dhikr
+              </a>{" "}
+              (MIT License).
+            </p>
+            <p>
+              <strong className="text-foreground">Recitation Networks &amp; Fonts:</strong> Full-surah and ayah-by-ayah recitations via{" "}
+              <a
+                href="https://mp3quran.net"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                MP3Quran.net
+              </a>
+              ,{" "}
+              <a
+                href="https://everyayah.com"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                EveryAyah.com
+              </a>
+              , and{" "}
+              <a
+                href="https://quranicaudio.com"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                QuranicAudio
+              </a>
+              . Madani Mushaf layout and QCF V2 page fonts are sourced from the King Fahd Glorious Quran Printing Complex (KFGQPC) via{" "}
+              <a
+                href="https://quran.com"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                quran.com
+              </a>
+              . Prayer times are calculated via{" "}
+              <a
+                href="https://aladhan.com/prayer-times-api"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                AlAdhan API
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
+        {/* Section 6: Caption Timing */}
         <section className="rounded-xl border border-border bg-card p-6 sm:p-8 shadow-xs">
           <div className="flex items-center gap-2.5 text-lg font-semibold text-foreground mb-3">
             <Clock size={20} className="text-primary" />

@@ -6,7 +6,14 @@ const hasDb = Boolean(
   process.env.NEON_DATABASE_URL
 );
 
-if (hasDb) {
+const isVercelPreview = process.env.VERCEL_ENV === 'preview';
+const allowPreviewMigrations = process.env.ALLOW_PREVIEW_MIGRATIONS === 'true';
+
+if (isVercelPreview && !allowPreviewMigrations) {
+  console.log(
+    'Skipping payload migrate: Vercel Preview build detected (set ALLOW_PREVIEW_MIGRATIONS=true only if using a dedicated preview database).'
+  );
+} else if (hasDb) {
   console.log('Running Payload database migrations...');
   try {
     execSync('npx payload migrate --force-accept-warning', { stdio: 'inherit' });

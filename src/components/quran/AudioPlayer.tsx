@@ -29,10 +29,11 @@ export type AudioPlayerHandle = {
 type Props = {
   chapter: Chapter;
   onActiveAyahChange: (ayah: number | null) => void;
+  onReciterChange?: (reciterId: number, reciterName: string) => void;
 };
 
 export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPlayer(
-  { chapter, onActiveAyahChange },
+  { chapter, onActiveAyahChange, onReciterChange },
   ref
 ) {
   const [reciters, setReciters] = useState<Reciter[]>([]);
@@ -100,6 +101,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     () => reciters.find((r) => r.id === reciterId) || null,
     [reciters, reciterId]
   );
+
+  useEffect(() => {
+    onReciterChange?.(reciterId, currentReciter?.name || "Mishary Rashid Alafasy");
+  }, [reciterId, currentReciter?.name, onReciterChange]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioDataRef = useRef<SurahAudio | null>(null);
@@ -192,7 +197,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     try {
       // 1. Check offline storage first
       try {
-        const offline = await getOfflineSurahAudio(surah, reciter);
+        const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+        const offline = await getOfflineSurahAudio(surah, reciter, {
+          allowAnyReciterFallback: isOffline,
+        });
         if (offline && offline.files.length > 0) {
           const offlineData: SurahAudio = {
             surah,

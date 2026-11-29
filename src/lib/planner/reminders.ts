@@ -163,3 +163,14 @@ export function snoozePlannerReminder(reminderId: string, minutes: number = 10):
     // ignore
   }
 }
+
+export function clearAllPlannerReminderData(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
+    localStorage.removeItem(STORAGE_KEYS.DISPATCHED_MAP);
+    localStorage.removeItem(STORAGE_KEYS.SNOOZE_MAP);
+  } catch {
+    // ignore
+  }
+}

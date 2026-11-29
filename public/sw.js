@@ -1,9 +1,11 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const CACHE_NAME = "ayah-studio-v6";
+const APP_CACHE = "ayah-studio-v9";
+const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
+const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
+
 const PRECACHE_ASSETS = [
-  "/offline",
   "/brand/ayah-badge-dark-48.webp",
   "/brand/ayah-badge-dark-96.webp",
   "/brand/ayah-badge-light-48.webp",
@@ -22,12 +24,52 @@ const PRECACHE_ASSETS = [
   "/fonts/Amiri-Regular.ttf",
   "/fonts/ScheherazadeNew-Regular.woff2",
   "/fonts/ScheherazadeNew-SemiBold.woff2",
+  "/fonts/UthmanicHafs.woff2",
 ];
+
+const CORE_SHELL_URLS = ["/offline", "/offline/read", "/offline/mushaf", "/today"];
+
+async function cachePageWithAssets(cache, url) {
+  try {
+    const res = await fetch(url, { credentials: "same-origin" });
+    if (!res || res.status !== 200) return;
+    await cache.put(url, res.clone());
+    const html = await res.text();
+    const rawMatches = html.match(/\/_next\/static\/[^"'\s)\\<>]+/g) || [];
+    const assetUrls = new Set(
+      rawMatches.map((m) => m.replace(/&amp;/g, "&").replace(/\\\//g, "/"))
+    );
+    await Promise.allSettled(
+      Array.from(assetUrls).map(async (asset) => {
+        try {
+          const hit = await cache.match(asset);
+          if (hit) return;
+          const assetRes = await fetch(asset, { credentials: "same-origin" });
+          if (assetRes && assetRes.status === 200) {
+            await cache.put(asset, assetRes);
+          }
+        } catch {}
+      })
+    );
+  } catch {}
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS);
+    caches.open(APP_CACHE).then(async (cache) => {
+      await Promise.allSettled(
+        PRECACHE_ASSETS.map(async (assetUrl) => {
+          try {
+            const res = await fetch(assetUrl, { credentials: "same-origin" });
+            if (res && res.status === 200) {
+              await cache.put(assetUrl, res);
+            }
+          } catch {}
+        })
+      );
+      await Promise.allSettled(
+        CORE_SHELL_URLS.map((pageUrl) => cachePageWithAssets(cache, pageUrl))
+      );
     })
   );
   self.skipWaiting();
@@ -35,40 +77,71 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (!KEEP_CACHES.has(key)) {
+              return caches.delete(key);
+            }
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
 
-  // 1. Page navigations: network first, cache fallback, then /offline
+  // 1. Page navigations: network first, cache fallback, offline route redirects, then /offline
   if (isPageNavigation(req)) {
     event.respondWith(
       fetch(req)
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+            caches.open(APP_CACHE).then((cache) => cache.put(req, clone));
           }
           return response;
         })
-        .catch(() => {
-          return caches.match(req).then((cached) => {
-            if (cached) return cached;
-            return caches.match("/offline").then((res) => {
-              return res || new Response("You are offline", { headers: { "Content-Type": "text/html" } });
-            });
-          });
+        .catch(async () => {
+          const exact = await caches.match(req, { ignoreVary: true });
+          if (exact) return exact;
+
+          const url = new URL(req.url);
+          const byPath = await caches.match(url.pathname, { ignoreVary: true, ignoreSearch: true });
+          if (byPath) return byPath;
+
+          const quranMatch = url.pathname.match(/^\/quran\/(\d+)$/);
+          if (quranMatch) {
+            const readShell = await caches.match("/offline/read", { ignoreVary: true, ignoreSearch: true });
+            if (readShell) {
+              return Response.redirect(`/offline/read?surah=${quranMatch[1]}`, 302);
+            }
+          }
+
+          const mushafMatch = url.pathname.match(/^\/mushaf\/(\d+)$/);
+          if (mushafMatch) {
+            const mushafShell = await caches.match("/offline/mushaf", { ignoreVary: true, ignoreSearch: true });
+            if (mushafShell) {
+              return Response.redirect(`/offline/mushaf?page=${mushafMatch[1]}`, 302);
+            }
+          }
+
+          if (url.pathname === "/mushaf") {
+            const mushafShell = await caches.match("/offline/mushaf", { ignoreVary: true, ignoreSearch: true });
+            if (mushafShell) {
+              return Response.redirect("/offline/mushaf", 302);
+            }
+          }
+
+          const offlinePage = await caches.match("/offline", { ignoreVary: true, ignoreSearch: true });
+          return (
+            offlinePage ||
+            new Response("You are offline", { headers: { "Content-Type": "text/html" } })
+          );
         })
     );
     return;
@@ -76,11 +149,10 @@ self.addEventListener("fetch", (event) => {
 
   // 2. Check if request is cacheable according to sw-rules
   if (!shouldCache(req)) {
-    // Pass straight to network without caching
     return;
   }
 
-  // 3. Static assets: Cache first, then network fallback
+  // 3. Static assets: Cache first across all caches, then network fallback
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
@@ -90,14 +162,35 @@ self.addEventListener("fetch", (event) => {
             return response;
           }
           const cloned = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
+          const url = new URL(req.url);
+          const targetCache =
+            url.hostname === "verses.quran.com" || url.hostname === "static.qurancdn.com"
+              ? OFFLINE_ASSETS_CACHE
+              : APP_CACHE;
+          caches.open(targetCache).then((cache) => {
             cache.put(req, cloned);
           });
           return response;
         })
-        .catch(() => {
-          return caches.match(req);
-        });
+        .catch(() => caches.match(req));
     })
+  );
+});
+
+// Store whole pages for offline use when the app asks (e.g. after a download).
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "CACHE_PAGES" || !Array.isArray(data.urls)) return;
+
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(APP_CACHE);
+      for (const url of data.urls) {
+        await cachePageWithAssets(cache, url);
+      }
+      try {
+        event.ports?.[0]?.postMessage({ ok: true });
+      } catch {}
+    })()
   );
 });

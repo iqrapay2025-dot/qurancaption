@@ -11,6 +11,7 @@ import {
   Headphones,
   Sliders,
   HardDrive,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { PRO_PRICE_NGN, FLUTTERWAVE_PRICE_USD } from "../lib/app/plans";
@@ -190,8 +191,25 @@ export default function Landing({
         </div>
       </section>
 
-      {/* Continue Reading & Listening Card */}
+      {/* Daily Habit Hub, Continue Reading & Ayah of the Day */}
       <div className="mx-auto max-w-6xl px-5 pt-8 md:px-8 space-y-6">
+        <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
+              <Sparkles size={15} aria-hidden="true" />
+            </span>
+            <div>
+              <span className="font-semibold text-foreground">Your Daily Routine</span>
+              <span className="text-muted-foreground"> — Daily Ayah, Adhkar, Hifz &amp; Friday Surah Al-Kahf in one calm view.</span>
+            </div>
+          </div>
+          <Link
+            href="/today"
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 rounded-md bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
+          >
+            Open Today <ArrowRight size={13} />
+          </Link>
+        </div>
         <ContinueCard />
         <DailyAyahCard />
       </div>

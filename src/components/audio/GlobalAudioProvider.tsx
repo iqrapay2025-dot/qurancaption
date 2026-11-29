@@ -37,7 +37,7 @@ import {
   notifyAudioPlaybackStarted,
 } from "@/lib/audio/single-audio";
 import { saveContinueListening } from "@/lib/library/storage";
-import { getOfflineSurahAudio, getOfflineFullAudio } from "@/lib/offline/db";
+import { getOfflineSurahAudio, getOfflineFullAudio, listOfflineDownloads } from "@/lib/offline/db";
 import { SURAHS_META } from "@/lib/mushaf/data";
 
 const FALLBACK_LISTEN_RECITERS: Reciter[] = [
@@ -245,11 +245,27 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
           recitersRef.current = FALLBACK_LISTEN_RECITERS;
         }
       })
-      .catch(() => {
-        // Fallback to top offline reciters if offline
+      .catch(async () => {
+        // Fallback to top offline reciters + any reciters saved in IndexedDB
+        const offlineList = await listOfflineDownloads().catch(() => []);
+        const merged = [...FALLBACK_LISTEN_RECITERS];
+        const seenIds = new Set(merged.map((r) => r.id));
+        for (const d of offlineList) {
+          for (const rec of d.reciters || []) {
+            if (rec.reciterId && !seenIds.has(rec.reciterId)) {
+              seenIds.add(rec.reciterId);
+              merged.push({
+                id: rec.reciterId,
+                name: rec.reciterName || `Reciter ${rec.reciterId}`,
+                nameArabic: null,
+                style: "Offline Saved",
+              });
+            }
+          }
+        }
         if (active) {
-          setReciters(FALLBACK_LISTEN_RECITERS);
-          recitersRef.current = FALLBACK_LISTEN_RECITERS;
+          setReciters(merged);
+          recitersRef.current = merged;
         }
       });
 
@@ -321,10 +337,13 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
 
     setLoading(true);
     setError(null);
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
     try {
-      // 1. Check offline storage first (both full audio and package stores)
+      // 1. Check offline storage first (strict reciter match online; allow any downloaded reciter fallback when offline)
       try {
-        const fullOffline = await getOfflineFullAudio(surahNum, reciterNum);
+        const fullOffline = await getOfflineFullAudio(surahNum, reciterNum, {
+          allowAnyReciterFallback: isOffline,
+        });
         if (fullOffline?.audioUrl) {
           loadedKeyRef.current = `${surahNum}_${fullOffline.reciterId || reciterNum}`;
           setAudioUrl(fullOffline.audioUrl);
@@ -334,7 +353,9 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
           setLoading(false);
           return;
         }
-        const offline = await getOfflineSurahAudio(surahNum, reciterNum);
+        const offline = await getOfflineSurahAudio(surahNum, reciterNum, {
+          allowAnyReciterFallback: isOffline,
+        });
         if (offline?.fullAudioUrl) {
           loadedKeyRef.current = `${surahNum}_${offline.reciterId || reciterNum}`;
           setAudioUrl(offline.fullAudioUrl);
@@ -347,8 +368,8 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       } catch {}
 
       // If offline and not saved locally, show clean informative message instead of remote CDN error
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
       if (isOffline) {
+        loadedKeyRef.current = "";
         setError(`Surah ${surahNum} is not downloaded for offline listening. Connect to the internet or open a downloaded Surah.`);
         setAudioUrl(null);
         setIsPlaying(false);
@@ -384,6 +405,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       }
       throw new Error("Recitation audio could not be loaded.");
     } catch (e) {
+      loadedKeyRef.current = "";
       setError(e instanceof Error ? e.message : "Failed to load audio stream.");
       setAudioUrl(null);
       setIsPlaying(false);
@@ -646,6 +668,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     setError(null);
     autoRetryCountRef.current = 0;
     needsReloadRef.current = false;
+    loadedKeyRef.current = "";
     const audio = audioRef.current;
     if (audio) {
       try {

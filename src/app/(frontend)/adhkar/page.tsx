@@ -51,6 +51,7 @@ import { ReminderBanner } from "@/components/adhkar/ReminderBanner";
 import { AdhkarFooter } from "@/components/adhkar/AdhkarFooter";
 import { DevTimeTravelTool } from "@/components/adhkar/DevTimeTravelTool";
 import { AdhkarAudioProvider, useAdhkarAudio } from "@/lib/adhkar/audio-context";
+import { cachePagesForOffline } from "@/lib/offline/precache-pages";
 import { AdhkarMiniPlayer } from "@/components/adhkar/AdhkarMiniPlayer";
 import { ReportAudioModal } from "@/components/adhkar/ReportAudioModal";
 import {
@@ -155,6 +156,11 @@ function AdhkarHubContent() {
   const handleDownloadAllOffline = async () => {
     try {
       await saveOfflineAdhkar(allAdhkar);
+      cachePagesForOffline([
+        "/adhkar",
+        ...ADHKAR_CATEGORIES.map((c) => `/adhkar/${c.slug}`),
+        "/offline",
+      ]);
       setIsOfflineCached(true);
       showToast("All 106 Adhkar & Du'as saved locally for offline use!");
     } catch {

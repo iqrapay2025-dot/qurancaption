@@ -1,14 +1,30 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { getVerses, getTafsirs, getTafsir, parseParagraphs } from "./server";
+import {
+  getVerses,
+  getTafsirs,
+  getTafsir,
+  getChapters,
+  getTranslations,
+  getReciters,
+  getAudio,
+  searchQuran,
+  parseParagraphs,
+} from "./server";
+import { fetchMushafPage } from "../mushaf/server";
 
 let origKey: string | undefined;
 let origRequire: string | undefined;
+let origDisableQuranSnap: string | undefined;
+let origDisableMushafSnap: string | undefined;
 
 beforeEach(() => {
   origKey = process.env.UMMAH_API_KEY;
   origRequire = process.env.UMMAH_REQUIRE_KEY;
+  origDisableQuranSnap = process.env.QURAN_DISABLE_LOCAL_SNAPSHOT;
+  origDisableMushafSnap = process.env.MUSHAF_DISABLE_LOCAL_SNAPSHOT;
   delete process.env.UMMAH_API_KEY;
   delete process.env.UMMAH_REQUIRE_KEY;
+  process.env.QURAN_DISABLE_LOCAL_SNAPSHOT = "true";
   (globalThis as any).__ummah?.cache.clear();
   (globalThis as any).__ummah?.inflight.clear();
   vi.stubGlobal("fetch", vi.fn(async () => ({
@@ -29,6 +45,8 @@ beforeEach(() => {
 afterEach(() => {
   if (origKey === undefined) delete process.env.UMMAH_API_KEY; else process.env.UMMAH_API_KEY = origKey;
   if (origRequire === undefined) delete process.env.UMMAH_REQUIRE_KEY; else process.env.UMMAH_REQUIRE_KEY = origRequire;
+  if (origDisableQuranSnap === undefined) delete process.env.QURAN_DISABLE_LOCAL_SNAPSHOT; else process.env.QURAN_DISABLE_LOCAL_SNAPSHOT = origDisableQuranSnap;
+  if (origDisableMushafSnap === undefined) delete process.env.MUSHAF_DISABLE_LOCAL_SNAPSHOT; else process.env.MUSHAF_DISABLE_LOCAL_SNAPSHOT = origDisableMushafSnap;
   vi.unstubAllGlobals();
 });
 
@@ -253,5 +271,82 @@ describe("Tafsir backend", () => {
       code: "malformed",
       status: 502,
     });
+  });
+});
+
+describe("Local Quran & Mushaf Snapshots", () => {
+  it("serves chapters, translations, tafsirs, surahs, tajweed, and Mushaf pages with zero upstream fetches", async () => {
+    delete process.env.QURAN_DISABLE_LOCAL_SNAPSHOT;
+    delete process.env.MUSHAF_DISABLE_LOCAL_SNAPSHOT;
+    (globalThis as any).__ummah?.cache.clear();
+    (globalThis as any).__ummah?.inflight.clear();
+
+    const failFetch = vi.fn(async () => {
+      throw new Error("Unexpected upstream fetch");
+    });
+    vi.stubGlobal("fetch", failFetch);
+
+    const { chapters } = await getChapters();
+    expect(chapters).toHaveLength(114);
+    expect(chapters[0].id).toBe(1);
+
+    const { translations } = await getTranslations();
+    expect(translations.some((t) => t.id === "sahih_international")).toBe(true);
+
+    const { tafsirs } = await getTafsirs();
+    expect(tafsirs.map((t) => t.id)).toEqual(expect.arrayContaining(["ibn_kathir", "muyassar"]));
+
+    const fatihah = await getVerses(1, 1, 7, ["sahih_international", "transliteration"], true);
+    expect(fatihah.verses).toHaveLength(7);
+    expect(fatihah.verses[0].translations.sahih_international).toBeTruthy();
+    expect(fatihah.verses[0].translations.transliteration).toBeTruthy();
+    expect(Array.isArray(fatihah.verses[0].tajweed)).toBe(true);
+
+    const nas = await getVerses(114, 1, 6, ["sahih_international"]);
+    expect(nas.verses).toHaveLength(6);
+
+    const page1 = await fetchMushafPage(1);
+    expect(page1.page_number).toBe(1);
+    expect(page1.lines).toHaveLength(8);
+    expect(page1.verse_keys.length).toBeGreaterThan(0);
+    expect(page1.lines.some((l) => l.words && l.words.some((w) => Boolean(w.audio_url)))).toBe(true);
+
+    const page604 = await fetchMushafPage(604);
+    expect(page604.page_number).toBe(604);
+    expect(page604.lines).toHaveLength(15);
+    expect(page604.verse_keys.length).toBeGreaterThan(0);
+    expect(page604.lines.some((l) => l.words && l.words.some((w) => Boolean(w.audio_url)))).toBe(true);
+
+    const tafsirIk = await getTafsir("ibn_kathir", 2, 255);
+    expect(tafsirIk.language).toBe("english");
+    expect(tafsirIk.paragraphs.length).toBeGreaterThan(0);
+
+    const tafsirMuyassar = await getTafsir("muyassar", 112, 1);
+    expect(tafsirMuyassar.language).toBe("arabic");
+    expect(tafsirMuyassar.paragraphs.length).toBeGreaterThan(0);
+
+    const { reciters } = await getReciters();
+    expect(reciters.some((r) => r.id === 1)).toBe(true);
+    expect(reciters.some((r) => r.id === 14)).toBe(true);
+
+    const audio1 = await getAudio(1, 1);
+    expect(audio1.audioUrl).toContain("download.quranicaudio.com");
+    expect(audio1.files).toHaveLength(7);
+    expect(audio1.files[0].audioUrl).toContain("everyayah.com");
+
+    const audio3 = await getAudio(1, 3);
+    expect(audio3.audioUrl).toContain("abdul_basit_murattal");
+
+    const searchEn = await searchQuran("Merciful", "sahih_international", 10);
+    expect(searchEn.count).toBeGreaterThan(0);
+    expect(searchEn.results.length).toBeGreaterThan(0);
+
+    const searchAr = await searchQuran("الله الصمد", undefined, 10);
+    expect(searchAr.results.some((r) => r.key === "112:2")).toBe(true);
+
+    const searchKey = await searchQuran("2:255", "sahih_international", 5);
+    expect(searchKey.results[0]?.key).toBe("2:255");
+
+    expect(failFetch).not.toHaveBeenCalled();
   });
 });

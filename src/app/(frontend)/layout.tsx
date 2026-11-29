@@ -146,11 +146,13 @@ gtag('js', new Date());`,
           href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Amiri+Quran&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
         />
         <link rel="manifest" href="/site.webmanifest" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if(typeof window!=="undefined"&&"serviceWorker" in navigator&&location.hostname!=="localhost"&&location.hostname!=="127.0.0.1"&&!location.port){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}`,
-          }}
-        />
+        {process.env.NODE_ENV === "production" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `if(typeof window!=="undefined"&&"serviceWorker" in navigator){(function(){var reg=function(){navigator.serviceWorker.register("/sw.js").catch(function(){})};if(document.readyState==="complete"){reg()}else{window.addEventListener("load",reg)}})()}`,
+            }}
+          />
+        )}
       </head>
       <body className="min-h-screen antialiased">
         <SplashLoader />

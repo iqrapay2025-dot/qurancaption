@@ -410,8 +410,10 @@ export function PlannerSettings() {
         {/* Browser Notifications */}
         <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
           <div>
-            <span className="font-bold text-foreground block">Browser Push Notifications</span>
-            <span className="text-muted-foreground">Alert even when tab is in background</span>
+            <span className="font-bold text-foreground block">Browser Notifications (In-App)</span>
+            <span className="text-muted-foreground">
+              Alerts while Aayah Studio is open in your browser. Background push when closed is not yet available.
+            </span>
           </div>
           <button
             type="button"
@@ -472,7 +474,7 @@ export function PlannerSettings() {
           <Trash2 size={15} /> Reset & Delete Data
         </h2>
         <p className="text-xs text-muted-foreground">
-          Permanently delete your active plan and memorization history from this device.
+          Permanently delete your active plan, reminder settings, and memorization history from this device.
         </p>
         <button
           type="button"

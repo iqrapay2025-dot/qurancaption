@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { NAV_ITEMS, QURAN_CHILDREN, ADHKAR_CHILDREN, LEARN_CHILDREN, isActive } from "./nav";
 
 describe("NAV_ITEMS", () => {
-  it("has the expected link order: Home, Quran, Adhkar, Learn, Pricing", () => {
+  it("has the expected link order: Home, Today, Quran, Adhkar, Learn, Pricing", () => {
     const labels = NAV_ITEMS.map((item) => item.label);
-    expect(labels).toEqual(["Home", "Quran", "Adhkar", "Learn", "Pricing"]);
+    expect(labels).toEqual(["Home", "Today", "Quran", "Adhkar", "Learn", "Pricing"]);
   });
 
   it("Quran dropdown has the expected children: Read Quran, Mushaf View, Listen to Quran, Offline Downloads, Memorization Planner, Bookmarks", () => {
@@ -102,10 +102,10 @@ describe("NAV_ITEMS", () => {
     expect(ADHKAR_CHILDREN).toEqual(adhkarItem?.children);
   });
 
-  it("Learn dropdown has How it works and Guide", () => {
+  it("Learn dropdown has How it works, Guide, and Journal & Guides", () => {
     const learnItem = NAV_ITEMS.find((item) => item.label === "Learn");
     expect(learnItem).toBeDefined();
-    expect(learnItem?.children?.length).toBe(2);
+    expect(learnItem?.children?.length).toBe(3);
 
     expect(learnItem?.children?.[0]).toEqual({
       label: "How it works",
@@ -118,6 +118,13 @@ describe("NAV_ITEMS", () => {
       label: "Guide",
       description: "Formatting tips, shortcuts and styling",
       href: "/guide",
+      icon: "BookOpen",
+    });
+
+    expect(learnItem?.children?.[2]).toEqual({
+      label: "Journal & Guides",
+      description: "Articles on Quran, Hifz, Adhkar & Studio",
+      href: "/blog",
       icon: "BookOpen",
     });
 
@@ -151,9 +158,11 @@ describe("isActive", () => {
     expect(isActive("/guide", "Quran")).toBe(false);
   });
 
-  it("Learn parent matches /how-it-works and /guide", () => {
+  it("Learn parent matches /how-it-works, /guide, and /blog", () => {
     expect(isActive("/how-it-works", "Learn")).toBe(true);
     expect(isActive("/guide", "Learn")).toBe(true);
+    expect(isActive("/blog", "Learn")).toBe(true);
+    expect(isActive("/blog/surah-mulk-guide", "Learn")).toBe(true);
     expect(isActive("/quran", "Learn")).toBe(false);
     expect(isActive("/listen", "Learn")).toBe(false);
   });
@@ -172,6 +181,11 @@ describe("isActive", () => {
   it("/guide matches Guide", () => {
     expect(isActive("/guide", "/guide")).toBe(true);
     expect(isActive("/quran", "/guide")).toBe(false);
+  });
+
+  it("/today matches Today", () => {
+    expect(isActive("/today", "/today")).toBe(true);
+    expect(isActive("/quran", "/today")).toBe(false);
   });
 
   it("Adhkar matches /adhkar and subroutes", () => {

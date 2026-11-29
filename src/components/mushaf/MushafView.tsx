@@ -164,6 +164,40 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
     }
   }, [currentPage, pageData]);
 
+  // Fallback to offline DB or API if initialPageData arrived empty (e.g. offline/SSR fallback)
+  useEffect(() => {
+    if (initialPageData.lines && initialPageData.lines.length > 0) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    getOfflineMushafPage(initialPageNumber)
+      .then(async (offline) => {
+        if (!active) return;
+        if (offline && offline.lines && offline.lines.length > 0) {
+          setPageData(offline);
+          setLoading(false);
+          return;
+        }
+        const res = await fetch(`/api/quran/mushaf?page=${initialPageNumber}`);
+        if (!res.ok) throw new Error("Failed to load Mushaf page");
+        const data = await res.json();
+        if (!active) return;
+        setPageData(data);
+        saveOfflineMushafPage(data).catch(() => {});
+      })
+      .catch((err) => {
+        if (active) setError(err?.message || "Failed to load Mushaf page");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialPageData, initialPageNumber]);
+
   // Page navigation
   const navigateToPage = useCallback(
     async (newPage: number) => {
@@ -276,7 +310,10 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
 
       // 1. Try offline stored verse audio
       try {
-        const offlineAudio = await getOfflineSurahAudio(surah, reciterId);
+        const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+        const offlineAudio = await getOfflineSurahAudio(surah, reciterId, {
+          allowAnyReciterFallback: isOffline,
+        });
         const matchOffline = offlineAudio?.files?.find((f) => f.verseKey === verseKey);
         if (matchOffline?.audioUrl) {
           audioUrlToPlay = matchOffline.audioUrl;

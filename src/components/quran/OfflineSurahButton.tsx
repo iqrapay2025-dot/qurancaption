@@ -14,11 +14,11 @@ import {
 import type { Chapter } from "@/lib/quran/server";
 import {
   getOfflineSurahContent,
-  getOfflineSurahAudio,
+  hasOfflineSurahAudio,
   hasOfflineFullAudio,
-  deleteOfflineSurahContent,
-  deleteOfflineSurahAudio,
-  deleteOfflineFullAudio,
+  deleteOfflineSurah,
+  listOfflineDownloads,
+  subscribeOfflineStorage,
   formatBytes,
 } from "@/lib/offline/db";
 import { downloadSurahPackage, type DownloadProgress } from "@/lib/offline/downloader";
@@ -43,20 +43,20 @@ export function OfflineSurahButton({
   const abortControllerRef = useRef<AbortController | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  // Check download status for this surah & reciter
+  // Fast key-based status check (never leaks blob URLs)
   const checkStatus = useCallback(async () => {
     try {
-      const [content, audio, hasFullAudio] = await Promise.all([
+      const [content, hasVerseAudio, hasFullAudio] = await Promise.all([
         getOfflineSurahContent(chapter.id),
-        getOfflineSurahAudio(chapter.id, reciterId),
+        hasOfflineSurahAudio(chapter.id, reciterId),
         hasOfflineFullAudio(chapter.id, reciterId),
       ]);
 
       const hasContent = !!content && content.verses.length > 0;
-      const hasAudio = (!!audio && audio.files.length > 0) || hasFullAudio;
+      const hasAudio = hasVerseAudio || hasFullAudio;
 
       setIsDownloaded(hasContent || hasAudio);
-      setTotalSize((audio?.totalBytes || 0) + (content?.sizeBytes || 0));
+      setTotalSize(content?.sizeBytes || 0);
     } catch {
       setIsDownloaded(false);
     }
@@ -64,7 +64,21 @@ export function OfflineSurahButton({
 
   useEffect(() => {
     checkStatus();
+    return subscribeOfflineStorage(checkStatus);
   }, [checkStatus]);
+
+  // Load exact total size only when popover is opened
+  useEffect(() => {
+    if (!menuOpen || !isDownloaded) return;
+    listOfflineDownloads()
+      .then((list) => {
+        const entry = list.find((d) => d.surah === chapter.id);
+        if (entry && entry.totalBytes > 0) {
+          setTotalSize(entry.totalBytes);
+        }
+      })
+      .catch(() => {});
+  }, [menuOpen, isDownloaded, chapter.id]);
 
   // Handle outside click to close menu
   useEffect(() => {
@@ -99,7 +113,7 @@ export function OfflineSurahButton({
       setIsDownloading(false);
       setProgress(null);
     } catch (err: any) {
-      if (err?.name === "AbortError") {
+      if (err?.name === "AbortError" || err?.message === "Download aborted") {
         setErrorMsg("Download cancelled");
       } else {
         setErrorMsg(err?.message || "Failed to download");
@@ -119,10 +133,7 @@ export function OfflineSurahButton({
 
   const handleDelete = async () => {
     try {
-      await Promise.all([
-        deleteOfflineSurahContent(chapter.id),
-        deleteOfflineSurahAudio(chapter.id, reciterId),
-      ]);
+      await deleteOfflineSurah(chapter.id, reciterId);
       await checkStatus();
       setMenuOpen(false);
     } catch {

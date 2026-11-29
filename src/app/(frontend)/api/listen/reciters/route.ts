@@ -142,7 +142,7 @@ export async function GET() {
       { reciters: cachedReciters },
       {
         headers: {
-          "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+          "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800",
         },
       }
     );
@@ -263,7 +263,7 @@ export async function GET() {
           { reciters: cachedReciters },
           {
             headers: {
-              "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+              "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800",
             },
           }
         );

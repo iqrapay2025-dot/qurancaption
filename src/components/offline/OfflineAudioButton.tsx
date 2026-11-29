@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { Download, Check, Loader2, Trash2, HardDrive } from "lucide-react";
+import { Download, Check, Loader2 } from "lucide-react";
 import {
   hasOfflineFullAudio,
-  getOfflineFullAudio,
-  deleteOfflineFullAudio,
-  formatBytes,
+  deleteOfflineSurahReciterAudio,
+  subscribeOfflineStorage,
 } from "@/lib/offline/db";
 import { downloadFullSurahAudio } from "@/lib/offline/downloader";
 
@@ -17,6 +16,8 @@ interface OfflineAudioButtonProps {
   audioUrl?: string | null;
   className?: string;
   variant?: "pill" | "icon";
+  isDownloadedOverride?: boolean;
+  onStatusChange?: () => void;
 }
 
 export function OfflineAudioButton({
@@ -26,39 +27,38 @@ export function OfflineAudioButton({
   audioUrl,
   className = "",
   variant = "pill",
+  isDownloadedOverride,
+  onStatusChange,
 }: OfflineAudioButtonProps) {
-  const [isDownloaded, setIsDownloaded] = useState<boolean>(false);
-  const [fileSize, setFileSize] = useState<number | null>(null);
+  const [isDownloadedState, setIsDownloadedState] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  const isDownloaded = isDownloadedOverride !== undefined ? isDownloadedOverride : isDownloadedState;
+
   const checkStatus = useCallback(async () => {
+    if (isDownloadedOverride !== undefined) return;
     try {
-      const offline = await getOfflineFullAudio(surah, reciterId);
-      if (offline) {
-        setIsDownloaded(true);
-        setFileSize(offline.sizeBytes);
-      } else {
-        setIsDownloaded(false);
-        setFileSize(null);
-      }
+      const exists = await hasOfflineFullAudio(surah, reciterId);
+      setIsDownloadedState(exists);
     } catch {
-      setIsDownloaded(false);
+      setIsDownloadedState(false);
     }
-  }, [surah, reciterId]);
+  }, [surah, reciterId, isDownloadedOverride]);
 
   useEffect(() => {
+    if (isDownloadedOverride !== undefined) return;
     checkStatus();
-  }, [checkStatus]);
+    return subscribeOfflineStorage(checkStatus);
+  }, [checkStatus, isDownloadedOverride]);
 
   const handleDownload = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
 
     if (downloading) {
-      // Cancel
       abortControllerRef.current?.abort();
       setDownloading(false);
       setProgress(0);
@@ -66,14 +66,13 @@ export function OfflineAudioButton({
     }
 
     if (isDownloaded) {
-      // Toggle / ask to delete
       const ok = window.confirm(
         `Remove offline audio for Surah ${surah} (${reciterName}) to free space?`
       );
       if (ok) {
-        await deleteOfflineFullAudio(surah, reciterId);
-        setIsDownloaded(false);
-        setFileSize(null);
+        await deleteOfflineSurahReciterAudio(surah, reciterId);
+        setIsDownloadedState(false);
+        onStatusChange?.();
       }
       return;
     }
@@ -94,10 +93,11 @@ export function OfflineAudioButton({
         onProgress: (pct) => setProgress(pct),
         signal: abortControllerRef.current.signal,
       });
-      setIsDownloaded(true);
+      setIsDownloadedState(true);
+      onStatusChange?.();
       await checkStatus();
     } catch (err: any) {
-      if (err?.message !== "Download aborted") {
+      if (err?.message !== "Download aborted" && err?.name !== "AbortError") {
         setError(err?.message || "Download failed");
         setTimeout(() => setError(null), 3000);
       }
@@ -117,7 +117,7 @@ export function OfflineAudioButton({
           downloading
             ? `Downloading ${progress}% (Click to cancel)`
             : isDownloaded
-            ? `Downloaded (${formatBytes(fileSize || 0)}). Click to remove.`
+            ? "Downloaded offline. Click to remove."
             : "Download for offline listening"
         }
         aria-label={isDownloaded ? "Offline audio downloaded" : "Download offline audio"}
@@ -151,7 +151,7 @@ export function OfflineAudioButton({
         downloading
           ? `Downloading ${progress}% (Click to cancel)`
           : isDownloaded
-          ? `Downloaded (${formatBytes(fileSize || 0)}). Click to remove.`
+          ? "Downloaded offline. Click to remove."
           : "Download for offline listening"
       }
       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all select-none ${
@@ -171,11 +171,6 @@ export function OfflineAudioButton({
         <>
           <Check size={13} className="text-primary shrink-0" />
           <span className="text-[11px] font-semibold">Offline</span>
-          {fileSize ? (
-            <span className="text-[10px] text-primary/80 font-mono hidden sm:inline">
-              ({formatBytes(fileSize)})
-            </span>
-          ) : null}
         </>
       ) : (
         <>

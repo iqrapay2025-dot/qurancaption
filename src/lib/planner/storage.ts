@@ -2,6 +2,7 @@ import { PlannerPlan, PlannerUnit, UnitRecord, PlannerProgressStats } from "./ty
 import { TOTAL_MUSHAF_PAGES } from "./mushaf-grid";
 import { JUZS_META } from "@/lib/mushaf/data";
 import { diffDays } from "./spaced-repetition";
+import { clearAllPlannerReminderData } from "./reminders";
 
 export const STORAGE_KEY_PLAN = "aayah_hifz_plan";
 export const STORAGE_KEY_RECORDS = "aayah_hifz_records";
@@ -96,6 +97,7 @@ export function clearAllPlannerData(): void {
   } catch {
     // ignore
   }
+  clearAllPlannerReminderData();
 }
 
 export interface ExportData {

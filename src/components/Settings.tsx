@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, CreditCard, Download, Loader2, Trash2, User, Zap } from "lucide-react";
+import { Camera, CreditCard, Download, Loader2, Mail, Trash2, User, Zap } from "lucide-react";
 import { useEffect, useRef, useState, ChangeEvent } from "react";
 import { appFetch, type AppUser } from "../lib/app/client";
 import { FREE_LIMITS, FREE_MONTHLY_VERSES, MONTHLY_PERIOD_DAYS, PRO_PRICE_NGN } from "../lib/app/plans";
@@ -77,6 +77,8 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
   const [nameBusy, setNameBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [fridayBusy, setFridayBusy] = useState(false);
+  const [fridayMsg, setFridayMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [liteMode, setLiteMode] = useState<LiteModePreference>("auto");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -153,6 +155,27 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
     } else {
       await refresh();
       setProfileMsg({ type: "success", text: "Display name saved successfully." });
+    }
+  };
+
+  const handleToggleFridayReminder = async () => {
+    if (!user) return;
+    const next = !user.fridayReminderEnabled;
+    setFridayBusy(true);
+    setFridayMsg(null);
+    const res = await appFetch<{ user: AppUser }>("/api/app/account", {
+      method: "PATCH",
+      body: { fridayReminderEnabled: next },
+    });
+    setFridayBusy(false);
+    if (!res.ok) {
+      setFridayMsg({ type: "error", text: res.error });
+    } else {
+      await refresh();
+      setFridayMsg({
+        type: "success",
+        text: next ? "Subscribed to Friday reminders." : "Friday reminders turned off.",
+      });
     }
   };
 
@@ -355,6 +378,51 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                     </button>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Email Reminders Section */}
+            <section aria-labelledby="reminders-h" className="mt-6 rounded-md border border-border bg-card p-6">
+              <h2 id="reminders-h" className="flex items-center gap-2 font-display text-xl font-bold"><Mail size={18} /> Email Reminders</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Optional weekly reminders sent to your verified email address.</p>
+
+              {fridayMsg && (
+                <p
+                  role={fridayMsg.type === "error" ? "alert" : "status"}
+                  className={`mt-4 rounded-sm border p-3 text-sm ${
+                    fridayMsg.type === "error"
+                      ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+                      : "border-primary/40 bg-primary/10 text-primary"
+                  }`}
+                >
+                  {fridayMsg.text}
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-sm border border-border bg-background/60 p-4">
+                <div>
+                  <div className="text-sm font-semibold">Friday Surah Al-Kahf &amp; Weekly Ayah email</div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Every Friday (7:00 UTC) with quick links to Surah Al-Kahf and an Ayah of the Day. One-click unsubscribe anytime.
+                  </p>
+                  {user.emailVerified === false && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                      Please verify your email address so we can deliver your Friday reminder.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={fridayBusy}
+                  onClick={handleToggleFridayReminder}
+                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    user.fridayReminderEnabled
+                      ? "bg-primary text-primary-foreground hover:opacity-90"
+                      : "border border-border bg-card text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {fridayBusy ? "Saving…" : user.fridayReminderEnabled ? "Subscribed" : "Subscribe"}
+                </button>
               </div>
             </section>
 

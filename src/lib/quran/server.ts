@@ -1,4 +1,27 @@
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+
 const BASE = (process.env.UMMAH_API_BASE_URL || "https://ummahapi.com").replace(/\/$/, "");
+const QURAN_SNAPSHOT_DIR = path.join(process.cwd(), "data", "quran");
+
+function localSnapshotsEnabled() {
+  return !/^(1|true|yes)$/i.test(process.env.QURAN_DISABLE_LOCAL_SNAPSHOT ?? "");
+}
+
+function readLocalSnapshot<T>(relPath: string): T | null {
+  if (!localSnapshotsEnabled()) return null;
+  try {
+    const fullPath = path.join(QURAN_SNAPSHOT_DIR, relPath);
+    if (!fs.existsSync(fullPath)) return null;
+    const raw = relPath.endsWith(".gz")
+      ? zlib.gunzipSync(fs.readFileSync(fullPath)).toString("utf-8")
+      : fs.readFileSync(fullPath, "utf-8");
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -273,6 +296,10 @@ export const ALLOWED_TAFSIR_IDS = ["ibn_kathir", "muyassar"] as const;
 
 export async function getTafsirs() {
   return cached("tafsirs", DAY, async () => {
+    const local = readLocalSnapshot<{ tafsirs: TafsirInfo[] }>("tafsirs.json");
+    if (local && Array.isArray(local.tafsirs) && local.tafsirs.length > 0) {
+      return local;
+    }
     const d = await ummah<{ tafasir: any[] }>("/tafsir");
     need(Array.isArray(d.tafasir) && d.tafasir.length > 0, 0);
     const allowed = new Set<string>(ALLOWED_TAFSIR_IDS);
@@ -317,7 +344,6 @@ export async function getTafsir(tafsirId: string, surah: number, ayah: number): 
     throw new ApiError("bad_request", `Ayah ${ayah} out of range for surah ${surah} (total verses: ${verseCount}).`, 400);
   }
 
-  const SIX_HOURS = 6 * HOUR;
   let surahData: {
     language: string;
     verses: { verse_key?: string; ayah: number; text: string }[];
@@ -326,8 +352,16 @@ export async function getTafsir(tafsirId: string, surah: number, ayah: number): 
   try {
     surahData = await cached(
       `tafsir:v2:${tafsirId}:${surah}`,
-      SIX_HOURS,
+      DAY,
       async () => {
+        const local = readLocalSnapshot<{
+          language: string;
+          verses: { verse_key?: string; ayah: number; text: string }[];
+        }>(`tafsir/${tafsirId}/${surah}.json.gz`);
+        if (local && typeof local.language === "string" && Array.isArray(local.verses) && local.verses.length > 0) {
+          return local;
+        }
+
         const d = await ummah<{
           surah: number;
           tafsir: { key: string; name: string; language: string; author?: string };
@@ -352,7 +386,7 @@ export async function getTafsir(tafsirId: string, surah: number, ayah: number): 
           verses: d.verses.map((v) => ({ verse_key: v.verse_key, ayah: v.ayah, text: v.text })),
         };
       },
-      12
+      250
     );
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
@@ -390,6 +424,10 @@ const need = <T,>(ok: unknown, v: T): T => {
 
 export async function getChapters() {
   return cached("chapters", DAY, async () => {
+    const local = readLocalSnapshot<{ chapters: Chapter[] }>("chapters.json");
+    if (local && Array.isArray(local.chapters) && local.chapters.length === 114) {
+      return local;
+    }
     const d = await ummah<{ surahs: any[] }>("/quran/surahs");
     need(Array.isArray(d.surahs) && d.surahs.length === 114, 0);
     const chapters: Chapter[] = d.surahs.map((s) => {
@@ -417,6 +455,10 @@ const TRANSLATION_META: Record<string, { name: string; author: string; language:
 
 export async function getTranslations() {
   return cached("translations", DAY, async () => {
+    const local = readLocalSnapshot<{ translations: TranslationRes[]; attribution: string | null }>("translations.json");
+    if (local && Array.isArray(local.translations) && local.translations.length > 0) {
+      return local;
+    }
     const d = await ummah<{ translations_available: unknown; attribution?: string }>("/quran");
     need(Array.isArray(d.translations_available), 0);
     const translations: TranslationRes[] = (d.translations_available as unknown[])
@@ -721,17 +763,22 @@ export const EVERYAYAH_ADDITIONAL_RECITERS = [
 export async function getReciters() {
   return cached("reciters", DAY, async () => {
     let baseReciters: Reciter[] = [];
-    try {
-      const d = await ummah<{ reciters: any[] }>("/quran/reciters");
-      if (Array.isArray(d.reciters) && d.reciters.length > 0) {
-        baseReciters = d.reciters.map((r) => ({
-          id: r.id,
-          name: r.name,
-          nameArabic: r.name_arabic ?? null,
-          style: r.style ?? null,
-        }));
-      }
-    } catch {}
+    const local = readLocalSnapshot<{ reciters: Reciter[] }>("reciters.json");
+    if (local && Array.isArray(local.reciters) && local.reciters.length > 0) {
+      baseReciters = local.reciters;
+    } else {
+      try {
+        const d = await ummah<{ reciters: any[] }>("/quran/reciters");
+        if (Array.isArray(d.reciters) && d.reciters.length > 0) {
+          baseReciters = d.reciters.map((r) => ({
+            id: r.id,
+            name: r.name,
+            nameArabic: r.name_arabic ?? null,
+            style: r.style ?? null,
+          }));
+        }
+      } catch {}
+    }
 
     // Fallback base reciters (1-11) if UmmahAPI was unreachable
     if (baseReciters.length === 0) {
@@ -770,7 +817,11 @@ export function assertSurah(surah: number) {
 
 async function getSurah(surah: number) {
   assertSurah(surah);
-  return cached(`surah:${surah}`, HOUR, async () => {
+  return cached(`surah:${surah}`, DAY, async () => {
+    const local = readLocalSnapshot<ApiVerse[]>(`surahs/${surah}.json.gz`);
+    if (Array.isArray(local) && local.length > 0) {
+      return local;
+    }
     const d = await ummah<{ verses: any[] }>(`/quran/surah/${surah}`, { script: "uthmani" });
     need(Array.isArray(d.verses) && d.verses.length > 0, 0);
     return d.verses.map((v): ApiVerse => {
@@ -780,7 +831,7 @@ async function getSurah(surah: number) {
       if (typeof v.transliteration === "string") translations[TRANSLITERATION_KEY] = v.transliteration;
       return { key: v.verse_key, n: v.ayah, arabic: v.arabic, translations };
     });
-  }, 8);
+  }, 250);
 }
 
 export const TRANSLITERATION_KEY = "transliteration";
@@ -788,7 +839,11 @@ export const TRANSLITERATION_KEY = "transliteration";
 // UmmahAPI's tajweed script is its own edition of the text (marked up with <tajweed class=...>), kept exactly as returned.
 async function getTajweed(surah: number) {
   assertSurah(surah);
-  return cached(`tajweed:${surah}`, HOUR, async () => {
+  return cached(`tajweed:${surah}`, DAY, async () => {
+    const local = readLocalSnapshot<Record<string, [string, string?][]>>(`tajweed/${surah}.json.gz`);
+    if (local && isObj(local) && Object.keys(local).length > 0) {
+      return new Map<string, [string, string?][]>(Object.entries(local));
+    }
     const d = await ummah<{ verses: any[] }>(`/quran/surah/${surah}`, { script: "tajweed" });
     need(Array.isArray(d.verses) && d.verses.length > 0, 0);
     const out = new Map<string, [string, string?][]>();
@@ -811,7 +866,7 @@ async function getTajweed(surah: number) {
       out.set(v.verse_key, segs);
     }
     return out;
-  }, 8);
+  }, 250);
 }
 
 export async function getVerses(surah: number, from: number, to: number, keys: string[], tajweed = false) {
@@ -832,7 +887,7 @@ export async function getVerses(surah: number, from: number, to: number, keys: s
 const RECITER_CDN_PATHS: Record<number, { path: string; everyAyah: string }> = {
   1: { path: "mishaari_raashid_al_3afaasee", everyAyah: "Alafasy_128kbps" },
   2: { path: "abdurrahmaan_as-sudays", everyAyah: "Abdurrahmaan_As-Sudais_192kbps" },
-  3: { path: "abdulbaset_mujawwad", everyAyah: "Abdul_Basit_Murattal_192kbps" },
+  3: { path: "abdul_basit_murattal", everyAyah: "Abdul_Basit_Murattal_192kbps" },
   4: { path: "abdul_baasit_mujawwad", everyAyah: "Abdul_Basit_Mujawwad_128kbps" },
   5: { path: "maher_almu3aiqly/year1440", everyAyah: "Maher_AlMuaiqly_64kbps" },
   6: { path: "sa3d_al-ghaamidi/complete", everyAyah: "Ghamadi_40kbps" },
@@ -849,6 +904,28 @@ for (const add of EVERYAYAH_ADDITIONAL_RECITERS) {
   RECITER_CDN_PATHS[add.id] = { path: add.cdnPath, everyAyah: add.everyAyah };
 }
 
+function buildCdnAudio(surah: number, reciter: number, normalizedReciter: number) {
+  const cdn = RECITER_CDN_PATHS[normalizedReciter] || RECITER_CDN_PATHS[reciter];
+  if (!cdn) return null;
+  const pad3 = String(surah).padStart(3, "0");
+  const surahUrl =
+    reciter === 13
+      ? `https://server8.mp3quran.net/buajan/${pad3}.mp3`
+      : `https://download.quranicaudio.com/quran/${cdn.path}/${pad3}.mp3`;
+  const verseCount = SURAH_VERSE_COUNTS[surah - 1] || 7;
+  const files = Array.from({ length: verseCount }, (_, i) => {
+    const v = i + 1;
+    const padV = String(v).padStart(3, "0");
+    return {
+      verseKey: `${surah}:${v}`,
+      audioUrl: cdn.everyAyah
+        ? `https://everyayah.com/data/${cdn.everyAyah}/${pad3}${padV}.mp3`
+        : surahUrl,
+    };
+  });
+  return { reciterId: reciter, surah, audioUrl: surahUrl, files };
+}
+
 export async function getAudio(surah: number, reciter: number) {
   assertSurah(surah);
   if (!Number.isInteger(reciter) || reciter < 1) throw new ApiError("bad_request", "Invalid reciter.", 400);
@@ -861,6 +938,11 @@ export async function getAudio(surah: number, reciter: number) {
     reciter;
 
   return cached(`audio:${surah}:${reciter}`, DAY, async () => {
+    if (localSnapshotsEnabled()) {
+      const localCdn = buildCdnAudio(surah, reciter, normalizedReciter);
+      if (localCdn) return localCdn;
+    }
+
     try {
       const d = await ummah<any>(`/quran/audio/${surah}`, { reciter: normalizedReciter });
       const url = (u: unknown) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
@@ -888,34 +970,177 @@ export async function getAudio(surah: number, reciter: number) {
       console.warn(`[quran-audio] UmmahAPI fetch failed for surah ${surah}, reciter ${reciter}, using verified CDN fallback:`, e instanceof Error ? e.message : e);
     }
 
-    const cdn = RECITER_CDN_PATHS[normalizedReciter] || RECITER_CDN_PATHS[reciter];
-    if (cdn) {
-      const pad3 = String(surah).padStart(3, "0");
-      const surahUrl =
-        reciter === 13
-          ? `https://server8.mp3quran.net/buajan/${pad3}.mp3`
-          : `https://download.quranicaudio.com/quran/${cdn.path}/${pad3}.mp3`;
-      const verseCount = SURAH_VERSE_COUNTS[surah - 1] || 7;
-      const files = Array.from({ length: verseCount }, (_, i) => {
-        const v = i + 1;
-        const padV = String(v).padStart(3, "0");
-        return {
-          verseKey: `${surah}:${v}`,
-          audioUrl: cdn.everyAyah
-            ? `https://everyayah.com/data/${cdn.everyAyah}/${pad3}${padV}.mp3`
-            : surahUrl,
-        };
-      });
-      return { reciterId: reciter, surah, audioUrl: surahUrl, files };
-    }
+    const fallbackCdn = buildCdnAudio(surah, reciter, normalizedReciter);
+    if (fallbackCdn) return fallbackCdn;
 
     throw new ApiError("upstream", "Recitation audio could not be loaded.", 502);
   });
 }
 
+function normalizeArabic(s: string): string {
+  return s
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+type LocalSearchChapter = {
+  id: number;
+  nameSimple: string;
+  verses: ApiVerse[];
+  normalizedArabic: string[];
+};
+
+async function getLocalSearchCorpus(): Promise<LocalSearchChapter[] | null> {
+  if (!localSnapshotsEnabled()) return null;
+  return cached("local:search-corpus", DAY, async () => {
+    const chaptersDoc = readLocalSnapshot<{ chapters: Chapter[] }>("chapters.json");
+    if (!chaptersDoc || !Array.isArray(chaptersDoc.chapters) || chaptersDoc.chapters.length !== 114) {
+      return null;
+    }
+    const entries: LocalSearchChapter[] = [];
+    for (const ch of chaptersDoc.chapters) {
+      const verses = readLocalSnapshot<ApiVerse[]>(`surahs/${ch.id}.json.gz`);
+      if (!Array.isArray(verses) || verses.length === 0) {
+        return null;
+      }
+      entries.push({
+        id: ch.id,
+        nameSimple: ch.nameSimple,
+        verses,
+        normalizedArabic: verses.map((v) => normalizeArabic(v.arabic)),
+      });
+    }
+    return entries;
+  });
+}
+
+function pickResultTranslation(v: ApiVerse, preferredKey?: string): string {
+  if (preferredKey && typeof v.translations[preferredKey] === "string") {
+    return v.translations[preferredKey];
+  }
+  if (typeof v.translations.sahih_international === "string") {
+    return v.translations.sahih_international;
+  }
+  for (const [k, val] of Object.entries(v.translations)) {
+    if (k !== TRANSLITERATION_KEY && typeof val === "string" && val) return val;
+  }
+  return "";
+}
+
+async function searchLocalQuran(q: string, translation: string | undefined, clampedLimit: number) {
+  const corpus = await getLocalSearchCorpus();
+  if (!corpus) return null;
+
+  const trimmed = q.trim();
+  const keyMatch = /^(\d{1,3}):(\d{1,3})$/.exec(trimmed);
+  if (keyMatch) {
+    const surahId = Number(keyMatch[1]);
+    const ayahNum = Number(keyMatch[2]);
+    const ch = corpus[surahId - 1];
+    const v = ch?.verses.find((x) => x.n === ayahNum);
+    if (!v || !ch) return { results: [], count: 0 };
+    return {
+      results: [
+        {
+          key: v.key,
+          surah: ch.id,
+          surahName: ch.nameSimple,
+          n: v.n,
+          arabic: v.arabic,
+          translation: pickResultTranslation(v, translation),
+        },
+      ],
+      count: 1,
+    };
+  }
+
+  const results: Array<{
+    key: string;
+    surah: number;
+    surahName: string;
+    n: number;
+    arabic: string;
+    translation: string;
+  }> = [];
+  let count = 0;
+
+  if (/[\u0600-\u06FF]/.test(trimmed)) {
+    const normQ = normalizeArabic(trimmed);
+    if (!normQ) return { results: [], count: 0 };
+    for (const ch of corpus) {
+      for (let i = 0; i < ch.verses.length; i++) {
+        if (ch.normalizedArabic[i].includes(normQ)) {
+          count++;
+          if (results.length < clampedLimit) {
+            const v = ch.verses[i];
+            results.push({
+              key: v.key,
+              surah: ch.id,
+              surahName: ch.nameSimple,
+              n: v.n,
+              arabic: v.arabic,
+              translation: pickResultTranslation(v, translation),
+            });
+          }
+        }
+      }
+    }
+    return { results, count };
+  }
+
+  const needle = trimmed.toLowerCase();
+  for (const ch of corpus) {
+    for (const v of ch.verses) {
+      let matchedText: string | null = null;
+      if (translation) {
+        const t = v.translations[translation];
+        if (typeof t === "string" && t.toLowerCase().includes(needle)) {
+          matchedText = t;
+        }
+      } else {
+        const preferred = v.translations.sahih_international;
+        if (typeof preferred === "string" && preferred.toLowerCase().includes(needle)) {
+          matchedText = preferred;
+        } else {
+          for (const val of Object.values(v.translations)) {
+            if (typeof val === "string" && val.toLowerCase().includes(needle)) {
+              matchedText = val;
+              break;
+            }
+          }
+        }
+      }
+      if (matchedText !== null) {
+        count++;
+        if (results.length < clampedLimit) {
+          results.push({
+            key: v.key,
+            surah: ch.id,
+            surahName: ch.nameSimple,
+            n: v.n,
+            arabic: v.arabic,
+            translation: matchedText,
+          });
+        }
+      }
+    }
+  }
+
+  return { results, count };
+}
+
 export async function searchQuran(q: string, translation: string | undefined, limit: number) {
   if (!q.trim() || q.length > 200) throw new ApiError("bad_request", "Enter a search term (up to 200 characters).", 400);
-  const d = await ummah<{ results: any[]; results_count: number }>("/quran/search", { q, translation, limit: Math.min(Math.max(limit || 20, 1), 100) });
+  const clampedLimit = Math.min(Math.max(limit || 20, 1), 100);
+  if (localSnapshotsEnabled()) {
+    const local = await searchLocalQuran(q, translation, clampedLimit);
+    if (local) return local;
+  }
+  const d = await ummah<{ results: any[]; results_count: number }>("/quran/search", { q, translation, limit: clampedLimit });
   need(Array.isArray(d.results), 0);
   return {
     results: d.results.map((r) => ({
@@ -946,7 +1171,7 @@ export function errorResponse(e: unknown) {
 }
 
 const CACHE_HEADERS = { "Cache-Control": "private, max-age=60" };
-const STATIC_HEADERS = { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" };
+const STATIC_HEADERS = { "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800" };
 export async function respond(fn: () => Promise<unknown>, catalog = false) {
   try {
     return Response.json(await fn(), { headers: catalog ? STATIC_HEADERS : CACHE_HEADERS });

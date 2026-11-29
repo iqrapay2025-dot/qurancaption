@@ -3,12 +3,28 @@ import { SURAHS_META, getJuzByPage, getSurahMeta } from "./data";
 import { parseVerseTajweed } from "./tajweed-parser";
 import fs from "fs";
 import path from "path";
+import zlib from "zlib";
 
 // In-memory cache
 const memoryCache = new Map<number, MushafPageData>();
 
 // Safe disk cache directory
 const CACHE_DIR = path.join(process.cwd(), ".next", "cache", "mushaf");
+const SNAPSHOT_DIR = path.join(process.cwd(), "data", "mushaf", "pages");
+
+function getBundledSnapshot(page: number): MushafPageData | null {
+  if (/^(1|true|yes)$/i.test(process.env.MUSHAF_DISABLE_LOCAL_SNAPSHOT ?? "")) {
+    return null;
+  }
+  try {
+    const filePath = path.join(SNAPSHOT_DIR, `${page}.json.gz`);
+    if (!fs.existsSync(filePath)) return null;
+    const raw = zlib.gunzipSync(fs.readFileSync(filePath)).toString("utf-8");
+    return JSON.parse(raw) as MushafPageData;
+  } catch {
+    return null;
+  }
+}
 
 function getDiskCache(page: number): MushafPageData | null {
   try {
@@ -75,6 +91,16 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafPageDat
     const mem = memoryCache.get(page)!;
     const hasEnriched = mem.lines.some((l) => l.words && l.words.some((w) => w.audio_url));
     if (hasEnriched) return mem;
+  }
+
+  // Check bundled local snapshot first (0 upstream network calls)
+  const snapshot = getBundledSnapshot(page);
+  if (snapshot) {
+    const hasEnriched = snapshot.lines.some((l) => l.words && l.words.some((w) => w.audio_url));
+    if (hasEnriched) {
+      memoryCache.set(page, snapshot);
+      return snapshot;
+    }
   }
 
   // Check disk cache (only if it has enriched audio/tajweed fields)

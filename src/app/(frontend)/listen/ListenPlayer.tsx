@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   Play,
@@ -28,6 +28,11 @@ import BadgeLoader from "@/components/BadgeLoader";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { OfflineAudioButton } from "@/components/offline/OfflineAudioButton";
 import { filterReciters } from "@/lib/search/reciter-search";
+import {
+  listOfflineAudioKeys,
+  getReciterAliasIds,
+  subscribeOfflineStorage,
+} from "@/lib/offline/db";
 
 export const STORAGE_KEYS = {
   reciter: "ayah-listen-reciter",
@@ -74,10 +79,38 @@ export function ListenPlayer() {
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
   const [reciterSearch, setReciterSearch] = useState("");
+  const [offlineKeys, setOfflineKeys] = useState<{
+    fullAudioKeys: Set<string>;
+    verseAudioKeys: Set<string>;
+  }>({ fullAudioKeys: new Set(), verseAudioKeys: new Set() });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const reciterDropdownRef = useRef<HTMLDivElement | null>(null);
   const reciterSearchInputRef = useRef<HTMLInputElement | null>(null);
   const isInitializedRef = useRef(false);
+
+  const refreshOfflineKeys = useCallback(async () => {
+    const keys = await listOfflineAudioKeys();
+    setOfflineKeys(keys);
+  }, []);
+
+  useEffect(() => {
+    refreshOfflineKeys();
+    return subscribeOfflineStorage(refreshOfflineKeys);
+  }, [refreshOfflineKeys]);
+
+  const isRowAudioDownloaded = useCallback(
+    (surahId: number, recId: number) => {
+      const aliases = getReciterAliasIds(recId);
+      for (const alias of aliases) {
+        const key = `${surahId}_${alias}`;
+        if (offlineKeys.fullAudioKeys.has(key) || offlineKeys.verseAudioKeys.has(key)) {
+          return true;
+        }
+      }
+      return false;
+    },
+    [offlineKeys]
+  );
 
   // Close reciter menu on click outside
   useEffect(() => {
@@ -435,13 +468,19 @@ export function ListenPlayer() {
                   {chapter.nameArabic}
                 </span>
 
-                {currentReciter?.server && isAvailable && (
+                {(currentReciter?.server || isRowAudioDownloaded(chapter.id, reciterId)) && isAvailable && (
                   <OfflineAudioButton
                     surah={chapter.id}
                     reciterId={reciterId}
-                    reciterName={currentReciter.name}
-                    audioUrl={buildListenAudioUrl(currentReciter.server, chapter.id)}
+                    reciterName={currentReciter?.name || "Reciter"}
+                    audioUrl={
+                      currentReciter?.server
+                        ? buildListenAudioUrl(currentReciter.server, chapter.id)
+                        : null
+                    }
                     variant="icon"
+                    isDownloadedOverride={isRowAudioDownloaded(chapter.id, reciterId)}
+                    onStatusChange={refreshOfflineKeys}
                   />
                 )}
 
@@ -573,7 +612,15 @@ export function ListenPlayer() {
               surah={surah}
               reciterId={reciterId}
               reciterName={currentReciter?.name || "Reciter"}
-              audioUrl={audioUrl}
+              audioUrl={
+                currentReciter?.server
+                  ? buildListenAudioUrl(currentReciter.server, surah)
+                  : audioUrl && !audioUrl.startsWith("blob:")
+                  ? audioUrl
+                  : null
+              }
+              isDownloadedOverride={isRowAudioDownloaded(surah, reciterId)}
+              onStatusChange={refreshOfflineKeys}
             />
 
             {/* Speed button */}

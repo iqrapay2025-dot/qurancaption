@@ -18,9 +18,12 @@ export async function PATCH(req: Request) {
   const b = (await readJson(req)) as Record<string, unknown> | null;
   const payload = await getPayloadClient();
 
-  const data: { name?: string; avatarUrl?: string | null } = {};
+  const data: { name?: string; avatarUrl?: string | null; fridayReminderEnabled?: boolean } = {};
   if (typeof b?.name === "string") {
     data.name = b.name.trim().slice(0, 80);
+  }
+  if (typeof b?.fridayReminderEnabled === "boolean") {
+    data.fridayReminderEnabled = b.fridayReminderEnabled;
   }
   if (b?.avatarUrl === null) {
     data.avatarUrl = null;

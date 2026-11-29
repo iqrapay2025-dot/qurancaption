@@ -4,8 +4,15 @@ import {
   saveOfflineSurahContent,
   saveOfflineSurahAudio,
   saveOfflineFullAudio,
+  saveOfflineMushafPage,
+  listOfflineDownloads,
   type OfflineVerseAudioRecord,
 } from "./db";
+import {
+  OFFLINE_ASSETS_CACHE,
+  CORE_OFFLINE_PAGES,
+  cachePagesForOffline,
+} from "./precache-pages";
 
 export interface DownloadProgress {
   stage: "idle" | "text" | "audio" | "complete" | "error";
@@ -16,6 +23,45 @@ export interface DownloadProgress {
 }
 
 export type ProgressCallback = (progress: DownloadProgress) => void;
+
+function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Download aborted"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Download aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function fetchWithRetry(url: string, signal?: AbortSignal, maxRetries = 2): Promise<Response> {
+  let attempt = 0;
+  while (true) {
+    if (signal?.aborted) throw new Error("Download aborted");
+    const res = await fetch(url, { signal });
+    if (res.ok) return res;
+
+    const retryable = res.status === 429 || res.status >= 500;
+    if (!retryable || attempt >= maxRetries) {
+      return res;
+    }
+
+    const retryAfterSec = Number(res.headers.get("retry-after"));
+    const delayMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+      ? Math.min(5000, retryAfterSec * 1000)
+      : Math.min(5000, (attempt + 1) * 1200);
+    attempt++;
+    await sleepWithAbort(delayMs, signal);
+  }
+}
 
 /**
  * Downloads a complete Surah (text + recitation audio for the given reciter)
@@ -56,18 +102,6 @@ export async function downloadSurahPackage(params: {
     // Save text to IndexedDB
     await saveOfflineSurahContent(surah, chapter, verses);
 
-    // Also cache page HTML in CacheStorage if supported
-    if (typeof window !== "undefined" && "caches" in window) {
-      try {
-        const cache = await window.caches.open("ayah-studio-v1");
-        const pageUrl = `/quran/${surah}`;
-        const pageRes = await fetch(pageUrl, { signal });
-        if (pageRes.ok) {
-          await cache.put(pageUrl, pageRes);
-        }
-      } catch {}
-    }
-
     // Stage 2: Download Audio Metadata
     onProgress?.({
       stage: "audio",
@@ -100,7 +134,10 @@ export async function downloadSurahPackage(params: {
       try {
         const fullRes = await fetch(audioData.audioUrl, { signal });
         if (fullRes.ok) {
-          fullAudioBlob = await fullRes.blob();
+          const candidateBlob = await fullRes.blob();
+          if (candidateBlob.size > 0) {
+            fullAudioBlob = candidateBlob;
+          }
         }
       } catch {}
     }
@@ -120,6 +157,7 @@ export async function downloadSurahPackage(params: {
             const res = await fetch(file.audioUrl, { signal });
             if (!res.ok) return null;
             const blob = await res.blob();
+            if (blob.size === 0) return null;
             return {
               verseKey: file.verseKey,
               blob,
@@ -151,6 +189,10 @@ export async function downloadSurahPackage(params: {
       });
     }
 
+    if (audioRecords.length === 0 && !fullAudioBlob) {
+      throw new Error("Could not download recitation audio files. Please try again.");
+    }
+
     // Save audio files to IndexedDB
     await saveOfflineSurahAudio(
       surah,
@@ -165,6 +207,8 @@ export async function downloadSurahPackage(params: {
         await saveOfflineFullAudio(surah, reciterId, reciterName, fullAudioBlob);
       } catch {}
     }
+
+    cachePagesForOffline([`/quran/${surah}`, "/quran", "/offline", "/offline/read", "/listen"]);
 
     onProgress?.({
       stage: "complete",
@@ -229,8 +273,12 @@ export async function downloadFullSurahAudio(params: {
     blob = await res.blob();
   }
 
-  const { saveOfflineFullAudio } = await import("./db");
+  if (!blob || blob.size === 0) {
+    throw new Error("Downloaded audio file was empty");
+  }
+
   await saveOfflineFullAudio(surah, reciterId, reciterName, blob);
+  cachePagesForOffline(["/listen", "/offline"]);
   onProgress?.(100);
 }
 
@@ -242,17 +290,32 @@ export async function downloadMushafPage(pageNumber: number, signal?: AbortSigna
   if (!res.ok) throw new Error(`Failed to download Mushaf page ${pageNumber}`);
   const data = await res.json();
 
-  const { saveOfflineMushafPage } = await import("./db");
   await saveOfflineMushafPage(data);
 
-  // Pre-cache page font into CacheStorage if supported
+  // Pre-cache page font into OFFLINE_ASSETS_CACHE (trying primary then CDN mirror)
   if (typeof window !== "undefined" && "caches" in window) {
     try {
-      const cache = await window.caches.open("ayah-studio-v1");
-      const fontUrl = `https://verses.quran.com/fonts/quran/hafs/v2/woff2/p${pageNumber}.woff2`;
-      const fontRes = await fetch(fontUrl, { signal });
-      if (fontRes.ok) {
-        await cache.put(fontUrl, fontRes);
+      const cache = await window.caches.open(OFFLINE_ASSETS_CACHE);
+      const primaryUrl = `https://verses.quran.com/fonts/quran/hafs/v2/woff2/p${pageNumber}.woff2`;
+      const fallbackUrl = `https://static.qurancdn.com/fonts/quran/hafs/v2/woff2/p${pageNumber}.woff2`;
+
+      let cached = false;
+      try {
+        const fontRes = await fetch(primaryUrl, { signal });
+        if (fontRes.ok) {
+          await cache.put(primaryUrl, fontRes);
+          cached = true;
+        }
+      } catch {}
+
+      if (!cached) {
+        try {
+          const fallbackRes = await fetch(fallbackUrl, { signal });
+          if (fallbackRes.ok) {
+            await cache.put(primaryUrl, fallbackRes.clone());
+            await cache.put(fallbackUrl, fallbackRes);
+          }
+        } catch {}
       }
     } catch {}
   }
@@ -277,17 +340,22 @@ export async function downloadMushafRange(
     if (signal?.aborted) throw new Error("Download aborted");
     const batch = [];
     for (let j = i; j < Math.min(end + 1, i + BATCH_SIZE); j++) {
-      batch.push(downloadMushafPage(j, signal).then(() => {
-        done++;
-        onProgress?.(done, total);
-      }));
+      batch.push(
+        downloadMushafPage(j, signal).then(() => {
+          done++;
+          onProgress?.(done, total);
+        })
+      );
     }
     await Promise.all(batch);
   }
+
+  cachePagesForOffline(["/offline/mushaf", "/offline"]);
 }
 
 /**
- * Downloads all 114 Surahs' texts (Arabic + translation) in parallel batches (~4.5MB total).
+ * Downloads all 114 Surahs' texts (Arabic + translation) in parallel batches (~4.5MB total),
+ * skipping already-saved Surahs and retrying transient/429 responses.
  */
 export async function downloadCompleteQuranText(
   onProgress?: (done: number, total: number) => void,
@@ -298,27 +366,55 @@ export async function downloadCompleteQuranText(
   const chaptersData = await chaptersRes.json();
   const chapters: Chapter[] = chaptersData.chapters || [];
 
-  const { saveOfflineSurahContent } = await import("./db");
-  let done = 0;
-  const total = chapters.length;
+  const existing = await listOfflineDownloads();
+  const alreadySaved = new Set(existing.filter((d) => d.hasText).map((d) => d.surah));
+  const pendingChapters = chapters.filter((c) => !alreadySaved.has(c.id));
 
-  const BATCH_SIZE = 5;
-  for (let i = 0; i < chapters.length; i += BATCH_SIZE) {
+  let done = chapters.length - pendingChapters.length;
+  const total = chapters.length;
+  let failedCount = 0;
+
+  onProgress?.(done, total);
+
+  const BATCH_SIZE = 4;
+  for (let i = 0; i < pendingChapters.length; i += BATCH_SIZE) {
     if (signal?.aborted) throw new Error("Download aborted");
-    const batch = chapters.slice(i, i + BATCH_SIZE);
+    const batch = pendingChapters.slice(i, i + BATCH_SIZE);
     await Promise.all(
       batch.map(async (c) => {
         try {
-          const res = await fetch(`/api/quran/verses?surah=${c.id}&translations=${DEFAULT_TR1}`, { signal });
+          const res = await fetchWithRetry(
+            `/api/quran/verses?surah=${c.id}&translations=${DEFAULT_TR1}`,
+            signal,
+            2
+          );
           if (res.ok) {
             const data = await res.json();
             const verses = Array.isArray(data?.verses) ? data.verses : [];
-            await saveOfflineSurahContent(c.id, c, verses);
+            if (verses.length > 0) {
+              await saveOfflineSurahContent(c.id, c, verses);
+              done++;
+              onProgress?.(done, total);
+              return;
+            }
           }
-        } catch {}
-        done++;
+          failedCount++;
+        } catch (err: any) {
+          if (signal?.aborted || err?.message === "Download aborted") {
+            throw err;
+          }
+          failedCount++;
+        }
         onProgress?.(done, total);
       })
+    );
+  }
+
+  cachePagesForOffline([...CORE_OFFLINE_PAGES]);
+
+  if (failedCount > 0) {
+    throw new Error(
+      `Downloaded ${done} of ${total} Surahs. Tap again to finish the remaining ${failedCount}.`
     );
   }
 }

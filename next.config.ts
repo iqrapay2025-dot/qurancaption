@@ -71,6 +71,26 @@ const nextConfig: NextConfig = {
     root: path.resolve(dirname),
   },
   output: 'standalone',
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '*.public.blob.vercel-storage.com',
+      },
+    ],
+  },
+  outputFileTracingIncludes: {
+    '/api/quran/**': ['./data/quran/**/*'],
+    '/api/cron/**': ['./data/quran/**/*'],
+    '/api/og/**': ['./data/quran/**/*'],
+    '/api/app/export': ['./data/quran/**/*'],
+    '/quran': ['./data/quran/**/*'],
+    '/quran/**': ['./data/quran/**/*', './data/mushaf/**/*'],
+    '/ayah/**': ['./data/quran/**/*'],
+    '/mushaf': ['./data/mushaf/**/*'],
+    '/mushaf/**': ['./data/mushaf/**/*'],
+    '/listen': ['./data/quran/**/*'],
+  },
   enablePrerenderSourceMaps: false,
   async headers() {
     return [

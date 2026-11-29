@@ -1,20 +1,44 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, useRef } from "react";
 import { WifiOff, Wifi, HardDrive, X } from "lucide-react";
+import { cachePagesForOffline, CORE_OFFLINE_PAGES } from "@/lib/offline/precache-pages";
+
+const CORE_PRECACHE_SESSION_KEY = "ayah-core-pages-precached";
 
 export function OfflineBanner() {
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [showToast, setShowToast] = useState<boolean>(false);
   const [dismissed, setDismissed] = useState<boolean>(false);
+  const onlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     setIsOffline(!navigator.onLine);
 
+    let precacheTimer: ReturnType<typeof setTimeout> | null = null;
+    if (navigator.onLine) {
+      try {
+        if (!sessionStorage.getItem(CORE_PRECACHE_SESSION_KEY)) {
+          precacheTimer = setTimeout(() => {
+            cachePagesForOffline(CORE_OFFLINE_PAGES).then((ok) => {
+              if (ok) {
+                try {
+                  sessionStorage.setItem(CORE_PRECACHE_SESSION_KEY, "1");
+                } catch {}
+              }
+            });
+          }, 1500);
+        }
+      } catch {}
+    }
+
     const handleOffline = () => {
+      if (onlineTimerRef.current) {
+        clearTimeout(onlineTimerRef.current);
+        onlineTimerRef.current = null;
+      }
       setIsOffline(true);
       setDismissed(false);
       setShowToast(true);
@@ -23,14 +47,19 @@ export function OfflineBanner() {
     const handleOnline = () => {
       setIsOffline(false);
       setShowToast(true);
-      const timer = setTimeout(() => setShowToast(false), 3000);
-      return () => clearTimeout(timer);
+      if (onlineTimerRef.current) clearTimeout(onlineTimerRef.current);
+      onlineTimerRef.current = setTimeout(() => {
+        setShowToast(false);
+        onlineTimerRef.current = null;
+      }, 3000);
     };
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
 
     return () => {
+      if (precacheTimer) clearTimeout(precacheTimer);
+      if (onlineTimerRef.current) clearTimeout(onlineTimerRef.current);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
@@ -54,12 +83,12 @@ export function OfflineBanner() {
             <span className="text-muted-foreground hidden sm:inline">
               Reading and listening from local storage
             </span>
-            <Link
+            <a
               href="/offline"
               className="text-primary hover:underline font-semibold flex items-center gap-1 ml-1"
             >
               <HardDrive size={12} /> Downloads
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => setDismissed(true)}

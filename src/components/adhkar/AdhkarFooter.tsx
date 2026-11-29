@@ -52,7 +52,7 @@ export function AdhkarFooter() {
           All Adhkar and Du&apos;as are compiled exclusively from authentic hadith collections
           (Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Jami` at-Tirmidhi, and Hisn al-Muslim).
           No third-party runtime dependencies are used for text and references.
-          Coordinates are rounded to approximately 1.1km for privacy and never sent to external servers.
+          Coordinates are rounded to approximately 1.1 km for privacy, sent only to AlAdhan to calculate prayer times, and never stored on Aayah Studio servers.
         </p>
 
         {/* Audio Licensing & Attribution */}

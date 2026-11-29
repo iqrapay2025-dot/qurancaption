@@ -6,9 +6,9 @@ import { SURAH_VERSE_COUNTS } from "@/lib/editor-link";
 import { DEFAULT_TR1 } from "@/lib/quran/types";
 
 export const GET = async (req: Request) => {
-  // Rate limiting per IP
+  // Rate limiting per IP (allows full 114-surah offline download in one pass)
   const ip = clientIp(req);
-  const rlResult = await rateLimit(`quran:verses:${ip}`, 60, 60 * 1000, { failClosed: false });
+  const rlResult = await rateLimit(`quran:verses:${ip}`, 240, 60 * 1000, { failClosed: false });
   if (!rlResult.ok) {
     return new Response(
       JSON.stringify({ error: "Too many requests. Please try again later.", retryAfter: rlResult.retryAfter }),

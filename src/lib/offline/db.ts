@@ -1,7 +1,7 @@
 import type { Chapter, ApiVerse } from "@/lib/quran/server";
 import type { MushafPageData } from "@/lib/mushaf/types";
 import { getSurahMeta, SURAHS_META } from "@/lib/mushaf/data";
-import { mapLegacyReciterId } from "@/lib/listen/mp3quran";
+import { LEGACY_RECITER_MAP, mapLegacyReciterId } from "@/lib/listen/mp3quran";
 
 export const DB_NAME = "ayah_studio_offline_v1";
 export const DB_VERSION = 5;
@@ -14,6 +14,8 @@ export const STORES = {
   ADHKAR: "adhkar_content",
   ADHKAR_AUDIO: "adhkar_audio",
 } as const;
+
+export const OFFLINE_STORAGE_EVENT = "offline-storage-changed";
 
 export interface OfflineSurahContent {
   surah: number;
@@ -59,12 +61,21 @@ export interface OfflineFullAudio {
 }
 
 export interface OfflineAdhkarAudioRecord {
-  url: string; // audioUrl (e.g. "/audio/opendua/OD-001.mp3" or ayah audio url)
+  url: string; // audioUrl (e.g. "/audio/opendua/OD-001.mp3")
   category: string;
+  categories?: string[];
   blob: Blob;
   mimeType: string;
   sizeBytes: number;
   downloadedAt: number;
+}
+
+export interface OfflineReciterDownloadInfo {
+  reciterId: number;
+  reciterName: string;
+  totalBytes: number;
+  hasVerseAudio: boolean;
+  hasFullAudio: boolean;
 }
 
 export interface OfflineDownloadSummary {
@@ -78,20 +89,111 @@ export interface OfflineDownloadSummary {
   mushafPages?: number[];
   reciterId?: number;
   reciterName?: string;
+  reciters?: OfflineReciterDownloadInfo[];
   totalBytes: number;
   downloadedAt: number;
 }
 
+export interface OfflineAdhkarCategorySummary {
+  category: string;
+  textItemsCount: number;
+  audioCount: number;
+  audioBytes: number;
+  downloadedAt: number;
+}
+
+export interface StorageUsageSummary {
+  totalBytes: number;
+  textBytes: number;
+  audioBytes: number;
+  mushafBytes: number;
+  adhkarTextBytes: number;
+  adhkarBytes: number;
+  surahsCount: number;
+  mushafPagesCount: number;
+  adhkarCategoriesCount: number;
+  availableBytes?: number;
+}
+
+export interface OfflineOverview {
+  downloads: OfflineDownloadSummary[];
+  mushafPages: number[];
+  adhkarCategories: OfflineAdhkarCategorySummary[];
+  storageSummary: StorageUsageSummary;
+}
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+let persistentRequested = false;
+
 /**
- * Open or upgrade the offline IndexedDB database.
+ * Emit a browser event whenever offline IndexedDB data changes so UI components stay synced.
+ */
+export function notifyOfflineStorageChanged(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(new CustomEvent(OFFLINE_STORAGE_EVENT));
+  } catch {}
+}
+
+/**
+ * Subscribe to offline storage changes (saves, deletes, clears).
+ */
+export function subscribeOfflineStorage(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => cb();
+  window.addEventListener(OFFLINE_STORAGE_EVENT, handler);
+  return () => window.removeEventListener(OFFLINE_STORAGE_EVENT, handler);
+}
+
+/**
+ * Request persistent browser storage once so OS/browser eviction won't wipe offline downloads.
+ */
+function requestPersistentStorage(): void {
+  if (persistentRequested || typeof navigator === "undefined") return;
+  persistentRequested = true;
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {}
+}
+
+/**
+ * Return all bidirectional alias reciter IDs for a given reciter ID
+ * (e.g. 1 <-> 123, 2 <-> 54, 3/4 <-> 51).
+ */
+export function getReciterAliasIds(reciterId: number): number[] {
+  if (!Number.isFinite(reciterId) || reciterId <= 0) return [];
+  const ids = new Set<number>([reciterId]);
+  const forward = mapLegacyReciterId(reciterId);
+  if (forward > 0) ids.add(forward);
+
+  for (const [legacyStr, mappedId] of Object.entries(LEGACY_RECITER_MAP)) {
+    const legacyId = Number(legacyStr);
+    if (mappedId === reciterId || mappedId === forward || legacyId === reciterId) {
+      ids.add(legacyId);
+      ids.add(mappedId);
+    }
+  }
+  return Array.from(ids);
+}
+
+function getRecordCategories(rec: Pick<OfflineAdhkarAudioRecord, "category" | "categories">): string[] {
+  if (Array.isArray(rec.categories) && rec.categories.length > 0) {
+    return Array.from(new Set(rec.categories.filter(Boolean)));
+  }
+  return rec.category ? [rec.category] : [];
+}
+
+/**
+ * Open or upgrade the offline IndexedDB database using a shared singleton connection.
  */
 export function openOfflineDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof window === "undefined" || !("indexedDB" in window)) {
-      reject(new Error("IndexedDB is not supported in this environment"));
-      return;
-    }
+  if (typeof window === "undefined" || !("indexedDB" in window)) {
+    return Promise.reject(new Error("IndexedDB is not supported in this environment"));
+  }
 
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = window.indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (event) => {
@@ -120,9 +222,28 @@ export function openOfflineDb(): Promise<IDBDatabase> {
     request.onblocked = () => {
       console.warn("IndexedDB upgrade blocked: another tab has an older version open.");
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Failed to open offline database"));
+
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error || new Error("Failed to open offline database"));
+    };
   });
+
+  return dbPromise;
 }
 
 /**
@@ -142,8 +263,8 @@ export async function getAllFromStore<T>(db: IDBDatabase, storeName: string): Pr
       }
     };
 
-    // 2500ms safety timeout for mobile WebKit / low-memory background tabs
-    const timer = setTimeout(() => finish([]), 2500);
+    // 15s safety timeout for large audio blobs on mobile WebKit / low-memory tabs
+    const timer = setTimeout(() => finish([]), 15000);
 
     try {
       const tx = db.transaction(storeName, "readonly");
@@ -158,6 +279,46 @@ export async function getAllFromStore<T>(db: IDBDatabase, storeName: string): Pr
 
       const store = tx.objectStore(storeName);
       const req = store.getAll();
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        finish(req.result || []);
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        finish([]);
+      };
+    } catch {
+      clearTimeout(timer);
+      finish([]);
+    }
+  });
+}
+
+async function getAllKeysFromStore(db: IDBDatabase, storeName: string): Promise<IDBValidKey[]> {
+  if (!db || !db.objectStoreNames || !db.objectStoreNames.contains(storeName)) {
+    return [];
+  }
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = (keys: IDBValidKey[]) => {
+      if (!resolved) {
+        resolved = true;
+        resolve(keys);
+      }
+    };
+
+    const timer = setTimeout(() => finish([]), 10000);
+    try {
+      const tx = db.transaction(storeName, "readonly");
+      tx.onabort = () => {
+        clearTimeout(timer);
+        finish([]);
+      };
+      tx.onerror = () => {
+        clearTimeout(timer);
+        finish([]);
+      };
+      const req = tx.objectStore(storeName).getAllKeys();
       req.onsuccess = () => {
         clearTimeout(timer);
         finish(req.result || []);
@@ -205,6 +366,7 @@ export async function saveOfflineSurahContent(
   chapter: Chapter,
   verses: ApiVerse[]
 ): Promise<void> {
+  requestPersistentStorage();
   const db = await openOfflineDb();
   const sizeBytes = estimateJsonSize({ chapter, verses });
   const record: OfflineSurahContent = {
@@ -218,9 +380,13 @@ export async function saveOfflineSurahContent(
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES.CONTENT, "readwrite");
     const store = tx.objectStore(STORES.CONTENT);
-    const req = store.put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    store.put(record);
+    tx.oncomplete = () => {
+      notifyOfflineStorageChanged();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error || new Error("Failed to save surah content"));
+    tx.onabort = () => reject(tx.error || new Error("Save surah content aborted"));
   });
 }
 
@@ -245,6 +411,7 @@ export async function getOfflineSurahContent(
         }
       };
       req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
     });
   } catch {
     return null;
@@ -261,6 +428,7 @@ export async function saveOfflineSurahAudio(
   files: OfflineVerseAudioRecord[],
   fullAudioBlob?: Blob
 ): Promise<void> {
+  requestPersistentStorage();
   const db = await openOfflineDb();
   let totalBytes = files.reduce((acc, f) => acc + (f.blob ? f.blob.size : 0), 0);
   if (fullAudioBlob) {
@@ -281,10 +449,23 @@ export async function saveOfflineSurahAudio(
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES.AUDIO, "readwrite");
     const store = tx.objectStore(STORES.AUDIO);
-    const req = store.put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    store.put(record);
+    tx.oncomplete = () => {
+      notifyOfflineStorageChanged();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error || new Error("Failed to save surah audio"));
+    tx.onabort = () => reject(tx.error || new Error("Save surah audio aborted"));
   });
+}
+
+function buildSurahAudioCandidateKeys(surah: number, reciterId?: number): string[] {
+  if (!reciterId || reciterId <= 0) return [];
+  return getReciterAliasIds(reciterId).map((id) => `${surah}_${id}`);
+}
+
+export interface OfflineAudioLookupOptions {
+  allowAnyReciterFallback?: boolean;
 }
 
 /**
@@ -292,27 +473,23 @@ export async function saveOfflineSurahAudio(
  */
 export async function getOfflineSurahAudio(
   surah: number,
-  reciterId?: number
+  reciterId?: number,
+  options?: OfflineAudioLookupOptions
 ): Promise<{
   files: Array<{ verseKey: string; audioUrl: string }>;
   fullAudioUrl?: string;
   totalBytes: number;
   reciterId?: number;
+  reciterName?: string;
 } | null> {
   try {
     const db = await openOfflineDb();
+    const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
+
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.AUDIO, "readonly");
       const store = tx.objectStore(STORES.AUDIO);
-
-      const candidateKeys: string[] = [];
-      if (reciterId) {
-        candidateKeys.push(`${surah}_${reciterId}`);
-        const mapped = mapLegacyReciterId(reciterId);
-        if (mapped !== reciterId) candidateKeys.push(`${surah}_${mapped}`);
-        if (reciterId === 123) candidateKeys.push(`${surah}_1`);
-        if (reciterId === 1) candidateKeys.push(`${surah}_123`);
-      }
+      const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
 
       const mapAudioRecord = (result: OfflineSurahAudio) => {
         const mappedFiles = (result.files || []).map((f) => {
@@ -338,6 +515,7 @@ export async function getOfflineSurahAudio(
           fullAudioUrl,
           totalBytes: result.totalBytes || 0,
           reciterId: result.reciterId,
+          reciterName: result.reciterName,
         };
       };
 
@@ -346,26 +524,25 @@ export async function getOfflineSurahAudio(
           const req = store.get(candidateKeys[index]);
           req.onsuccess = () => {
             const result = req.result as OfflineSurahAudio | undefined;
-            if (result && Array.isArray(result.files) && result.files.length > 0) {
+            if (result && ((Array.isArray(result.files) && result.files.length > 0) || result.fullAudioBlob)) {
               resolve(mapAudioRecord(result));
             } else {
               tryNextKey(index + 1);
             }
           };
           req.onerror = () => tryNextKey(index + 1);
-        } else {
-          // Fallback: scan for any saved audio for this surah
+        } else if (allowFallback) {
           const allReq = store.getAll();
           allReq.onsuccess = () => {
             const all = allReq.result as OfflineSurahAudio[] | undefined;
-            const match = all?.find((item) => item.surah === surah && item.files?.length);
-            if (match) {
-              resolve(mapAudioRecord(match));
-            } else {
-              resolve(null);
-            }
+            const match = all?.find(
+              (item) => item.surah === surah && ((item.files?.length ?? 0) > 0 || Boolean(item.fullAudioBlob))
+            );
+            resolve(match ? mapAudioRecord(match) : null);
           };
           allReq.onerror = () => resolve(null);
+        } else {
+          resolve(null);
         }
       };
 
@@ -377,35 +554,364 @@ export async function getOfflineSurahAudio(
 }
 
 /**
+ * Fast key-only listing of all downloaded audio keys across full listen audio and verse audio stores.
+ * Never reads blobs or creates object URLs.
+ */
+export async function listOfflineAudioKeys(): Promise<{
+  fullAudioKeys: Set<string>;
+  verseAudioKeys: Set<string>;
+}> {
+  try {
+    const db = await openOfflineDb();
+    const [fullKeys, verseKeys] = await Promise.all([
+      getAllKeysFromStore(db, STORES.FULL_AUDIO),
+      getAllKeysFromStore(db, STORES.AUDIO),
+    ]);
+    return {
+      fullAudioKeys: new Set(fullKeys.map((k) => String(k))),
+      verseAudioKeys: new Set(verseKeys.map((k) => String(k))),
+    };
+  } catch {
+    return { fullAudioKeys: new Set(), verseAudioKeys: new Set() };
+  }
+}
+
+function keySetMatchesSurahReciter(
+  keys: Set<string>,
+  surah: number,
+  reciterId?: number,
+  allowAnyReciterFallback = false
+): boolean {
+  if (reciterId && reciterId > 0) {
+    for (const candidate of buildSurahAudioCandidateKeys(surah, reciterId)) {
+      if (keys.has(candidate)) return true;
+    }
+    if (!allowAnyReciterFallback) return false;
+  }
+  const prefix = `${surah}_`;
+  for (const k of keys) {
+    if (k.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
+/**
+ * Fast key-only check for whether verse/package audio exists for a Surah (and optional reciter).
+ */
+export async function hasOfflineSurahAudio(
+  surah: number,
+  reciterId?: number,
+  options?: OfflineAudioLookupOptions
+): Promise<boolean> {
+  const { verseAudioKeys } = await listOfflineAudioKeys();
+  const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
+  return keySetMatchesSurahReciter(verseAudioKeys, surah, reciterId, allowFallback);
+}
+
+/**
  * Delete offline content for a Surah.
  */
 export async function deleteOfflineSurahContent(surah: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.CONTENT, "readwrite");
-      const store = tx.objectStore(STORES.CONTENT);
-      const req = store.delete(surah);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      tx.objectStore(STORES.CONTENT).delete(surah);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
 }
 
 /**
- * Delete offline audio for a Surah and reciter.
+ * Delete offline audio for a Surah and reciter (including alias keys).
  */
 export async function deleteOfflineSurahAudio(surah: number, reciterId: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
+    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+    if (keys.length === 0) return;
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.AUDIO, "readwrite");
       const store = tx.objectStore(STORES.AUDIO);
-      const req = store.delete(`${surah}_${reciterId}`);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      for (const k of keys) store.delete(k);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
+}
+
+function buildDownloadsSummary(
+  contents: OfflineSurahContent[],
+  audios: OfflineSurahAudio[],
+  fullAudios: OfflineFullAudio[],
+  mushafPages: OfflineMushafPage[]
+): OfflineDownloadSummary[] {
+  const map = new Map<number, OfflineDownloadSummary>();
+
+  const upsertReciter = (
+    summary: OfflineDownloadSummary,
+    reciterId: number,
+    reciterName: string,
+    bytes: number,
+    kind: "verse" | "full"
+  ) => {
+    if (!summary.reciters) summary.reciters = [];
+    const existingRec = summary.reciters.find((r) => r.reciterId === reciterId);
+    if (existingRec) {
+      existingRec.totalBytes += bytes;
+      if (kind === "verse") existingRec.hasVerseAudio = true;
+      else existingRec.hasFullAudio = true;
+      if (!existingRec.reciterName && reciterName) existingRec.reciterName = reciterName;
+    } else {
+      summary.reciters.push({
+        reciterId,
+        reciterName: reciterName || "Reciter",
+        totalBytes: bytes,
+        hasVerseAudio: kind === "verse",
+        hasFullAudio: kind === "full",
+      });
+    }
+    if (!summary.reciterId) {
+      summary.reciterId = reciterId;
+      summary.reciterName = reciterName;
+    }
+  };
+
+  // Merge Text Contents
+  for (const c of contents) {
+    const meta = getSurahMeta(c.surah);
+    map.set(c.surah, {
+      surah: c.surah,
+      surahName: c.chapter?.nameSimple || meta?.name_simple || `Surah ${c.surah}`,
+      surahNameArabic: c.chapter?.nameArabic || meta?.name_arabic || "",
+      versesCount: c.chapter?.versesCount || meta?.verses_count || c.verses?.length || 0,
+      hasText: true,
+      hasAudio: false,
+      hasMushaf: false,
+      reciters: [],
+      totalBytes: c.sizeBytes || 0,
+      downloadedAt: c.downloadedAt,
+    });
+  }
+
+  // Merge Verse Audios
+  for (const a of audios) {
+    const meta = getSurahMeta(a.surah);
+    const bytes = a.totalBytes || 0;
+    let existing = map.get(a.surah);
+    if (!existing) {
+      existing = {
+        surah: a.surah,
+        surahName: meta?.name_simple || `Surah ${a.surah}`,
+        surahNameArabic: meta?.name_arabic || "",
+        versesCount: meta?.verses_count || a.files?.length || 0,
+        hasText: false,
+        hasAudio: true,
+        hasMushaf: false,
+        reciterId: a.reciterId,
+        reciterName: a.reciterName,
+        reciters: [],
+        totalBytes: 0,
+        downloadedAt: a.downloadedAt,
+      };
+      map.set(a.surah, existing);
+    }
+    existing.hasAudio = true;
+    existing.totalBytes += bytes;
+    existing.downloadedAt = Math.max(existing.downloadedAt, a.downloadedAt);
+    upsertReciter(existing, a.reciterId, a.reciterName, bytes, "verse");
+  }
+
+  // Merge Full Listen Audios
+  for (const fa of fullAudios) {
+    const meta = getSurahMeta(fa.surah);
+    const bytes = fa.sizeBytes || 0;
+    let existing = map.get(fa.surah);
+    if (!existing) {
+      existing = {
+        surah: fa.surah,
+        surahName: meta?.name_simple || `Surah ${fa.surah}`,
+        surahNameArabic: meta?.name_arabic || "",
+        versesCount: meta?.verses_count || 0,
+        hasText: false,
+        hasAudio: true,
+        hasMushaf: false,
+        reciterId: fa.reciterId,
+        reciterName: fa.reciterName,
+        reciters: [],
+        totalBytes: 0,
+        downloadedAt: fa.downloadedAt,
+      };
+      map.set(fa.surah, existing);
+    }
+    existing.hasAudio = true;
+    existing.totalBytes += bytes;
+    existing.downloadedAt = Math.max(existing.downloadedAt, fa.downloadedAt);
+    upsertReciter(existing, fa.reciterId, fa.reciterName, bytes, "full");
+  }
+
+  // Merge Mushaf Pages (group by Surah)
+  for (const p of mushafPages) {
+    const surahsForPage: number[] = p.data?.surahs?.length
+      ? p.data.surahs.map((s) => s.id)
+      : SURAHS_META.filter((sm) => p.page_number >= sm.start_page && p.page_number <= sm.end_page).map((sm) => sm.id);
+
+    const targetSurahs = surahsForPage.length > 0 ? surahsForPage : [1];
+    const pageShareBytes = Math.round((p.sizeBytes || 0) / targetSurahs.length);
+
+    for (const surahId of targetSurahs) {
+      const meta = getSurahMeta(surahId);
+      const existing = map.get(surahId);
+      if (existing) {
+        existing.hasMushaf = true;
+        if (!existing.mushafPages) existing.mushafPages = [];
+        if (!existing.mushafPages.includes(p.page_number)) {
+          existing.mushafPages.push(p.page_number);
+          existing.mushafPages.sort((a, b) => a - b);
+        }
+        existing.totalBytes += pageShareBytes;
+        existing.downloadedAt = Math.max(existing.downloadedAt, p.downloadedAt);
+      } else {
+        map.set(surahId, {
+          surah: surahId,
+          surahName: meta?.name_simple || `Surah ${surahId}`,
+          surahNameArabic: meta?.name_arabic || "",
+          versesCount: meta?.verses_count || 0,
+          hasText: false,
+          hasAudio: false,
+          hasMushaf: true,
+          mushafPages: [p.page_number],
+          totalBytes: pageShareBytes,
+          downloadedAt: p.downloadedAt,
+        });
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => a.surah - b.surah);
+}
+
+function buildAdhkarCategoriesSummary(
+  textRecord: { items?: { category?: string }[]; downloadedAt?: number } | null,
+  audios: OfflineAdhkarAudioRecord[]
+): OfflineAdhkarCategorySummary[] {
+  const map = new Map<string, OfflineAdhkarCategorySummary>();
+  const ensure = (cat: string) => {
+    let s = map.get(cat);
+    if (!s) {
+      s = { category: cat, textItemsCount: 0, audioCount: 0, audioBytes: 0, downloadedAt: 0 };
+      map.set(cat, s);
+    }
+    return s;
+  };
+
+  for (const item of textRecord?.items || []) {
+    if (!item?.category) continue;
+    const s = ensure(item.category);
+    s.textItemsCount++;
+    s.downloadedAt = Math.max(s.downloadedAt, textRecord?.downloadedAt || 0);
+  }
+
+  for (const a of audios) {
+    for (const cat of getRecordCategories(a)) {
+      const s = ensure(cat);
+      s.audioCount++;
+      s.audioBytes += a.sizeBytes || 0;
+      s.downloadedAt = Math.max(s.downloadedAt, a.downloadedAt || 0);
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+/**
+ * Single-pass reader across all 6 offline IndexedDB stores.
+ * Avoids scanning multi-MB audio blobs multiple times on `/offline`.
+ */
+export async function getOfflineOverview(): Promise<OfflineOverview> {
+  const emptySummary: StorageUsageSummary = {
+    totalBytes: 0,
+    textBytes: 0,
+    audioBytes: 0,
+    mushafBytes: 0,
+    adhkarTextBytes: 0,
+    adhkarBytes: 0,
+    surahsCount: 0,
+    mushafPagesCount: 0,
+    adhkarCategoriesCount: 0,
+  };
+
+  try {
+    const db = await openOfflineDb();
+
+    const [contents, audios, fullAudios, mushafPages, adhkarRecords, adhkarAudios] = await Promise.all([
+      getAllFromStore<OfflineSurahContent>(db, STORES.CONTENT),
+      getAllFromStore<OfflineSurahAudio>(db, STORES.AUDIO),
+      getAllFromStore<OfflineFullAudio>(db, STORES.FULL_AUDIO),
+      getAllFromStore<OfflineMushafPage>(db, STORES.MUSHAF),
+      getAllFromStore<{ id: string; items?: { category?: string }[]; sizeBytes?: number; downloadedAt?: number }>(
+        db,
+        STORES.ADHKAR
+      ),
+      getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO),
+    ]);
+
+    const downloads = buildDownloadsSummary(contents, audios, fullAudios, mushafPages);
+    const pageNumbers = mushafPages.map((p) => p.page_number).sort((a, b) => a - b);
+
+    const textRecord = adhkarRecords.find((r) => r.id === "all_adhkar") || adhkarRecords[0] || null;
+    const adhkarCategories = buildAdhkarCategoriesSummary(textRecord, adhkarAudios);
+
+    const textBytes = contents.reduce((acc, c) => acc + (c.sizeBytes || 0), 0);
+    const surahAudioBytes =
+      audios.reduce((acc, a) => acc + (a.totalBytes || 0), 0) +
+      fullAudios.reduce((acc, fa) => acc + (fa.sizeBytes || 0), 0);
+    const mushafBytes = mushafPages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0);
+    const adhkarTextBytes = adhkarRecords.reduce((acc, r) => acc + (r.sizeBytes || 0), 0);
+    const adhkarAudioBytes = adhkarAudios.reduce((acc, a) => acc + (a.sizeBytes || 0), 0);
+    const audioBytes = surahAudioBytes + adhkarAudioBytes;
+    const adhkarBytes = adhkarTextBytes + adhkarAudioBytes;
+
+    let availableBytes: number | undefined;
+    if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        if (est.quota && est.usage !== undefined) {
+          availableBytes = Math.max(0, est.quota - est.usage);
+        }
+      } catch {}
+    }
+
+    return {
+      downloads,
+      mushafPages: pageNumbers,
+      adhkarCategories,
+      storageSummary: {
+        totalBytes: textBytes + audioBytes + mushafBytes + adhkarTextBytes,
+        textBytes,
+        audioBytes,
+        mushafBytes,
+        adhkarTextBytes,
+        adhkarBytes,
+        surahsCount: contents.length,
+        mushafPagesCount: mushafPages.length,
+        adhkarCategoriesCount: adhkarCategories.filter((c) => c.audioCount > 0 || c.textItemsCount > 0).length,
+        availableBytes,
+      },
+    };
+  } catch {
+    return {
+      downloads: [],
+      mushafPages: [],
+      adhkarCategories: [],
+      storageSummary: emptySummary,
+    };
+  }
 }
 
 /**
@@ -415,180 +921,155 @@ export async function deleteOfflineSurahAudio(surah: number, reciterId: number):
 export async function listOfflineDownloads(): Promise<OfflineDownloadSummary[]> {
   try {
     const db = await openOfflineDb();
-
-    // Fetch records in parallel safely without throwing if any store is missing or delayed
     const [contents, audios, fullAudios, mushafPages] = await Promise.all([
       getAllFromStore<OfflineSurahContent>(db, STORES.CONTENT),
       getAllFromStore<OfflineSurahAudio>(db, STORES.AUDIO),
       getAllFromStore<OfflineFullAudio>(db, STORES.FULL_AUDIO),
       getAllFromStore<OfflineMushafPage>(db, STORES.MUSHAF),
     ]);
-
-    const map = new Map<number, OfflineDownloadSummary>();
-
-    // Merge Text Contents
-    for (const c of contents) {
-      const meta = getSurahMeta(c.surah);
-      map.set(c.surah, {
-        surah: c.surah,
-        surahName: c.chapter?.nameSimple || meta?.name_simple || `Surah ${c.surah}`,
-        surahNameArabic: c.chapter?.nameArabic || meta?.name_arabic || "",
-        versesCount: c.chapter?.versesCount || meta?.verses_count || c.verses?.length || 0,
-        hasText: true,
-        hasAudio: false,
-        hasMushaf: false,
-        totalBytes: c.sizeBytes || 0,
-        downloadedAt: c.downloadedAt,
-      });
-    }
-
-    // Merge Verse Audios
-    for (const a of audios) {
-      const meta = getSurahMeta(a.surah);
-      const existing = map.get(a.surah);
-      if (existing) {
-        existing.hasAudio = true;
-        existing.reciterId = existing.reciterId || a.reciterId;
-        existing.reciterName = existing.reciterName || a.reciterName;
-        existing.totalBytes += (a.totalBytes || 0);
-        existing.downloadedAt = Math.max(existing.downloadedAt, a.downloadedAt);
-      } else {
-        map.set(a.surah, {
-          surah: a.surah,
-          surahName: meta?.name_simple || `Surah ${a.surah}`,
-          surahNameArabic: meta?.name_arabic || "",
-          versesCount: meta?.verses_count || a.files?.length || 0,
-          hasText: false,
-          hasAudio: true,
-          hasMushaf: false,
-          reciterId: a.reciterId,
-          reciterName: a.reciterName,
-          totalBytes: a.totalBytes || 0,
-          downloadedAt: a.downloadedAt,
-        });
-      }
-    }
-
-    // Merge Full Listen Audios
-    for (const fa of fullAudios) {
-      const meta = getSurahMeta(fa.surah);
-      const existing = map.get(fa.surah);
-      if (existing) {
-        existing.hasAudio = true;
-        existing.reciterId = existing.reciterId || fa.reciterId;
-        existing.reciterName = existing.reciterName || fa.reciterName;
-        existing.totalBytes += (fa.sizeBytes || 0);
-        existing.downloadedAt = Math.max(existing.downloadedAt, fa.downloadedAt);
-      } else {
-        map.set(fa.surah, {
-          surah: fa.surah,
-          surahName: meta?.name_simple || `Surah ${fa.surah}`,
-          surahNameArabic: meta?.name_arabic || "",
-          versesCount: meta?.verses_count || 0,
-          hasText: false,
-          hasAudio: true,
-          hasMushaf: false,
-          reciterId: fa.reciterId,
-          reciterName: fa.reciterName,
-          totalBytes: fa.sizeBytes || 0,
-          downloadedAt: fa.downloadedAt,
-        });
-      }
-    }
-
-    // Merge Mushaf Pages (group by Surah)
-    for (const p of mushafPages) {
-      const surahsForPage: number[] = p.data?.surahs?.length
-        ? p.data.surahs.map((s) => s.id)
-        : SURAHS_META.filter((sm) => p.page_number >= sm.start_page && p.page_number <= sm.end_page).map((sm) => sm.id);
-
-      const targetSurahs = surahsForPage.length > 0 ? surahsForPage : [1];
-      const pageShareBytes = Math.round((p.sizeBytes || 0) / targetSurahs.length);
-
-      for (const surahId of targetSurahs) {
-        const meta = getSurahMeta(surahId);
-        const existing = map.get(surahId);
-        if (existing) {
-          existing.hasMushaf = true;
-          if (!existing.mushafPages) existing.mushafPages = [];
-          if (!existing.mushafPages.includes(p.page_number)) {
-            existing.mushafPages.push(p.page_number);
-            existing.mushafPages.sort((a, b) => a - b);
-          }
-          existing.totalBytes += pageShareBytes;
-          existing.downloadedAt = Math.max(existing.downloadedAt, p.downloadedAt);
-        } else {
-          map.set(surahId, {
-            surah: surahId,
-            surahName: meta?.name_simple || `Surah ${surahId}`,
-            surahNameArabic: meta?.name_arabic || "",
-            versesCount: meta?.verses_count || 0,
-            hasText: false,
-            hasAudio: false,
-            hasMushaf: true,
-            mushafPages: [p.page_number],
-            totalBytes: pageShareBytes,
-            downloadedAt: p.downloadedAt,
-          });
-        }
-      }
-    }
-
-    return Array.from(map.values()).sort((a, b) => a.surah - b.surah);
+    return buildDownloadsSummary(contents, audios, fullAudios, mushafPages);
   } catch {
     return [];
   }
 }
 
-/**
- * Delete all offline content for a Surah across text, audio, and full audio.
- */
-export async function deleteOfflineSurah(surah: number, reciterId?: number): Promise<void> {
-  await deleteOfflineSurahContent(surah);
-  if (reciterId) {
-    await deleteOfflineSurahAudio(surah, reciterId);
-    await deleteOfflineFullAudio(surah, reciterId);
-  } else {
-    // Delete all reciter audio for this surah
+async function deletePrefixKeysFromStore(db: IDBDatabase, storeName: string, surah: number): Promise<void> {
+  if (!db.objectStoreNames.contains(storeName)) return;
+  await new Promise<void>((resolve, reject) => {
     try {
-      const db = await openOfflineDb();
-      const deleteKeysStartingWith = async (storeName: string) => {
-        const tx = db.transaction(storeName, "readwrite");
-        const store = tx.objectStore(storeName);
-        const req = store.getAllKeys();
-        req.onsuccess = () => {
-          const keys = req.result as string[];
-          for (const k of keys) {
-            if (typeof k === "string" && (k === String(surah) || k.startsWith(`${surah}_`))) {
-              store.delete(k);
-            }
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const req = store.getAllKeys();
+      req.onsuccess = () => {
+        const keys = (req.result || []) as IDBValidKey[];
+        for (const k of keys) {
+          const ks = String(k);
+          if (ks === String(surah) || ks.startsWith(`${surah}_`)) {
+            store.delete(k);
           }
-        };
+        }
       };
-      await deleteKeysStartingWith(STORES.AUDIO);
-      await deleteKeysStartingWith(STORES.FULL_AUDIO);
-    } catch {}
-  }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    } catch (e) {
+      reject(e);
+    }
+  });
 }
 
 /**
- * Wipe all offline downloads (text, audio, mushaf, full audio).
+ * Delete a single reciter's audio (verse + full listen audio, including alias keys) for a Surah.
+ */
+export async function deleteOfflineSurahReciterAudio(surah: number, reciterId: number): Promise<void> {
+  try {
+    const db = await openOfflineDb();
+    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+    if (keys.length === 0) return;
+    await new Promise<void>((resolve, reject) => {
+      const storeNames = [STORES.AUDIO, STORES.FULL_AUDIO].filter((s) => db.objectStoreNames.contains(s));
+      if (storeNames.length === 0) {
+        resolve();
+        return;
+      }
+      const tx = db.transaction(storeNames, "readwrite");
+      for (const s of storeNames) {
+        const store = tx.objectStore(s);
+        for (const k of keys) store.delete(k);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    notifyOfflineStorageChanged();
+  } catch {}
+}
+
+/**
+ * Delete all offline content for a Surah across text, audio, full audio, and optional Mushaf pages.
+ */
+export async function deleteOfflineSurah(
+  surah: number,
+  reciterId?: number,
+  options?: { deleteMushafPages?: number[] }
+): Promise<void> {
+  try {
+    const db = await openOfflineDb();
+
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORES.CONTENT, "readwrite");
+      tx.objectStore(STORES.CONTENT).delete(surah);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+
+    if (reciterId) {
+      const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+      const storeNames = [STORES.AUDIO, STORES.FULL_AUDIO].filter((s) => db.objectStoreNames.contains(s));
+      if (storeNames.length > 0 && keys.length > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(storeNames, "readwrite");
+          for (const s of storeNames) {
+            const store = tx.objectStore(s);
+            for (const k of keys) store.delete(k);
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+      }
+    } else {
+      await Promise.all([
+        deletePrefixKeysFromStore(db, STORES.AUDIO, surah),
+        deletePrefixKeysFromStore(db, STORES.FULL_AUDIO, surah),
+      ]);
+    }
+
+    if (options?.deleteMushafPages && options.deleteMushafPages.length > 0 && db.objectStoreNames.contains(STORES.MUSHAF)) {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORES.MUSHAF, "readwrite");
+        const store = tx.objectStore(STORES.MUSHAF);
+        for (const pageNum of options.deleteMushafPages!) {
+          store.delete(pageNum);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    }
+
+    notifyOfflineStorageChanged();
+  } catch {}
+}
+
+/**
+ * Wipe all offline downloads across all 6 stores (text, audio, mushaf, full audio, adhkar, adhkar audio).
  */
 export async function clearAllOfflineData(): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(
-        [STORES.CONTENT, STORES.AUDIO, STORES.MUSHAF, STORES.FULL_AUDIO],
-        "readwrite"
-      );
-      tx.objectStore(STORES.CONTENT).clear();
-      tx.objectStore(STORES.AUDIO).clear();
-      tx.objectStore(STORES.MUSHAF).clear();
-      tx.objectStore(STORES.FULL_AUDIO).clear();
+    const storeNames = [
+      STORES.CONTENT,
+      STORES.AUDIO,
+      STORES.MUSHAF,
+      STORES.FULL_AUDIO,
+      STORES.ADHKAR,
+      STORES.ADHKAR_AUDIO,
+    ].filter((s) => db.objectStoreNames.contains(s));
+
+    if (storeNames.length === 0) return;
+
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeNames, "readwrite");
+      for (const s of storeNames) {
+        tx.objectStore(s).clear();
+      }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
 }
 
@@ -596,6 +1077,7 @@ export async function clearAllOfflineData(): Promise<void> {
  * Save Mushaf page data for offline reading.
  */
 export async function saveOfflineMushafPage(pageData: MushafPageData): Promise<void> {
+  requestPersistentStorage();
   const db = await openOfflineDb();
   const sizeBytes = estimateJsonSize(pageData);
   const record: OfflineMushafPage = {
@@ -607,10 +1089,13 @@ export async function saveOfflineMushafPage(pageData: MushafPageData): Promise<v
 
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES.MUSHAF, "readwrite");
-    const store = tx.objectStore(STORES.MUSHAF);
-    const req = store.put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(STORES.MUSHAF).put(record);
+    tx.oncomplete = () => {
+      notifyOfflineStorageChanged();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error || new Error("Failed to save Mushaf page"));
+    tx.onabort = () => reject(tx.error || new Error("Save Mushaf page aborted"));
   });
 }
 
@@ -622,13 +1107,13 @@ export async function getOfflineMushafPage(pageNumber: number): Promise<MushafPa
     const db = await openOfflineDb();
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.MUSHAF, "readonly");
-      const store = tx.objectStore(STORES.MUSHAF);
-      const req = store.get(pageNumber);
+      const req = tx.objectStore(STORES.MUSHAF).get(pageNumber);
       req.onsuccess = () => {
         const result = req.result as OfflineMushafPage | undefined;
         resolve(result?.data || null);
       };
       req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
     });
   } catch {
     return null;
@@ -643,8 +1128,7 @@ export async function hasOfflineMushafPage(pageNumber: number): Promise<boolean>
     const db = await openOfflineDb();
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.MUSHAF, "readonly");
-      const store = tx.objectStore(STORES.MUSHAF);
-      const req = store.count(pageNumber);
+      const req = tx.objectStore(STORES.MUSHAF).count(pageNumber);
       req.onsuccess = () => resolve(req.result > 0);
       req.onerror = () => resolve(false);
     });
@@ -659,13 +1143,8 @@ export async function hasOfflineMushafPage(pageNumber: number): Promise<boolean>
 export async function listOfflineMushafPages(): Promise<number[]> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve) => {
-      const tx = db.transaction(STORES.MUSHAF, "readonly");
-      const store = tx.objectStore(STORES.MUSHAF);
-      const req = store.getAllKeys();
-      req.onsuccess = () => resolve((req.result as number[]) || []);
-      req.onerror = () => resolve([]);
-    });
+    const keys = await getAllKeysFromStore(db, STORES.MUSHAF);
+    return keys.map((k) => Number(k)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
   } catch {
     return [];
   }
@@ -677,13 +1156,14 @@ export async function listOfflineMushafPages(): Promise<number[]> {
 export async function deleteOfflineMushafPage(pageNumber: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.MUSHAF, "readwrite");
-      const store = tx.objectStore(STORES.MUSHAF);
-      const req = store.delete(pageNumber);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      tx.objectStore(STORES.MUSHAF).delete(pageNumber);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
 }
 
@@ -696,8 +1176,8 @@ export async function saveOfflineFullAudio(
   reciterName: string,
   blob: Blob
 ): Promise<void> {
+  requestPersistentStorage();
   const db = await openOfflineDb();
-  // Ensure blob always has valid audio/mpeg MIME type for reliable HTML5 playback
   const safeBlob = blob.type && blob.type.startsWith("audio/")
     ? blob
     : new Blob([blob], { type: "audio/mpeg" });
@@ -715,23 +1195,28 @@ export async function saveOfflineFullAudio(
 
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES.FULL_AUDIO, "readwrite");
-    const store = tx.objectStore(STORES.FULL_AUDIO);
-    const req = store.put(record);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.objectStore(STORES.FULL_AUDIO).put(record);
+    tx.oncomplete = () => {
+      notifyOfflineStorageChanged();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error || new Error("Failed to save full audio"));
+    tx.onabort = () => reject(tx.error || new Error("Save full audio aborted"));
   });
 }
 
 /**
  * Retrieve full Surah audio blob as a blob URL.
- * Automatically tries direct ID, mapped legacy IDs, and falls back to any downloaded recitation for this Surah.
+ * Checks exact reciter ID + bidirectional aliases, and optionally falls back to any saved reciter for the Surah.
  */
 export async function getOfflineFullAudio(
   surah: number,
-  reciterId?: number
+  reciterId?: number,
+  options?: OfflineAudioLookupOptions
 ): Promise<{ audioUrl: string; sizeBytes: number; reciterName: string; reciterId: number } | null> {
   try {
     const db = await openOfflineDb();
+    const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
 
     const mapResult = (result: OfflineFullAudio) => {
       const rawBlob = result.blob;
@@ -755,42 +1240,59 @@ export async function getOfflineFullAudio(
         try {
           const audioTx = db.transaction(STORES.AUDIO, "readonly");
           const audioStore = audioTx.objectStore(STORES.AUDIO);
-          const audioReq = audioStore.getAll();
-          audioReq.onsuccess = () => {
-            const audios = audioReq.result as OfflineSurahAudio[] | undefined;
-            const match = audios?.find((item) => item.surah === surah);
-            if (!match) return resolve(null);
+          const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
 
-            // If match has fullAudioBlob:
+          const extractFromMatch = (match: OfflineSurahAudio) => {
             if (match.fullAudioBlob) {
               const safeBlob = match.fullAudioBlob.type && match.fullAudioBlob.type.startsWith("audio/")
                 ? match.fullAudioBlob
                 : new Blob([match.fullAudioBlob], { type: "audio/mpeg" });
-              return resolve({
+              return {
                 audioUrl: URL.createObjectURL(safeBlob),
                 sizeBytes: safeBlob.size,
                 reciterName: match.reciterName || "Offline Reciter",
                 reciterId: match.reciterId || reciterId || 1,
-              });
+              };
             }
-
-            // If match has verse files, combine them into single continuous audio:
             if (Array.isArray(match.files) && match.files.length > 0) {
               const blobs = match.files.map((f) => f.blob).filter(Boolean);
               if (blobs.length > 0) {
                 const combined = new Blob(blobs, { type: "audio/mpeg" });
-                return resolve({
+                return {
                   audioUrl: URL.createObjectURL(combined),
                   sizeBytes: combined.size,
                   reciterName: match.reciterName || "Offline Reciter",
                   reciterId: match.reciterId || reciterId || 1,
-                });
+                };
               }
             }
-
-            resolve(null);
+            return null;
           };
-          audioReq.onerror = () => resolve(null);
+
+          const tryNext = (idx: number) => {
+            if (idx < candidateKeys.length) {
+              const req = audioStore.get(candidateKeys[idx]);
+              req.onsuccess = () => {
+                const res = req.result as OfflineSurahAudio | undefined;
+                const extracted = res ? extractFromMatch(res) : null;
+                if (extracted) resolve(extracted);
+                else tryNext(idx + 1);
+              };
+              req.onerror = () => tryNext(idx + 1);
+            } else if (allowFallback) {
+              const audioReq = audioStore.getAll();
+              audioReq.onsuccess = () => {
+                const audios = audioReq.result as OfflineSurahAudio[] | undefined;
+                const match = audios?.find((item) => item.surah === surah);
+                resolve(match ? extractFromMatch(match) : null);
+              };
+              audioReq.onerror = () => resolve(null);
+            } else {
+              resolve(null);
+            }
+          };
+
+          tryNext(0);
         } catch {
           resolve(null);
         }
@@ -803,15 +1305,7 @@ export async function getOfflineFullAudio(
         try {
           const tx = db.transaction(STORES.FULL_AUDIO, "readonly");
           const store = tx.objectStore(STORES.FULL_AUDIO);
-
-          const candidateKeys: string[] = [];
-          if (reciterId) {
-            candidateKeys.push(`${surah}_${reciterId}`);
-            const mapped = mapLegacyReciterId(reciterId);
-            if (mapped !== reciterId) candidateKeys.push(`${surah}_${mapped}`);
-            if (reciterId === 123) candidateKeys.push(`${surah}_1`);
-            if (reciterId === 1) candidateKeys.push(`${surah}_123`);
-          }
+          const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
 
           const tryNextKey = (index: number) => {
             if (index < candidateKeys.length) {
@@ -825,19 +1319,16 @@ export async function getOfflineFullAudio(
                 }
               };
               req.onerror = () => tryNextKey(index + 1);
-            } else {
-              // If no candidate key matched, scan for ANY saved audio for this Surah
+            } else if (allowFallback) {
               const allReq = store.getAll();
               allReq.onsuccess = () => {
                 const all = allReq.result as OfflineFullAudio[] | undefined;
                 const match = all?.find((item) => item.surah === surah && item.blob);
-                if (match) {
-                  resolve(mapResult(match));
-                } else {
-                  resolve(null);
-                }
+                resolve(match ? mapResult(match) : null);
               };
               allReq.onerror = () => resolve(null);
+            } else {
+              resolve(null);
             }
           };
 
@@ -858,97 +1349,61 @@ export async function getOfflineFullAudio(
 }
 
 /**
- * Check if full Surah audio is downloaded.
+ * Fast key-only check if full Surah audio is downloaded (avoids blob reads and URL leaks).
  */
-export async function hasOfflineFullAudio(surah: number, reciterId?: number): Promise<boolean> {
-  try {
-    const res = await getOfflineFullAudio(surah, reciterId);
-    return Boolean(res);
-  } catch {
-    return false;
-  }
+export async function hasOfflineFullAudio(
+  surah: number,
+  reciterId?: number,
+  options?: OfflineAudioLookupOptions
+): Promise<boolean> {
+  const { fullAudioKeys, verseAudioKeys } = await listOfflineAudioKeys();
+  const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
+  return (
+    keySetMatchesSurahReciter(fullAudioKeys, surah, reciterId, allowFallback) ||
+    keySetMatchesSurahReciter(verseAudioKeys, surah, reciterId, allowFallback)
+  );
 }
 
 /**
- * Delete full Surah audio.
+ * Delete full Surah audio for a reciter (including alias keys).
  */
 export async function deleteOfflineFullAudio(surah: number, reciterId: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
+    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+    if (keys.length === 0) return;
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.FULL_AUDIO, "readwrite");
       const store = tx.objectStore(STORES.FULL_AUDIO);
-      const req = store.delete(`${surah}_${reciterId}`);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      for (const k of keys) store.delete(k);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
 }
 
 /**
  * Detailed breakdown of device storage used by Aayah Studio offline stores.
  */
-export async function getStorageUsageSummary(): Promise<{
-  totalBytes: number;
-  textBytes: number;
-  audioBytes: number;
-  mushafBytes: number;
-  surahsCount: number;
-  mushafPagesCount: number;
-  availableBytes?: number;
-}> {
-  try {
-    const db = await openOfflineDb();
-
-    const [contents, audios, fullAudios, mushafPages, adhkarAudios] = await Promise.all([
-      getAllFromStore<OfflineSurahContent>(db, STORES.CONTENT),
-      getAllFromStore<OfflineSurahAudio>(db, STORES.AUDIO),
-      getAllFromStore<OfflineFullAudio>(db, STORES.FULL_AUDIO),
-      getAllFromStore<OfflineMushafPage>(db, STORES.MUSHAF),
-      getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO),
-    ]);
-
-    const textBytes = contents.reduce((acc, c) => acc + (c.sizeBytes || 0), 0);
-    let audioBytes = audios.reduce((acc, a) => acc + (a.totalBytes || 0), 0);
-    audioBytes += fullAudios.reduce((acc, fa) => acc + (fa.sizeBytes || 0), 0);
-    const mushafBytes = mushafPages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0);
-    const adhkarAudioBytes = adhkarAudios.reduce((acc, a) => acc + (a.sizeBytes || 0), 0);
-
-    let availableBytes: number | undefined;
-    if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.estimate) {
-      try {
-        const est = await navigator.storage.estimate();
-        if (est.quota && est.usage) {
-          availableBytes = Math.max(0, est.quota - est.usage);
-        }
-      } catch {}
-    }
-
-    return {
-      totalBytes: textBytes + audioBytes + mushafBytes + adhkarAudioBytes,
-      textBytes,
-      audioBytes: audioBytes + adhkarAudioBytes,
-      mushafBytes,
-      surahsCount: contents.length,
-      mushafPagesCount: mushafPages.length,
-      availableBytes,
-    };
-  } catch {
-    return {
-      totalBytes: 0,
-      textBytes: 0,
-      audioBytes: 0,
-      mushafBytes: 0,
-      surahsCount: 0,
-      mushafPagesCount: 0,
-    };
-  }
+export async function getStorageUsageSummary(): Promise<StorageUsageSummary> {
+  const overview = await getOfflineOverview();
+  return overview.storageSummary;
 }
 
 /**
  * Save all adhkar data locally into IndexedDB for offline use.
  */
-export async function saveOfflineAdhkar(adhkarItems: any[]): Promise<number> {
+export async function saveOfflineAdhkar(newItems: any[]): Promise<number> {
+  requestPersistentStorage();
+  // Merge with previously saved items so saving one category never wipes another.
+  const existing = (await getOfflineAdhkar()) || [];
+  const byId = new Map<string, any>();
+  for (const it of existing) if (it?.id) byId.set(it.id, it);
+  for (const it of newItems) if (it?.id) byId.set(it.id, it);
+  const adhkarItems = Array.from(byId.values());
+
   const db = await openOfflineDb();
   return new Promise((resolve, reject) => {
     try {
@@ -963,9 +1418,13 @@ export async function saveOfflineAdhkar(adhkarItems: any[]): Promise<number> {
         sizeBytes,
         count: adhkarItems.length,
       };
-      const req = store.put(record);
-      req.onsuccess = () => resolve(sizeBytes);
-      req.onerror = () => reject(req.error || new Error("Failed to save adhkar"));
+      store.put(record);
+      tx.oncomplete = () => {
+        notifyOfflineStorageChanged();
+        resolve(sizeBytes);
+      };
+      tx.onerror = () => reject(tx.error || new Error("Failed to save adhkar"));
+      tx.onabort = () => reject(tx.error || new Error("Save adhkar aborted"));
     } catch (e) {
       reject(e);
     }
@@ -980,9 +1439,8 @@ export async function isAdhkarOffline(): Promise<boolean> {
     const db = await openOfflineDb();
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.ADHKAR, "readonly");
-      const store = tx.objectStore(STORES.ADHKAR);
-      const req = store.get("all_adhkar");
-      req.onsuccess = () => resolve(!!req.result);
+      const req = tx.objectStore(STORES.ADHKAR).get("all_adhkar");
+      req.onsuccess = () => resolve(!!req.result && Array.isArray(req.result.items) && req.result.items.length > 0);
       req.onerror = () => resolve(false);
     });
   } catch {
@@ -998,8 +1456,7 @@ export async function getOfflineAdhkar(): Promise<any[] | null> {
     const db = await openOfflineDb();
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.ADHKAR, "readonly");
-      const store = tx.objectStore(STORES.ADHKAR);
-      const req = store.get("all_adhkar");
+      const req = tx.objectStore(STORES.ADHKAR).get("all_adhkar");
       req.onsuccess = () => resolve(req.result ? req.result.items : null);
       req.onerror = () => resolve(null);
     });
@@ -1016,10 +1473,13 @@ export async function deleteOfflineAdhkar(): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
       const tx = db.transaction(STORES.ADHKAR, "readwrite");
-      const store = tx.objectStore(STORES.ADHKAR);
-      const req = store.delete("all_adhkar");
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      tx.objectStore(STORES.ADHKAR).delete("all_adhkar");
+      tx.oncomplete = () => {
+        notifyOfflineStorageChanged();
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     } catch (e) {
       reject(e);
     }
@@ -1027,11 +1487,12 @@ export async function deleteOfflineAdhkar(): Promise<void> {
 }
 
 /**
- * Save offline Adhkar audio records into IndexedDB.
+ * Save offline Adhkar audio records into IndexedDB, merging shared-URL category ownership.
  */
 export async function saveOfflineAdhkarAudio(
   records: OfflineAdhkarAudioRecord[]
 ): Promise<number> {
+  requestPersistentStorage();
   const db = await openOfflineDb();
   return new Promise((resolve, reject) => {
     try {
@@ -1042,12 +1503,30 @@ export async function saveOfflineAdhkarAudio(
       const tx = db.transaction(STORES.ADHKAR_AUDIO, "readwrite");
       const store = tx.objectStore(STORES.ADHKAR_AUDIO);
       let totalBytes = 0;
+
       for (const rec of records) {
-        store.put(rec);
+        const incomingCats = getRecordCategories(rec);
+        const getReq = store.get(rec.url);
+        getReq.onsuccess = () => {
+          const existing = getReq.result as OfflineAdhkarAudioRecord | undefined;
+          const existingCats = existing ? getRecordCategories(existing) : [];
+          const mergedCats = Array.from(new Set([...existingCats, ...incomingCats]));
+          const merged: OfflineAdhkarAudioRecord = {
+            ...rec,
+            category: existing?.category || rec.category || mergedCats[0] || "",
+            categories: mergedCats,
+          };
+          store.put(merged);
+        };
         totalBytes += rec.sizeBytes;
       }
-      tx.oncomplete = () => resolve(totalBytes);
+
+      tx.oncomplete = () => {
+        notifyOfflineStorageChanged();
+        resolve(totalBytes);
+      };
       tx.onerror = () => reject(tx.error || new Error("Failed to save adhkar audio"));
+      tx.onabort = () => reject(tx.error || new Error("Save adhkar audio aborted"));
     } catch (e) {
       reject(e);
     }
@@ -1066,8 +1545,7 @@ export async function getOfflineAdhkarAudioBlob(url: string): Promise<Blob | nul
         return;
       }
       const tx = db.transaction(STORES.ADHKAR_AUDIO, "readonly");
-      const store = tx.objectStore(STORES.ADHKAR_AUDIO);
-      const req = store.get(url);
+      const req = tx.objectStore(STORES.ADHKAR_AUDIO).get(url);
       req.onsuccess = () => {
         const result = req.result as OfflineAdhkarAudioRecord | undefined;
         resolve(result?.blob || null);
@@ -1080,53 +1558,112 @@ export async function getOfflineAdhkarAudioBlob(url: string): Promise<Blob | nul
 }
 
 /**
- * Check if audio for a specific category has been downloaded offline.
+ * Check if audio for a specific category has been downloaded offline (respecting shared URLs).
  */
 export async function isAdhkarCategoryAudioOffline(category: string): Promise<boolean> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve) => {
-      if (!db.objectStoreNames.contains(STORES.ADHKAR_AUDIO)) {
-        resolve(false);
-        return;
-      }
-      const tx = db.transaction(STORES.ADHKAR_AUDIO, "readonly");
-      const store = tx.objectStore(STORES.ADHKAR_AUDIO);
-      const index = store.index("by_category");
-      const req = index.count(IDBKeyRange.only(category));
-      req.onsuccess = () => resolve((req.result || 0) > 0);
-      req.onerror = () => resolve(false);
-    });
+    const audios = await getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO);
+    return audios.some((rec) => getRecordCategories(rec).includes(category));
   } catch {
     return false;
   }
 }
 
 /**
- * Delete all offline audio files belonging to a specific category.
+ * Delete offline audio files belonging to a specific category, preserving records still shared by other categories.
  */
 export async function deleteOfflineAdhkarCategoryAudio(category: string): Promise<void> {
   try {
     const db = await openOfflineDb();
-    return new Promise((resolve, reject) => {
-      if (!db.objectStoreNames.contains(STORES.ADHKAR_AUDIO)) {
-        resolve();
-        return;
-      }
+    if (!db.objectStoreNames.contains(STORES.ADHKAR_AUDIO)) return;
+    await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.ADHKAR_AUDIO, "readwrite");
       const store = tx.objectStore(STORES.ADHKAR_AUDIO);
-      const index = store.index("by_category");
-      const req = index.openCursor(IDBKeyRange.only(category));
+      const req = store.openCursor();
       req.onsuccess = (e) => {
         const cursor = (e.target as IDBRequest<IDBCursorWithValue>).result;
         if (cursor) {
-          cursor.delete();
+          const rec = cursor.value as OfflineAdhkarAudioRecord;
+          const cats = getRecordCategories(rec);
+          if (cats.includes(category)) {
+            const remaining = cats.filter((c) => c !== category);
+            if (remaining.length === 0) {
+              cursor.delete();
+            } else {
+              cursor.update({
+                ...rec,
+                category: remaining[0],
+                categories: remaining,
+              });
+            }
+          }
           cursor.continue();
-        } else {
-          resolve();
         }
       };
-      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
+    notifyOfflineStorageChanged();
   } catch {}
+}
+
+/**
+ * Delete both offline audio and offline text items for a specific Adhkar category.
+ */
+export async function deleteOfflineAdhkarCategory(category: string): Promise<void> {
+  await deleteOfflineAdhkarCategoryAudio(category);
+  try {
+    const existing = await getOfflineAdhkar();
+    if (!existing) return;
+    const filtered = existing.filter((it) => it?.category !== category);
+    if (filtered.length === 0) {
+      await deleteOfflineAdhkar();
+    } else if (filtered.length !== existing.length) {
+      const db = await openOfflineDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORES.ADHKAR, "readwrite");
+        const store = tx.objectStore(STORES.ADHKAR);
+        const sizeBytes = estimateJsonSize(filtered);
+        store.put({
+          id: "all_adhkar",
+          items: filtered,
+          downloadedAt: Date.now(),
+          sizeBytes,
+          count: filtered.length,
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      notifyOfflineStorageChanged();
+    }
+  } catch {}
+}
+
+/**
+ * Summarise offline Adhkar storage per category (saved text + saved audio).
+ */
+export async function listOfflineAdhkarByCategory(): Promise<OfflineAdhkarCategorySummary[]> {
+  try {
+    const db = await openOfflineDb();
+    const textRecord = await new Promise<{ items?: { category?: string }[]; downloadedAt?: number } | null>((resolve) => {
+      try {
+        const tx = db.transaction(STORES.ADHKAR, "readonly");
+        const req = tx.objectStore(STORES.ADHKAR).get("all_adhkar");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+    const audios = db.objectStoreNames.contains(STORES.ADHKAR_AUDIO)
+      ? await getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO)
+      : [];
+
+    return buildAdhkarCategoriesSummary(textRecord, audios);
+  } catch {
+    return [];
+  }
 }

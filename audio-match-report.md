@@ -17,15 +17,15 @@
 | **after-salah** | 13 | 13 | **13 / 13 (100.0%)** | 0 | 0 |
 | **sleep** | 8 | 8 | **8 / 8 (100.0%)** | 0 | 0 |
 | **waking** | 3 | 3 | **3 / 3 (100.0%)** | 0 | 0 |
-| **general** | 44 | 34 | **37 / 44 (84.1%)** | 0 | 7 |
-| **Total** | **106** | **96** | **99 / 106 (93.4%)** | **0** | **7** |
+| **general** | 44 | 34 | **36 / 44 (81.8%)** | 0 | 8 |
+| **Total** | **106** | **96** | **98 / 106 (92.5%)** | **0** | **8** |
 
 > [!IMPORTANT]
 > - **100% Core Categories Coverage:** Every single dhikr across Morning, Evening, After Salah, Sleep, and Waking has authentic audio.
 > - **Daily & General Du'as Fixed:**
 >   - `general-30` (*Supplication After Sneezing*): Fixed wrong audio assignment (previously played `OD-106.mp3` Tasbih of Fatimah) to authentic OpenDua sneezing recitation in `OD-188-1.mp3` (*"Al-ḥamdu lillāh"*).
 >   - Replaced "Audio Coming Soon" across bathroom, meal, mosque, ablution, fasting, leaving home, travel, mounting vehicle, debt/anxiety, after adhan, and Quranic supplications with authentic OpenDua recordings (`OD-010.mp3`, `OD-178-2.mp3`, `OD-020.mp3`, `OD-021.mp3`, `OD-013.mp3`, `OD-176.mp3`, `OD-016.mp3`, `OD-207-1.mp3`, `OD-213.mp3`, `OD-206.mp3`, `OD-137.mp3`, `OD-025.mp3`, `OD-235.mp3`) and Quran ayah recitations.
->   - Remaining 7 items without audio in General (`general-11`, `12`, `33`, `38`, `39`, `41`, `42`) are custom non-Hisn hadith items.
+>   - Remaining 8 items without audio in General (`general-11`, `12`, `33`, `34`, `38`, `39`, `41`, `42`) are custom non-Hisn hadith items.
 
 ---
 

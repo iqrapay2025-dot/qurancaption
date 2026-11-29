@@ -54,8 +54,16 @@ export function Reader({ chapter, initialVerses }: Props) {
   const [revealedAyahs, setRevealedAyahs] = useState<Set<number>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [selectedRange, setSelectedRange] = useState<{ from: number; to: number } | null>(null);
+  const [activeReciter, setActiveReciter] = useState<{ id: number; name: string }>({
+    id: 1,
+    name: "Mishari Rashid al-`Afasy",
+  });
   const tafsirButtonRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const playerRef = useRef<AudioPlayerHandle>(null);
+
+  const handleReciterChange = useCallback((id: number, name: string) => {
+    setActiveReciter((prev) => (prev.id === id && prev.name === name ? prev : { id, name }));
+  }, []);
 
   // Fallback to offline stored verses if initialVerses is empty (e.g. offline reload)
   useEffect(() => {
@@ -415,11 +423,8 @@ export function Reader({ chapter, initialVerses }: Props) {
             </button>
             <OfflineSurahButton
               chapter={chapter}
-              reciterId={playerRef.current?.getReciterId?.() || 1}
-              reciterName={
-                playerRef.current?.getReciters?.().find((r) => r.id === (playerRef.current?.getReciterId?.() || 1))?.name ||
-                "Mishari Rashid al-`Afasy"
-              }
+              reciterId={activeReciter.id}
+              reciterName={activeReciter.name}
             />
           </div>
         </div>
@@ -631,6 +636,7 @@ export function Reader({ chapter, initialVerses }: Props) {
         ref={playerRef}
         chapter={chapter}
         onActiveAyahChange={setPlayingAyah}
+        onReciterChange={handleReciterChange}
       />
     </div>
   );

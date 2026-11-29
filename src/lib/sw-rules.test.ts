@@ -48,6 +48,8 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://ayahstudio.com/icon-192.png", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/apple-touch-icon.png", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/offline", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/offline/read", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/offline/mushaf", method: "GET" })).toBe(true);
   });
 
   it("caches Arabic font files and Google Fonts stylesheets and assets", () => {
@@ -61,10 +63,24 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://static.qurancdn.com/fonts/quran/hafs/v2/woff2/p1.woff2", method: "GET" })).toBe(true);
   });
 
-  it("page navigations are identified for offline fallback", () => {
+  it("page navigations are identified for offline fallback and exclude /api and /_next", () => {
     expect(isPageNavigation({ mode: "navigate", url: "https://ayahstudio.com/quran" })).toBe(true);
     expect(isPageNavigation({ mode: "navigate", url: "https://ayahstudio.com/listen" })).toBe(true);
     expect(isPageNavigation({ mode: "cors", url: "https://ayahstudio.com/api/data" })).toBe(false);
     expect(isPageNavigation({ mode: "no-cors", url: "https://ayahstudio.com/_next/static/a.js" })).toBe(false);
+    expect(
+      isPageNavigation({
+        mode: "cors",
+        url: "https://ayahstudio.com/api/quran/verses?surah=1",
+        headers: { accept: "text/html,application/json" },
+      })
+    ).toBe(false);
+    expect(
+      isPageNavigation({
+        mode: "cors",
+        url: "https://ayahstudio.com/_next/data/abc.json",
+        headers: { get: (h: string) => (h.toLowerCase() === "accept" ? "text/html" : null) },
+      })
+    ).toBe(false);
   });
 });

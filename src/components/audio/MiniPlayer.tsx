@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -11,6 +11,10 @@ import {
   X,
   Volume2,
   VolumeX,
+  RotateCcw,
+  RotateCw,
+  Repeat,
+  Repeat1,
 } from "lucide-react";
 import { useGlobalAudio } from "./GlobalAudioProvider";
 import { formatTime } from "@/lib/listen/player";
@@ -37,7 +41,15 @@ export function MiniPlayer() {
     seek,
     toggleMute,
     stop,
+    speed,
+    cycleSpeed,
+    repeatMode,
+    cycleRepeat,
   } = useGlobalAudio();
+
+  useEffect(() => {
+    if (isPlaying) setClosed(false);
+  }, [isPlaying]);
 
   // Hide on /listen, /quran, and /editors pages to avoid overlapping bottom player controls
   if (
@@ -126,15 +138,25 @@ export function MiniPlayer() {
         </Link>
 
         {/* Center/Right: Playback Controls */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={prevSurah}
             aria-label="Previous surah"
             title="Previous surah"
-            className="grid size-9 sm:size-10 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+            className="grid size-9 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
           >
             <SkipBack size={17} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => seek(Math.max(0, currentTime - 10))}
+            aria-label="Rewind 10 seconds"
+            title="Rewind 10s"
+            className="grid size-9 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <RotateCcw size={16} />
           </button>
 
           <button
@@ -149,12 +171,46 @@ export function MiniPlayer() {
 
           <button
             type="button"
+            onClick={() => seek(Math.min(duration || currentTime + 10, currentTime + 10))}
+            aria-label="Forward 10 seconds"
+            title="Forward 10s"
+            className="grid size-9 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <RotateCw size={16} />
+          </button>
+
+          <button
+            type="button"
             onClick={nextSurah}
             aria-label="Next surah"
             title="Next surah"
-            className="grid size-9 sm:size-10 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+            className="hidden sm:grid size-9 place-items-center rounded-full text-foreground/80 hover:text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
           >
             <SkipForward size={17} />
+          </button>
+
+          {/* Repeat mode */}
+          <button
+            type="button"
+            onClick={cycleRepeat}
+            aria-label={`Repeat mode: ${repeatMode}`}
+            title={`Repeat: ${repeatMode}`}
+            className={`relative grid size-9 place-items-center rounded-full transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring ${
+              repeatMode !== "off" ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            }`}
+          >
+            {repeatMode === "surah" ? <Repeat1 size={16} /> : <Repeat size={16} />}
+          </button>
+
+          {/* Playback speed */}
+          <button
+            type="button"
+            onClick={cycleSpeed}
+            aria-label={`Playback speed ${speed}x`}
+            title={`Speed: ${speed}x`}
+            className="hidden sm:inline-flex h-8 min-w-10 items-center justify-center rounded-full border border-border px-2 text-[11px] font-mono font-semibold text-foreground hover:bg-muted transition-colors touch-manipulation"
+          >
+            {speed}x
           </button>
 
           {/* Mute button (hidden on very narrow screens) */}
@@ -163,7 +219,7 @@ export function MiniPlayer() {
             onClick={toggleMute}
             aria-label={isMuted ? "Unmute" : "Mute"}
             title={isMuted ? "Unmute" : "Mute"}
-            className="hidden sm:grid size-9 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors touch-manipulation"
+            className="hidden md:grid size-9 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors touch-manipulation"
           >
             {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
