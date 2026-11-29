@@ -55,14 +55,14 @@ export function ContinueCard({ className = "" }: { className?: string }) {
     <div
       className={`rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs transition-all ${className}`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5 mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-2.5 mb-3">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Continue where you left off
         </span>
         <button
           type="button"
           onClick={handleClear}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
+          className="shrink-0 whitespace-nowrap text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
           title="Clear recent reading and listening history"
         >
           <X size={13} /> Clear history

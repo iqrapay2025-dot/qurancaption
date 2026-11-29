@@ -279,18 +279,20 @@ export function TodayHub() {
   const bookmarksCount = library?.bookmarks.length ?? 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className="min-h-screen flex flex-col bg-background text-foreground overflow-x-clip">
       <SiteHeader />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-5 sm:space-y-6">
         {/* Top Greeting & 7-Day Streak Card */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-xs">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="space-y-2">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-7 shadow-xs">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 sm:gap-6">
+            <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  <Sparkles size={13} aria-hidden="true" />
-                  <span>Daily Routine</span>
+                <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl sm:rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary max-w-full">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>Daily Routine</span>
+                  </span>
                   {mounted && formattedDate && (
                     <span className="text-muted-foreground font-normal">· {formattedDate}</span>
                   )}
@@ -324,24 +326,25 @@ export function TodayHub() {
             {/* 7-Day Consistency Streak */}
             <div
               data-tour="today-streak"
-              className="rounded-xl border border-border/80 bg-background/70 p-4 sm:p-5 shrink-0 space-y-3 min-w-[260px]"
+              className="rounded-xl border border-border/80 bg-background/70 p-3.5 sm:p-5 w-full lg:w-auto lg:min-w-[260px] lg:shrink-0 space-y-3"
             >
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="grid size-9 place-items-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
                     <Flame size={18} aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-bold">
                       {mounted ? `${streak.currentStreak}-day streak` : "Streak"}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Best: {mounted ? streak.bestStreak : 0} days
+                      Best: {mounted ? streak.bestStreak : 0}{" "}
+                      {mounted && streak.bestStreak === 1 ? "day" : "days"}
                     </div>
                   </div>
                 </div>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
                     mounted && streak.activeToday
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                       : "bg-muted text-muted-foreground"
@@ -351,13 +354,13 @@ export function TodayHub() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5 pt-1">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pt-1">
                 {mounted && streak.last7Days.length > 0
                   ? streak.last7Days.map((day) => (
-                      <div key={day.dateKey} className="flex flex-col items-center gap-1">
+                      <div key={day.dateKey} className="flex flex-col items-center gap-1 min-w-0">
                         <div
                           title={`${day.dateKey}${day.active ? " · Active" : ""}`}
-                          className={`grid size-7 place-items-center rounded-full text-[11px] font-bold transition-colors ${
+                          className={`grid size-6 sm:size-7 place-items-center rounded-full text-[10px] sm:text-[11px] font-bold transition-colors ${
                             day.active
                               ? "bg-emerald-600 text-white"
                               : day.isToday
@@ -365,7 +368,7 @@ export function TodayHub() {
                               : "bg-muted text-muted-foreground"
                           }`}
                         >
-                          {day.active ? <Check size={13} aria-hidden="true" /> : day.shortDay[0]}
+                          {day.active ? <Check size={12} aria-hidden="true" /> : day.shortDay[0]}
                         </div>
                         <span
                           className={`text-[10px] ${
@@ -377,8 +380,8 @@ export function TodayHub() {
                       </div>
                     ))
                   : Array.from({ length: 7 }, (_, i) => (
-                      <div key={i} className="flex flex-col items-center gap-1">
-                        <div className="size-7 rounded-full bg-muted animate-pulse" />
+                      <div key={i} className="flex flex-col items-center gap-1 min-w-0">
+                        <div className="size-6 sm:size-7 rounded-full bg-muted animate-pulse" />
                         <span className="text-[10px] text-muted-foreground">·</span>
                       </div>
                     ))}
@@ -520,7 +523,7 @@ export function TodayHub() {
           {/* Card 1: Adhkar for Now */}
           <div
             data-tour="today-adhkar"
-            className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+            className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -587,7 +590,7 @@ export function TodayHub() {
           {/* Card 2: Hifz & Revision Today */}
           <div
             data-tour="today-planner"
-            className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+            className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -656,7 +659,7 @@ export function TodayHub() {
           </div>
 
           {/* Card 3: Library, Offline & Studio */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+          <div className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -675,24 +678,24 @@ export function TodayHub() {
               <div className="space-y-2 text-xs">
                 <Link
                   href="/quran/bookmarks"
-                  className="flex items-center justify-between rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 font-medium">
-                    <Bookmark size={14} className="text-primary" /> Saved Bookmarks
+                    <Bookmark size={14} className="text-primary shrink-0" /> Saved Bookmarks
                   </span>
-                  <span className="font-bold tabular-nums">
+                  <span className="font-bold tabular-nums shrink-0">
                     {mounted ? bookmarksCount : "·"}
                   </span>
                 </Link>
 
                 <Link
                   href="/offline"
-                  className="flex items-center justify-between rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
                 >
-                  <span className="inline-flex items-center gap-2 font-medium">
-                    <HardDrive size={14} className="text-emerald-600 dark:text-emerald-400" /> Offline Library
+                  <span className="inline-flex items-center gap-2 font-medium shrink-0">
+                    <HardDrive size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" /> Offline Library
                   </span>
-                  <span className="text-muted-foreground font-medium">
+                  <span className="text-[11px] sm:text-xs text-muted-foreground font-medium">
                     {mounted
                       ? `${offlineSummary.surahsCount} surahs · ${offlineSummary.mushafPagesCount} pp (${formatBytes(offlineSummary.totalBytes)})`
                       : "·"}
@@ -701,12 +704,12 @@ export function TodayHub() {
 
                 <Link
                   href="/quran/search"
-                  className="flex items-center justify-between rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 hover:bg-muted transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 font-medium">
-                    <Search size={14} className="text-muted-foreground" /> Search the Quran
+                    <Search size={14} className="text-muted-foreground shrink-0" /> Search the Quran
                   </span>
-                  <ArrowRight size={13} className="text-muted-foreground" />
+                  <ArrowRight size={13} className="text-muted-foreground shrink-0" />
                 </Link>
               </div>
             </div>
@@ -721,7 +724,7 @@ export function TodayHub() {
         </section>
 
         {/* Ayah of the Day Section */}
-        <section data-tour="today-ayah" className="space-y-3">
+        <section data-tour="today-ayah" className="space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold tracking-tight">Reflect on today&apos;s Ayah</h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -754,11 +757,11 @@ export function TodayHub() {
           data-tour="today-friday-email"
           className="rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <Mail size={17} aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-bold">Friday Surah Al-Kahf Reminder Email</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {mounted && session.user
@@ -778,13 +781,13 @@ export function TodayHub() {
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="w-full sm:w-auto shrink-0">
             {mounted && session.user ? (
               <button
                 type="button"
                 disabled={fridayBusy}
                 onClick={handleToggleFridayEmail}
-                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                className={`w-full sm:w-auto justify-center rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                   session.user.fridayReminderEnabled
                     ? "bg-emerald-600 text-white hover:bg-emerald-700"
                     : "border border-border bg-background hover:bg-muted"
@@ -799,7 +802,7 @@ export function TodayHub() {
             ) : (
               <Link
                 href="/#/settings"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-4 py-2 text-xs font-semibold transition-colors"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-4 py-2 text-xs font-semibold transition-colors"
               >
                 Sign in to opt in <ArrowRight size={13} />
               </Link>
@@ -808,7 +811,7 @@ export function TodayHub() {
         </section>
 
         {/* Privacy & Device-Only Note */}
-        <footer className="pt-2 pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-muted-foreground border-t border-border/60">
+        <footer className="pt-2 pb-16 sm:pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-muted-foreground border-t border-border/60">
           <p>
             Your daily check-ins and streaks are saved privately in your browser on this device.
           </p>
