@@ -80,7 +80,7 @@ export function BlogListClient({ posts }: { posts: BlogPostSummary[] }) {
   return (
     <div className="space-y-6">
       {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="blog-categories" className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setSelectedCategory("all")}
@@ -119,7 +119,7 @@ export function BlogListClient({ posts }: { posts: BlogPostSummary[] }) {
           No articles in this category yet.
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div data-tour="blog-grid" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((post) => {
             const formattedDate = formatPublishedDate(post.publishedAt);
             return (

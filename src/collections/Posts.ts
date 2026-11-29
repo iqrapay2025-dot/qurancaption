@@ -15,14 +15,14 @@ const readPosts: Access = ({ req }) => {
 
 function safeRevalidatePost(slug?: string | null, previousSlug?: string | null) {
   try {
-    revalidateTag("posts:list", "max");
+    revalidateTag("posts:list", { expire: 0 });
     revalidatePath("/blog");
     if (slug) {
-      revalidateTag(`posts:slug:${slug}`, "max");
+      revalidateTag(`posts:slug:${slug}`, { expire: 0 });
       revalidatePath(`/blog/${slug}`);
     }
     if (previousSlug && previousSlug !== slug) {
-      revalidateTag(`posts:slug:${previousSlug}`, "max");
+      revalidateTag(`posts:slug:${previousSlug}`, { expire: 0 });
       revalidatePath(`/blog/${previousSlug}`);
     }
   } catch {
@@ -51,28 +51,43 @@ export const Posts: CollectionConfig = {
       maxLength: 140,
     },
     {
+      type: "row",
+      fields: [
+        {
+          name: "status",
+          type: "select",
+          required: true,
+          defaultValue: "draft",
+          index: true,
+          options: [
+            { label: "Draft (hidden from /blog)", value: "draft" },
+            { label: "Published (live on /blog)", value: "published" },
+          ],
+          admin: {
+            width: "50%",
+          },
+        },
+        {
+          name: "category",
+          type: "select",
+          required: true,
+          defaultValue: "guides",
+          index: true,
+          options: BLOG_CATEGORIES.map((c) => ({ label: c.label, value: c.value })),
+          admin: {
+            width: "50%",
+          },
+        },
+      ],
+    },
+    {
       name: "slug",
       type: "text",
-      required: true,
       unique: true,
       index: true,
       admin: {
         position: "sidebar",
-        description: "Auto-generated from title if left blank",
-      },
-    },
-    {
-      name: "status",
-      type: "select",
-      required: true,
-      defaultValue: "draft",
-      index: true,
-      options: [
-        { label: "Draft", value: "draft" },
-        { label: "Published", value: "published" },
-      ],
-      admin: {
-        position: "sidebar",
+        description: "Leave blank to auto-generate from title on save",
       },
     },
     {
@@ -81,17 +96,6 @@ export const Posts: CollectionConfig = {
       admin: {
         position: "sidebar",
         description: "Auto-filled when first published",
-      },
-    },
-    {
-      name: "category",
-      type: "select",
-      required: true,
-      defaultValue: "guides",
-      index: true,
-      options: BLOG_CATEGORIES.map((c) => ({ label: c.label, value: c.value })),
-      admin: {
-        position: "sidebar",
       },
     },
     {
@@ -154,7 +158,9 @@ export const Posts: CollectionConfig = {
 
         const rawSlug = typeof data.slug === "string" && data.slug.trim() ? data.slug : data.title;
         if (typeof rawSlug === "string" && rawSlug.trim()) {
-          data.slug = slugifyTitle(rawSlug);
+          data.slug = slugifyTitle(rawSlug) || `post-${Date.now()}`;
+        } else if (!data.slug && !originalDoc?.slug) {
+          data.slug = `post-${Date.now()}`;
         }
 
         const effectiveStatus = data.status ?? originalDoc?.status;

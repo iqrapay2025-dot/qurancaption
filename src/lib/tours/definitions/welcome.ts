@@ -9,7 +9,7 @@ export const welcomeTour: TourDefinition = {
     {
       id: "welcome-intro",
       title: "Welcome to Aayah Studio",
-      body: "A calm, beautiful place to read the Quran, listen to world-class reciters, reflect on daily adhkar, and create timed captions for your videos.",
+      body: "A calm, beautiful place to read the Quran, keep a daily worship routine, explore practical Quran guides, listen to reciters, and create timed captions for your videos.",
     },
     {
       id: "welcome-quran",

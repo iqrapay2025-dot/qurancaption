@@ -62,6 +62,39 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LexicalNodes_9423C7FC".
+ */
+export type LexicalNodes_9423C7FC =
+  | SerializedTextNode
+  | SerializedTabNode
+  | SerializedLineBreakNode
+  | SerializedParagraphNode<LexicalNodes_9423C7FC>
+  | SerializedHorizontalRuleNode
+  | SerializedUploadNode<'media'>
+  | SerializedQuoteNode<LexicalNodes_9423C7FC>
+  | SerializedRelationshipNode<
+      | 'admins'
+      | 'folders'
+      | 'tags'
+      | 'users'
+      | 'projects'
+      | 'billing-events'
+      | 'usage-verses'
+      | 'usage-projects'
+      | 'usage-auto-time'
+      | 'posts'
+      | 'payload-kv'
+      | 'payload-locked-documents'
+      | 'payload-preferences'
+      | 'payload-migrations'
+    >
+  | SerializedAutoLinkNode<LexicalNodes_9423C7FC, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_9423C7FC, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_9423C7FC>
+  | SerializedListItemNode<LexicalNodes_9423C7FC>
+  | SerializedHeadingNode<LexicalNodes_9423C7FC>;
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
  */
 export type LexicalNodes_3DE324E4 =
@@ -90,6 +123,7 @@ export interface Config {
     'usage-verses': UsageVerse;
     'usage-projects': UsageProject;
     'usage-auto-time': UsageAutoTime;
+    posts: Post;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -108,6 +142,7 @@ export interface Config {
     'usage-verses': UsageVersesSelect<false> | UsageVersesSelect<true>;
     'usage-projects': UsageProjectsSelect<false> | UsageProjectsSelect<true>;
     'usage-auto-time': UsageAutoTimeSelect<false> | UsageAutoTimeSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -243,6 +278,8 @@ export interface User {
     | number
     | boolean
     | null;
+  fridayReminderEnabled?: boolean | null;
+  lastFridayReminderSentAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -591,6 +628,60 @@ export interface UsageAutoTime {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  title: string;
+  status: 'draft' | 'published';
+  category: 'guides' | 'quran' | 'hifz' | 'adhkar' | 'studio';
+  /**
+   * Leave blank to auto-generate from title on save
+   */
+  slug?: string | null;
+  /**
+   * Auto-filled when first published
+   */
+  publishedAt?: string | null;
+  excerpt: string;
+  coverImage?: (number | null) | Media;
+  content: LexicalRichText<LexicalNodes_9423C7FC>;
+  authorName?: string | null;
+  /**
+   * Auto-estimated from article length if left blank
+   */
+  readingTimeMinutes?: number | null;
+  /**
+   * Optional button label at bottom of post, e.g. Read Surah Al-Mulk
+   */
+  relatedLinkLabel?: string | null;
+  /**
+   * Optional internal path (e.g. /quran/67 or /#/editor)
+   */
+  relatedLinkHref?: string | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -652,6 +743,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'usage-auto-time';
         value: number | UsageAutoTime;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
       } | null);
   globalSlug?: string | null;
   user:
@@ -844,6 +939,8 @@ export interface UsersSelect<T extends boolean = true> {
   proUntil?: T;
   cancelAtPeriodEnd?: T;
   presets?: T;
+  fridayReminderEnabled?: T;
+  lastFridayReminderSentAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -943,6 +1040,28 @@ export interface UsageAutoTimeSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  title?: T;
+  status?: T;
+  category?: T;
+  slug?: T;
+  publishedAt?: T;
+  excerpt?: T;
+  coverImage?: T;
+  content?: T;
+  authorName?: T;
+  readingTimeMinutes?: T;
+  relatedLinkLabel?: T;
+  relatedLinkHref?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1034,7 +1153,8 @@ export interface CollectionQueryWidget {
       | 'billing-events'
       | 'usage-verses'
       | 'usage-projects'
-      | 'usage-auto-time';
+      | 'usage-auto-time'
+      | 'posts';
     where?:
       | {
           [k: string]: unknown;
@@ -1068,6 +1188,7 @@ export interface ActivityWidget {
           | 'usage-verses'
           | 'usage-projects'
           | 'usage-auto-time'
+          | 'posts'
         )[]
       | null;
   };
@@ -1140,6 +1261,62 @@ export interface SerializedParagraphNode<TChildren> extends SerializedLexicalEle
   type: 'paragraph';
   textFormat: number;
   textStyle: string;
+}
+
+export interface SerializedHorizontalRuleNode {
+  type: 'horizontalrule';
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+}
+
+export type SerializedUploadNode<TSlugs extends keyof Config['collections'], TFields = { [k: string]: unknown }> = {
+  type: 'upload';
+  format: LexicalElementFormat;
+  id: string;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+  fields: TFields;
+} & {
+  [TSlug in TSlugs]: {
+    relationTo: TSlug;
+    value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
+  };
+}[TSlugs];
+
+export interface SerializedQuoteNode<TChildren> extends SerializedLexicalElementBase<TChildren> {
+  type: 'quote';
+}
+
+export type SerializedRelationshipNode<TSlugs extends keyof Config['collections']> = {
+  type: 'relationship';
+  format: LexicalElementFormat;
+  /** @deprecated Ignored when loading. Typed as required only to match Lexical's types: rich text sent through the API, CLI or MCP may not contain it. */
+  version: number;
+} & {
+  [TSlug in TSlugs]: {
+    relationTo: TSlug;
+    value: Config['collections'][TSlug]['id'] | Config['collections'][TSlug];
+  };
+}[TSlugs];
+
+export interface LexicalLinkFields {
+  [k: string]: unknown;
+  doc?: {
+    relationTo: string;
+    value: Config['db']['defaultIDType'] | { [k: string]: unknown; id: Config['db']['defaultIDType'] };
+  } | null;
+  linkType: 'custom' | 'internal';
+  newTab: boolean;
+  url?: string;
+}
+export interface SerializedLinkNode<TChildren, TFields = LexicalLinkFields> extends SerializedLexicalElementBase<TChildren> {
+  type: 'link';
+  fields: TFields;
+  id?: string;
+}
+export interface SerializedAutoLinkNode<TChildren, TFields = LexicalLinkFields> extends SerializedLexicalElementBase<TChildren> {
+  type: 'autolink';
+  fields: TFields;
 }
 
 export interface SerializedListNode<TChildren> extends SerializedLexicalElementBase<TChildren> {

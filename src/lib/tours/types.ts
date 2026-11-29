@@ -1,10 +1,12 @@
 export type TourId =
   | "welcome"
+  | "today"
   | "quran-reader"
   | "mushaf"
   | "planner"
   | "listen"
   | "adhkar"
+  | "blog"
   | "editor"
   | "bookmarks";
 

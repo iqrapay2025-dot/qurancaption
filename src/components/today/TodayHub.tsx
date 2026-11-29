@@ -24,6 +24,7 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { ContinueCard } from "@/components/quran/ContinueCard";
 import { DailyAyahCard } from "@/components/DailyAyahCard";
+import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { useSession, appFetch, type AppUser } from "@/lib/app/client";
 import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
 import { buildEditorLink } from "@/lib/editor-link";
@@ -286,12 +287,15 @@ export function TodayHub() {
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-xs">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                <Sparkles size={13} aria-hidden="true" />
-                <span>Daily Routine</span>
-                {mounted && formattedDate && (
-                  <span className="text-muted-foreground font-normal">· {formattedDate}</span>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>Daily Routine</span>
+                  {mounted && formattedDate && (
+                    <span className="text-muted-foreground font-normal">· {formattedDate}</span>
+                  )}
+                </div>
+                <TourReplayButton tourId="today" label="Take Tour" />
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {mounted ? `${timeWindow.greeting}, welcome back` : "Your daily check-in"}
@@ -318,7 +322,10 @@ export function TodayHub() {
             </div>
 
             {/* 7-Day Consistency Streak */}
-            <div className="rounded-xl border border-border/80 bg-background/70 p-4 sm:p-5 shrink-0 space-y-3 min-w-[260px]">
+            <div
+              data-tour="today-streak"
+              className="rounded-xl border border-border/80 bg-background/70 p-4 sm:p-5 shrink-0 space-y-3 min-w-[260px]"
+            >
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <div className="grid size-9 place-items-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
@@ -511,7 +518,10 @@ export function TodayHub() {
         {/* 3-Column Daily Routine Grid */}
         <section className="grid gap-5 md:grid-cols-3">
           {/* Card 1: Adhkar for Now */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+          <div
+            data-tour="today-adhkar"
+            className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+          >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -575,7 +585,10 @@ export function TodayHub() {
           </div>
 
           {/* Card 2: Hifz & Revision Today */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+          <div
+            data-tour="today-planner"
+            className="rounded-xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+          >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -708,7 +721,7 @@ export function TodayHub() {
         </section>
 
         {/* Ayah of the Day Section */}
-        <section className="space-y-3">
+        <section data-tour="today-ayah" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold tracking-tight">Reflect on today&apos;s Ayah</h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -737,7 +750,10 @@ export function TodayHub() {
         </section>
 
         {/* Opt-in Friday Email Reminder Bar */}
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <section
+          data-tour="today-friday-email"
+          className="rounded-xl border border-border bg-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        >
           <div className="flex items-start gap-3">
             <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <Mail size={17} aria-hidden="true" />

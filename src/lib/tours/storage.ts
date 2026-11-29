@@ -59,7 +59,18 @@ export function resetTour(id: TourId, storage?: Storage): void {
 }
 
 export function resetAllTours(storage?: Storage): void {
-  const tourIds: TourId[] = ["welcome", "quran-reader", "listen", "editor", "bookmarks"];
+  const tourIds: TourId[] = [
+    "welcome",
+    "today",
+    "quran-reader",
+    "mushaf",
+    "planner",
+    "listen",
+    "adhkar",
+    "blog",
+    "editor",
+    "bookmarks",
+  ];
   for (const id of tourIds) {
     resetTour(id, storage);
   }

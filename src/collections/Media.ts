@@ -5,7 +5,7 @@ import { createFolderField, createTagField } from 'payload'
 
 function revalidateMediaDependents() {
   try {
-    revalidateTag('posts:list', 'max')
+    revalidateTag('posts:list', { expire: 0 })
     revalidatePath('/blog', 'layout')
   } catch {
     // Ignore outside Next.js request context

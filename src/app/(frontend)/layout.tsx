@@ -1,5 +1,6 @@
 import React from "react"
 import type { Metadata, Viewport } from "next"
+import Script from "next/script"
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
@@ -91,25 +92,8 @@ export default function RootLayout({
   const customScripts = makeSiteSettings.customScripts
 
   return (
-    <html lang={language} suppressHydrationWarning>
+    <html lang={language} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        {/* Google tag (gtag.js / GTM-KPB88WMD) */}
-        <script
-          async
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-KPB88WMD"
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`,
-          }}
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var t=localStorage.getItem("qcs-theme");var isDark=t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){d.classList.add("dark");}else{d.classList.remove("dark");}if(sessionStorage.getItem("qcs-splash"))d.dataset.splash="seen";var lm=localStorage.getItem("qcs-lite-mode");var conn=navigator.connection;var mem=navigator.deviceMemory;if(lm==="on"||(lm!=="off"&&((conn&&(conn.saveData||conn.effectiveType==="2g"||conn.effectiveType==="slow-2g"))||(typeof mem==="number"&&mem<=2))))d.classList.add("lite-mode")}catch(e){}})()`,
-          }}
-        />
         {renderHeadCustomCode(customScripts?.headStart, "head-start")}
         {renderHeadCustomCode(customScripts?.headEnd, "head-end")}
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -146,15 +130,27 @@ gtag('js', new Date());`,
           href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Amiri+Quran&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
         />
         <link rel="manifest" href="/site.webmanifest" />
-        {process.env.NODE_ENV === "production" && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `if(typeof window!=="undefined"&&"serviceWorker" in navigator){(function(){var reg=function(){navigator.serviceWorker.register("/sw.js").catch(function(){})};if(document.readyState==="complete"){reg()}else{window.addEventListener("load",reg)}})()}`,
-            }}
-          />
-        )}
       </head>
       <body className="min-h-screen antialiased">
+        {/* Google tag (gtag.js / GTM-KPB88WMD) */}
+        <Script
+          id="gtm-src"
+          strategy="afterInteractive"
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KPB88WMD"
+        />
+        <Script id="gtm-init" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`}
+        </Script>
+        <Script id="qcs-theme-init" strategy="afterInteractive">
+          {`(function(){try{var d=document.documentElement;var t=localStorage.getItem("qcs-theme");var isDark=t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){d.classList.add("dark");}else{d.classList.remove("dark");}if(sessionStorage.getItem("qcs-splash"))d.dataset.splash="seen";var lm=localStorage.getItem("qcs-lite-mode");var conn=navigator.connection;var mem=navigator.deviceMemory;if(lm==="on"||(lm!=="off"&&((conn&&(conn.saveData||conn.effectiveType==="2g"||conn.effectiveType==="slow-2g"))||(typeof mem==="number"&&mem<=2))))d.classList.add("lite-mode")}catch(e){}})()`}
+        </Script>
+        {process.env.NODE_ENV === "production" && (
+          <Script id="qcs-sw-register" strategy="afterInteractive">
+            {`if(typeof window!=="undefined"&&"serviceWorker" in navigator){(function(){var reg=function(){navigator.serviceWorker.register("/sw.js").catch(function(){})};if(document.readyState==="complete"){reg()}else{window.addEventListener("load",reg)}})()}`}
+          </Script>
+        )}
         <SplashLoader />
         <BodyCustomCode html={customScripts?.bodyStart} />
         {addBypassLinks && (

@@ -45,15 +45,17 @@ class MockStorage implements Storage {
 describe("Guided Tours - Tour Definitions", () => {
   it("defines all required tours with valid metadata", () => {
     expect(TOURS.welcome).toBeDefined();
+    expect(TOURS.today).toBeDefined();
     expect(TOURS["quran-reader"]).toBeDefined();
     expect(TOURS.mushaf).toBeDefined();
     expect(TOURS.planner).toBeDefined();
     expect(TOURS.listen).toBeDefined();
     expect(TOURS.adhkar).toBeDefined();
+    expect(TOURS.blog).toBeDefined();
     expect(TOURS.editor).toBeDefined();
     expect(TOURS.bookmarks).toBeDefined();
 
-    expect(TOUR_LIST.length).toBe(8);
+    expect(TOUR_LIST.length).toBe(10);
   });
 
   it("ensures every tour step has a unique id, title, and body", () => {
@@ -113,10 +115,22 @@ describe("Guided Tours - Tour Definitions", () => {
 
     // editor: exactly 8 steps matching GUIDE_STEPS
     expect(TOURS.editor.steps.length).toBe(8);
+
+    // today: 5-7 steps with at least one centered step
+    expect(TOURS.today.steps.length).toBeGreaterThanOrEqual(5);
+    expect(TOURS.today.steps.length).toBeLessThanOrEqual(7);
+    expect(TOURS.today.steps.filter((s) => !s.target).length).toBeGreaterThanOrEqual(1);
+
+    // blog: 3-5 steps with at least one centered step
+    expect(TOURS.blog.steps.length).toBeGreaterThanOrEqual(3);
+    expect(TOURS.blog.steps.length).toBeLessThanOrEqual(5);
+    expect(TOURS.blog.steps.filter((s) => !s.target).length).toBeGreaterThanOrEqual(1);
   });
 
   it("allows looking up tour by id", () => {
     expect(getTourById("welcome")?.id).toBe("welcome");
+    expect(getTourById("today")?.id).toBe("today");
+    expect(getTourById("blog")?.id).toBe("blog");
     expect(getTourById("listen")?.id).toBe("listen");
     expect(getTourById("non-existent")).toBeUndefined();
   });
@@ -177,15 +191,21 @@ describe("Guided Tours - Storage Helpers", () => {
 
   it("resets all tours at once", () => {
     markTourCompleted("welcome", mockLocal);
+    markTourCompleted("today", mockLocal);
+    markTourCompleted("blog", mockLocal);
     markTourCompleted("listen", mockLocal);
     markTourCompleted("editor", mockLocal);
 
     expect(isTourCompleted("welcome", mockLocal)).toBe(true);
+    expect(isTourCompleted("today", mockLocal)).toBe(true);
+    expect(isTourCompleted("blog", mockLocal)).toBe(true);
     expect(isTourCompleted("listen", mockLocal)).toBe(true);
 
     resetAllTours(mockLocal);
 
     expect(isTourCompleted("welcome", mockLocal)).toBe(false);
+    expect(isTourCompleted("today", mockLocal)).toBe(false);
+    expect(isTourCompleted("blog", mockLocal)).toBe(false);
     expect(isTourCompleted("listen", mockLocal)).toBe(false);
     expect(isTourCompleted("editor", mockLocal)).toBe(false);
   });

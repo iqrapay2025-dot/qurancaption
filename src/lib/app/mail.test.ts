@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { sendMail } from "@/lib/app/mail";
+import { createPayloadEmailAdapter } from "@/lib/app/payload-email-adapter";
 
 vi.mock("server-only", () => ({}));
 
@@ -98,5 +99,78 @@ describe("sendMail", () => {
     // Should not throw, just log error
 
     await expect(sendMail("user@example.com", "Test Subject", html)).resolves.toBe(false);
+  });
+});
+
+describe("createPayloadEmailAdapter", () => {
+  beforeEach(() => {
+    delete process.env.BREVO_API_KEY;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
+  });
+
+  it("sends HTML and object-address emails via Brevo", async () => {
+    process.env.BREVO_API_KEY = "test-brevo-key";
+    process.env.EMAIL_FROM = "noreply@example.com";
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+
+    const adapter = createPayloadEmailAdapter()({ payload: {} as any });
+    expect(adapter.name).toBe("aayah-mail-adapter");
+    expect(adapter.defaultFromAddress).toBe("noreply@example.com");
+
+    await adapter.sendEmail({
+      to: { address: "admin@example.com", name: "Admin" },
+      subject: "Reset your password",
+      html: "<p>Click link</p>",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.to).toEqual([{ email: "admin@example.com" }]);
+    expect(body.subject).toBe("Reset your password");
+    expect(body.htmlContent).toBe("<p>Click link</p>");
+
+    fetchMock.mockRestore();
+  });
+
+  it("escapes plain text fallback when html is omitted", async () => {
+    process.env.RESEND_API_KEY = "test-resend-key";
+    process.env.EMAIL_FROM = "noreply@example.com";
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ id: "1" }), { status: 200 })
+    );
+
+    const adapter = createPayloadEmailAdapter()({ payload: {} as any });
+    await adapter.sendEmail({
+      to: "Admin User <admin@example.com>",
+      subject: "Reset",
+      text: "Hello <Admin> & welcome",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.to).toEqual(["admin@example.com"]);
+    expect(body.html).toContain("Hello &lt;Admin&gt; &amp; welcome");
+
+    fetchMock.mockRestore();
+  });
+
+  it("throws when delivery fails or no provider is configured", async () => {
+    const adapter = createPayloadEmailAdapter()({ payload: {} as any });
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      adapter.sendEmail({
+        to: "admin@example.com",
+        subject: "Reset",
+        html: "<p>Test</p>",
+      })
+    ).rejects.toThrow(/Failed to send admin email/);
+
+    consoleSpy.mockRestore();
   });
 });

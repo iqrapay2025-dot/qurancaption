@@ -16,6 +16,8 @@ import {
   Bookmark,
   Video,
   Clock,
+  Sparkles,
+  FileText,
 } from "lucide-react";
 import { useTour } from "./TourProvider";
 import type { TourDefinition, TourId } from "@/lib/tours/types";
@@ -43,6 +45,12 @@ const TOUR_META: Record<
     icon: Compass,
     color: "text-amber-500 bg-amber-500/10 border-amber-500/20",
     category: "Overview",
+    duration: "~2 mins",
+  },
+  today: {
+    icon: Sparkles,
+    color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    category: "Daily Routine",
     duration: "~2 mins",
   },
   "quran-reader": {
@@ -74,6 +82,12 @@ const TOUR_META: Record<
     color: "text-teal-500 bg-teal-500/10 border-teal-500/20",
     category: "Audio",
     duration: "~2 mins",
+  },
+  blog: {
+    icon: FileText,
+    color: "text-cyan-600 bg-cyan-500/10 border-cyan-500/20",
+    category: "Journal & Guides",
+    duration: "~1 min",
   },
   bookmarks: {
     icon: Bookmark,
@@ -292,7 +306,7 @@ export function ToursMenu({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search tours (e.g. planner, tajweed, audio, prayer times)..."
+                    placeholder="Search tours (e.g. daily routine, journal, planner, tajweed, audio)..."
                     className="w-full rounded-xl border border-border bg-background pl-9 pr-8 py-2 text-xs font-medium text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   {searchQuery && (

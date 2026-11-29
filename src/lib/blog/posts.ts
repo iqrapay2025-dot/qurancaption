@@ -17,8 +17,19 @@ function normalizeCoverImage(raw: unknown, fallbackAlt: string): BlogCoverImage 
   if (!raw || typeof raw !== "object") return null;
   const img = raw as Record<string, unknown>;
   if (typeof img.url !== "string" || !img.url.trim()) return null;
+  let url = img.url.trim();
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.pathname.startsWith("/api/media/file/")) {
+        url = `${parsed.pathname}${parsed.search}`;
+      }
+    } catch {
+      // Keep original URL if parsing fails.
+    }
+  }
   return {
-    url: img.url,
+    url,
     alt: typeof img.alt === "string" && img.alt.trim() ? img.alt.trim() : fallbackAlt,
     width: typeof img.width === "number" ? img.width : null,
     height: typeof img.height === "number" ? img.height : null,
@@ -63,66 +74,74 @@ function normalizePostDetail(doc: any): BlogPostDetail {
   };
 }
 
+async function fetchPublishedPostsRaw(cacheKey: string): Promise<BlogPostSummary[]> {
+  const payload = await getPayloadClient();
+  const where: Record<string, any> = {
+    status: { equals: "published" },
+  };
+  if (cacheKey !== "all") {
+    where.category = { equals: cacheKey };
+  }
+  const res = await payload.find({
+    collection: "posts" as any,
+    overrideAccess: false,
+    where,
+    sort: "-publishedAt",
+    limit: 50,
+    depth: 1,
+  });
+  return (res.docs ?? []).map(normalizePostSummary);
+}
+
+async function fetchPublishedPostBySlugRaw(slug: string): Promise<BlogPostDetail | null> {
+  const doc = await findBySlug("posts" as any, slug, { depth: 2 });
+  if (!doc) return null;
+  return normalizePostDetail(doc);
+}
+
 export async function getPublishedPosts(category?: string): Promise<BlogPostSummary[]> {
   if (!hasDatabaseConfigured()) return [];
 
   const cacheKey = category && category.trim() ? category.trim() : "all";
-  const loader = unstable_cache(
-    async (): Promise<BlogPostSummary[]> => {
-      try {
-        const payload = await getPayloadClient();
-        const where: Record<string, any> = {
-          status: { equals: "published" },
-        };
-        if (cacheKey !== "all") {
-          where.category = { equals: cacheKey };
-        }
-        const res = await payload.find({
-          collection: "posts" as any,
-          overrideAccess: false,
-          where,
-          sort: "-publishedAt",
-          limit: 50,
-          depth: 1,
-        });
-        return (res.docs ?? []).map(normalizePostSummary);
-      } catch (e) {
-        console.warn(
-          "[blog] failed to fetch published posts:",
-          e instanceof Error ? e.message : e
-        );
-        return [];
-      }
-    },
-    ["posts:list", cacheKey],
-    { tags: ["posts:list"], revalidate: 3600 }
-  );
-
-  return loader();
+  try {
+    if (process.env.NODE_ENV !== "production") {
+      return await fetchPublishedPostsRaw(cacheKey);
+    }
+    const loader = unstable_cache(
+      () => fetchPublishedPostsRaw(cacheKey),
+      ["posts:list", cacheKey],
+      { tags: ["posts:list"], revalidate: 3600 }
+    );
+    return await loader();
+  } catch (e) {
+    console.warn(
+      "[blog] failed to fetch published posts:",
+      e instanceof Error ? e.message : e
+    );
+    return [];
+  }
 }
 
 export async function getPublishedPostBySlug(slug: string): Promise<BlogPostDetail | null> {
   if (!hasDatabaseConfigured() || !slug || typeof slug !== "string") return null;
 
-  const loader = unstable_cache(
-    async (): Promise<BlogPostDetail | null> => {
-      try {
-        const doc = await findBySlug("posts" as any, slug, { depth: 2 });
-        if (!doc) return null;
-        return normalizePostDetail(doc);
-      } catch (e) {
-        console.warn(
-          `[blog] failed to fetch post "${slug}":`,
-          e instanceof Error ? e.message : e
-        );
-        return null;
-      }
-    },
-    ["posts:slug", slug],
-    { tags: ["posts:list", `posts:slug:${slug}`], revalidate: 3600 }
-  );
-
-  return loader();
+  try {
+    if (process.env.NODE_ENV !== "production") {
+      return await fetchPublishedPostBySlugRaw(slug);
+    }
+    const loader = unstable_cache(
+      () => fetchPublishedPostBySlugRaw(slug),
+      ["posts:slug", slug],
+      { tags: ["posts:list", `posts:slug:${slug}`], revalidate: 3600 }
+    );
+    return await loader();
+  } catch (e) {
+    console.warn(
+      `[blog] failed to fetch post "${slug}":`,
+      e instanceof Error ? e.message : e
+    );
+    return null;
+  }
 }
 
 export async function getPublishedPostSlugs(): Promise<string[]> {

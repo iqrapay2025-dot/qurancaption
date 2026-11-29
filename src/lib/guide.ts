@@ -3,12 +3,14 @@ export { GUIDE_HINT_DISMISSED_KEY, shouldShowGuideHint } from "./guideHint";
 
 export type GuideSectionId =
   | "welcome"
+  | "today"
   | "read"
   | "mushaf"
   | "planner"
   | "listen"
   | "adhkar"
   | "daily-ayah"
+  | "blog"
   | "editor"
   | "account"
   | "plans"
@@ -130,7 +132,37 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: "Core capabilities",
-        body: "Read all 114 surahs in authentic Uthmani script with translations and classical tafsirs; stream recitations from world-renowned Qaris in a persistent background player; practice with repetition tools and text blur; reflect on the Daily Ayah; and design precisely timed, typography-rich video captions for TikTok, Reels, and YouTube.",
+        body: "Read all 114 surahs in authentic Uthmani script with translations and classical tafsirs; track your daily Quran, Adhkar, and Hifz habits on the Today hub; explore practical articles in Journal & Guides; stream recitations in a persistent background player; and design timed video captions for TikTok, Reels, and YouTube.",
+      },
+    ],
+  },
+  {
+    id: "today",
+    title: "Daily Routine (Today Hub)",
+    navTitle: "Daily Routine",
+    summary:
+      "Bring together your Daily Ayah reflection, Quran reading, time-of-day Adhkar, Hifz revision, and weekly Friday Surah Al-Kahf reminders in one calm daily check-in dashboard.",
+    tourId: "today",
+    tourRoute: "/today",
+    tourLabel: "Take Daily Routine tour",
+    pageHref: "/today",
+    pageLabel: "Open Daily Routine",
+    subsections: [
+      {
+        title: "4-pillar daily check-in & 7-day streak",
+        body: "Track your four daily worship anchors—Daily Ayah reflection, Adhkar, Quran reading or listening, and Hifz revision—with a rolling 7-day consistency streak saved privately in your browser.",
+      },
+      {
+        title: "Time-of-day Adhkar & Sunnah cards",
+        body: "Automatically suggests Morning, After-Salah, Evening, or Sleep Adhkar based on your local time, and surfaces Friday Surah Al-Kahf or Night Surah Al-Mulk Sunnah quick cards when appropriate.",
+      },
+      {
+        title: "Hifz, bookmarks, offline library & Studio links",
+        body: "Check today's Sabaq, Sabqi, and Manzil counts, inspect saved bookmarks and offline downloaded surahs, or jump directly into Caption Studio with today's Ayah preloaded.",
+      },
+      {
+        title: "Weekly Friday Surah Al-Kahf email reminder",
+        body: "Signed-in members can opt in for a gentle weekly Friday email containing direct Surah Al-Kahf links (Surah 18 / Mushaf p. 293) and an Ayah of the Day.",
       },
     ],
   },
@@ -344,6 +376,32 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       {
         title: "Download as an image card",
         body: "Click Download image to render an elegant 1080x1350 (4:5) card right in your browser. Choose between Light and Dark themes, PNG or JPG format, with gold borders, authentic Arabic typography, and official Aayah Studio branding.",
+      },
+    ],
+  },
+  {
+    id: "blog",
+    title: "Journal & Quran Guides",
+    navTitle: "Journal & Guides",
+    summary:
+      "Read practical articles and step-by-step guides on building daily Quran routines, Hifz memorization, adhkar habits, and caption creation.",
+    tourId: "blog",
+    tourRoute: "/blog",
+    tourLabel: "Take Journal & Guides tour",
+    pageHref: "/blog",
+    pageLabel: "Open Journal & Guides",
+    subsections: [
+      {
+        title: "Filterable Quran & Hifz topic categories",
+        body: "Browse published articles across Guides, Quran, Hifz, Adhkar, and Studio categories under Learn → Journal & Guides to find step-by-step advice tailored to your goal.",
+      },
+      {
+        title: "Distraction-free reading & estimated reading times",
+        body: "Every article displays estimated reading time, clear section headings, and clean typography built for calm reading on desktop and mobile.",
+      },
+      {
+        title: "Direct actions into Aayah Studio tools",
+        body: "Articles link straight into Today's Routine, the Quran reader, Madani Mushaf view, or Caption Studio so every reflection turns immediately into practice.",
       },
     ],
   },
@@ -581,6 +639,18 @@ export const GUIDE_FAQ: GuideFaqItem[] = [
     question: "Does audio keep playing when I browse to another page?",
     answer:
       "Yes. When you start listening on the Listen page, playback continues seamlessly in the persistent bottom mini-player as you browse other pages like the Quran reader, Guide, or Home.",
+  },
+  {
+    category: "account",
+    question: "How do Friday Surah Al-Kahf email reminders work?",
+    answer:
+      "If you have a free account with a verified email address, you can opt in from the Today hub (/today) or Account Settings to receive a gentle Friday reminder with direct links to Surah Al-Kahf and an Ayah of the Day.",
+  },
+  {
+    category: "general",
+    question: "Where can I read Quran study guides and practical articles?",
+    answer:
+      "Open Learn → Journal & Guides (/blog) for curated articles on building a calm 15-minute Quran routine, Hifz retention tips, daily adhkar, and video caption workflows.",
   },
   {
     category: "general",

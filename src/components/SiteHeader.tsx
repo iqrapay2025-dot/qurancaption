@@ -308,6 +308,13 @@ export function SiteHeader({
                             </span>
                             <div className="grid grid-cols-2 gap-1 text-[11px]">
                               <Link
+                                href="/guide#today"
+                                onClick={() => setOpenDropdown(null)}
+                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                              >
+                                Daily Routine
+                              </Link>
+                              <Link
                                 href="/guide#read"
                                 onClick={() => setOpenDropdown(null)}
                                 className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -341,6 +348,13 @@ export function SiteHeader({
                                 className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                               >
                                 Daily Adhkar
+                              </Link>
+                              <Link
+                                href="/guide#blog"
+                                onClick={() => setOpenDropdown(null)}
+                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                              >
+                                Journal &amp; Guides
                               </Link>
                               <Link
                                 href="/guide#editor"
@@ -555,6 +569,13 @@ export function SiteHeader({
                             </span>
                             <div className="grid grid-cols-2 gap-1.5 text-xs">
                               <Link
+                                href="/guide#today"
+                                onClick={closeMobileMenu}
+                                className="rounded px-2 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted"
+                              >
+                                Daily Routine
+                              </Link>
+                              <Link
                                 href="/guide#read"
                                 onClick={closeMobileMenu}
                                 className="rounded px-2 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -588,6 +609,13 @@ export function SiteHeader({
                                 className="rounded px-2 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted"
                               >
                                 Daily Adhkar
+                              </Link>
+                              <Link
+                                href="/guide#blog"
+                                onClick={closeMobileMenu}
+                                className="rounded px-2 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted"
+                              >
+                                Journal &amp; Guides
                               </Link>
                               <Link
                                 href="/guide#editor"

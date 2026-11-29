@@ -16,10 +16,24 @@ import { UsageVerses } from './collections/UsageVerses'
 import { UsageProjects } from './collections/UsageProjects'
 import { UsageAutoTime } from './collections/UsageAutoTime'
 import { Posts } from './collections/Posts'
+import { createPayloadEmailAdapter } from './lib/app/payload-email-adapter'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
+const payloadServerURL = (
+  process.env.NODE_ENV === 'production'
+    ? process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : undefined) ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ||
+      'https://aayahstudio.vercel.app'
+    : process.env.PAYLOAD_PUBLIC_SERVER_URL || `http://localhost:${process.env.PORT || 3001}`
+).replace(/\/$/, '')
+
 export default buildConfig({
+  serverURL: payloadServerURL,
+  csrf: Array.from(new Set([payloadServerURL, 'http://localhost:3001', 'http://localhost:3000'])),
   secret: process.env.PAYLOAD_SECRET || 'aayah-studio-payload-secret-fallback-key-min-32-chars-long',
   db: postgresAdapter({
     pool: {
@@ -30,6 +44,10 @@ export default buildConfig({
     },
   }),
   editor: lexicalEditor(),
+  email:
+    (process.env.BREVO_API_KEY || process.env.RESEND_API_KEY) && process.env.EMAIL_FROM
+      ? createPayloadEmailAdapter()
+      : undefined,
   admin: {
     user: Admins.slug,
     constrainWidth: true,

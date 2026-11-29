@@ -48,7 +48,7 @@ export default function GuidePage() {
             Aayah Studio Guide
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Everything you need to know about reading the Quran with classical tafsirs, streaming recitations with the background player, memorizing verses, and creating beautiful video captions.
+            Everything you need to know about keeping your daily worship routine, reading the Quran with classical tafsirs, exploring practical Quran guides, streaming recitations, memorizing verses, and creating beautiful video captions.
           </p>
         </header>
 
@@ -74,6 +74,14 @@ export default function GuidePage() {
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm">
           <Link className="underline hover:text-foreground" href="/guide">
             Guide
+          </Link>
+          <span>·</span>
+          <Link className="underline hover:text-foreground" href="/today">
+            Today
+          </Link>
+          <span>·</span>
+          <Link className="underline hover:text-foreground" href="/blog">
+            Journal
           </Link>
           <span>·</span>
           <Link className="underline hover:text-foreground" href="/quran">

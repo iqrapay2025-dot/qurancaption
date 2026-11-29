@@ -17,6 +17,8 @@ import {
   ArrowRight,
   CheckCircle2,
   List,
+  Sparkles,
+  FileText,
 } from "lucide-react";
 import {
   GUIDE_SECTIONS,
@@ -29,6 +31,7 @@ import {
   type GuideSectionId,
 } from "@/lib/guide";
 import { useTour } from "./tour/TourProvider";
+import { ToursMenu } from "./tour/ToursMenu";
 import type { TourId } from "@/lib/tours/types";
 import { DuaHandsIcon } from "./icons/DuaHandsIcon";
 
@@ -36,6 +39,8 @@ function getSectionIcon(id: GuideSectionId) {
   switch (id) {
     case "welcome":
       return <Compass className="size-5 text-gold shrink-0" aria-hidden="true" />;
+    case "today":
+      return <Sparkles className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />;
     case "read":
       return <BookOpen className="size-5 text-gold shrink-0" aria-hidden="true" />;
     case "mushaf":
@@ -48,6 +53,8 @@ function getSectionIcon(id: GuideSectionId) {
       return <DuaHandsIcon size={18} className="text-gold shrink-0" />;
     case "daily-ayah":
       return <Calendar className="size-5 text-gold shrink-0" aria-hidden="true" />;
+    case "blog":
+      return <FileText className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />;
     case "editor":
       return <Video className="size-5 text-gold shrink-0" aria-hidden="true" />;
     case "account":
@@ -337,12 +344,13 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
               Prefer seeing the interface in action? Launch interactive spotlight tours that guide you through every part of Aayah Studio.
             </p>
           </div>
-          <div className="shrink-0 flex items-center gap-2">
+          <div className="shrink-0 flex flex-wrap items-center gap-2">
             <TourAction
               tourId="welcome"
               route="/"
               label="Start Welcome tour"
             />
+            <ToursMenu buttonVariant="button" label="Browse Tours" />
           </div>
         </div>
 
@@ -395,6 +403,79 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
             >
               <span>Visit Home page</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+
+        {/* Section: Daily Routine (Today Hub) */}
+        <section id="today" aria-labelledby="heading-today" className="scroll-mt-32 sm:scroll-mt-24 space-y-4">
+          <div className="border-b border-border pb-3">
+            <a
+              href="#today"
+              className="group inline-flex items-center gap-2 text-foreground hover:text-gold transition-colors focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
+            >
+              <h2 id="heading-today" className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Daily Routine (Today Hub)
+              </h2>
+              <span className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity text-lg font-normal" aria-hidden="true">
+                #
+              </span>
+            </a>
+            <p className="mt-2 text-sm sm:text-base leading-relaxed text-muted-foreground">
+              Bring together your Daily Ayah reflection, Quran reading, time-of-day Adhkar, Hifz revision, and weekly Friday Surah Al-Kahf reminders in one calm daily check-in dashboard.
+            </p>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                4-pillar daily check-in &amp; 7-day streak
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Track your four daily worship habits—Daily Ayah reflection, Adhkar, Quran reading or listening, and Hifz revision—with a rolling 7-day consistency streak stored privately on your device.
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Time-of-day Adhkar &amp; Sunnah cards
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Automatically suggests Morning, After-Salah, Evening, or Sleep Adhkar based on your local time, and surfaces Friday Surah Al-Kahf or Night Surah Al-Mulk Sunnah cards when appropriate.
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Hifz, bookmarks, offline library &amp; Studio links
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                View today&apos;s Sabaq, Sabqi, and Manzil counts at a glance, inspect saved bookmarks and offline surahs, or open today&apos;s Ayah directly inside Caption Studio.
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Weekly Friday Surah Al-Kahf email reminder
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Signed-in users with a verified email can opt in for a gentle weekly Friday email with direct Surah Al-Kahf links (Surah 18 / Mushaf p. 293) and an Ayah of the Day.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <TourAction
+              tourId="today"
+              route="/today"
+              label="Take Daily Routine tour"
+            />
+            <Link
+              href="/today"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <span>Open Daily Routine</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -823,6 +904,70 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
           </div>
         </section>
 
+        {/* Section: Journal & Quran Guides */}
+        <section id="blog" aria-labelledby="heading-blog" className="scroll-mt-32 sm:scroll-mt-24 space-y-4">
+          <div className="border-b border-border pb-3">
+            <a
+              href="#blog"
+              className="group inline-flex items-center gap-2 text-foreground hover:text-gold transition-colors focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
+            >
+              <h2 id="heading-blog" className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Journal &amp; Quran Guides
+              </h2>
+              <span className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity text-lg font-normal" aria-hidden="true">
+                #
+              </span>
+            </a>
+            <p className="mt-2 text-sm sm:text-base leading-relaxed text-muted-foreground">
+              Read practical articles and step-by-step guides on building daily Quran routines, Hifz memorization, adhkar habits, and caption creation.
+            </p>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Topic category filters
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Filter articles across Guides, Quran, Hifz, Adhkar, and Studio from Learn → Journal &amp; Guides to find focused advice quickly.
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Calm, distraction-free reading
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Each post displays estimated reading time, clean section headings, and clear takeaways designed for comfortable reading on any screen.
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-border bg-card p-4">
+              <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                Direct action links
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                Jump directly from any guide into Today&apos;s Routine, Quran reading, Madani Mushaf view, or Caption Studio to put what you read into practice.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <TourAction
+              tourId="blog"
+              route="/blog"
+              label="Take Journal & Guides tour"
+            />
+            <Link
+              href="/blog"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <span>Open Journal &amp; Guides</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+
         {/* Section 5: Caption Editor */}
         <section id="editor" aria-labelledby="heading-editor" className="scroll-mt-32 sm:scroll-mt-24 space-y-4">
           <div className="border-b border-border pb-3">
@@ -1136,11 +1281,23 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
-              href="/quran"
+              href="/today"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
             >
-              <span>Read Quran</span>
+              <span>Daily Routine</span>
               <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+            <Link
+              href="/quran"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              <span>Read Quran</span>
+            </Link>
+            <Link
+              href="/blog"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              <span>Journal &amp; Guides</span>
             </Link>
             <Link
               href="/listen"

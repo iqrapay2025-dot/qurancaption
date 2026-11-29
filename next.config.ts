@@ -72,6 +72,15 @@ const nextConfig: NextConfig = {
   },
   output: 'standalone',
   images: {
+    localPatterns: [
+      {
+        pathname: '/api/media/file/**',
+      },
+      {
+        pathname: '/**',
+        search: '',
+      },
+    ],
     remotePatterns: [
       {
         protocol: 'https',
