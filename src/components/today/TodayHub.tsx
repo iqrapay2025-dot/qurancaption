@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
-  Sparkles,
+  CalendarCheck,
+  Sun,
   Flame,
   BookOpen,
   Calendar,
@@ -290,7 +291,7 @@ export function TodayHub() {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl sm:rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary max-w-full">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                    <Sparkles size={13} aria-hidden="true" />
+                    <CalendarCheck size={13} aria-hidden="true" />
                     <span>Daily Routine</span>
                   </span>
                   {mounted && formattedDate && (
@@ -395,7 +396,7 @@ export function TodayHub() {
           <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                <Sparkles size={14} aria-hidden="true" />
+                <Sun size={14} aria-hidden="true" />
                 Jumu&apos;ah Mubarak · Friday Sunnah
               </div>
               <h2 className="text-lg sm:text-xl font-bold">Surah Al-Kahf &amp; Salawat</h2>

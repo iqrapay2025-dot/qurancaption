@@ -11,7 +11,7 @@ import {
   Headphones,
   Sliders,
   HardDrive,
-  Sparkles,
+  CalendarCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { PRO_PRICE_NGN, FLUTTERWAVE_PRICE_USD } from "../lib/app/plans";
@@ -196,7 +196,7 @@ export default function Landing({
         <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
-              <Sparkles size={15} aria-hidden="true" />
+              <CalendarCheck size={15} aria-hidden="true" />
             </span>
             <div>
               <span className="font-semibold text-foreground">Your Daily Routine</span>

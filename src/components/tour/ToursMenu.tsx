@@ -16,7 +16,7 @@ import {
   Bookmark,
   Video,
   Clock,
-  Sparkles,
+  CalendarCheck,
   FileText,
 } from "lucide-react";
 import { useTour } from "./TourProvider";
@@ -48,7 +48,7 @@ const TOUR_META: Record<
     duration: "~2 mins",
   },
   today: {
-    icon: Sparkles,
+    icon: CalendarCheck,
     color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
     category: "Daily Routine",
     duration: "~2 mins",

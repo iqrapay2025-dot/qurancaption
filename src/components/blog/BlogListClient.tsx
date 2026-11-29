@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, BookOpen, Calendar, Clock, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Calendar, Clock, CalendarCheck } from "lucide-react";
 import { BLOG_CATEGORIES, getCategoryLabel } from "@/lib/blog/utils";
 import type { BlogPostSummary } from "@/lib/blog/types";
 
@@ -46,7 +46,7 @@ export function BlogListClient({ posts }: { posts: BlogPostSummary[] }) {
             href="/today"
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
           >
-            <Sparkles size={14} /> Open Today&apos;s Routine
+            <CalendarCheck size={14} aria-hidden="true" /> Open Today&apos;s Routine
           </Link>
           <Link
             href="/quran"

@@ -16,7 +16,6 @@ import {
   ChevronRight,
   ArrowRight,
   Check,
-  Sparkles,
   LayoutGrid,
   Database,
   Users,

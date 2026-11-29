@@ -17,7 +17,7 @@ import {
   ArrowRight,
   CheckCircle2,
   List,
-  Sparkles,
+  CalendarCheck,
   FileText,
 } from "lucide-react";
 import {
@@ -40,7 +40,7 @@ function getSectionIcon(id: GuideSectionId) {
     case "welcome":
       return <Compass className="size-5 text-gold shrink-0" aria-hidden="true" />;
     case "today":
-      return <Sparkles className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />;
+      return <CalendarCheck className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />;
     case "read":
       return <BookOpen className="size-5 text-gold shrink-0" aria-hidden="true" />;
     case "mushaf":

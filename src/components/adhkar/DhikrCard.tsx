@@ -18,7 +18,6 @@ import {
   Mic,
   AlertCircle,
   Flag,
-  Sparkles,
 } from "lucide-react";
 import type { AdhkarItem } from "@/lib/adhkar/types";
 import type { AdhkarPreferences } from "@/lib/adhkar/storage";
