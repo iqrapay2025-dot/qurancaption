@@ -61,6 +61,15 @@ function renderNavIcon(icon?: string) {
   }
 }
 
+const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  not_configured: "Google sign-in is not configured on this server yet.",
+  cancelled: "Google sign-in was cancelled.",
+  expired: "Your Google sign-in session expired. Please try again.",
+  unverified_email: "Your Google account needs a verified email address.",
+  account_conflict: "This email is already linked to a different Google account.",
+  failed: "We couldn't sign you in with Google. Please try again.",
+};
+
 export function SiteHeader({
   onStart,
   user = null,
@@ -75,6 +84,7 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const session = useSession();
   const [authModal, setAuthModal] = useState<AuthMode | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const activeUser = user !== null ? user : session.user;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileOpenSections, setMobileOpenSections] = useState<Record<string, boolean>>({});
@@ -101,6 +111,20 @@ export function SiteHeader({
     pathname?.startsWith("/quran/") ||
     pathname === "/listen" ||
     pathname?.startsWith("/listen/");
+
+  // Surface Google OAuth redirect errors and clean ?google_error= from URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const code = sp.get("google_error");
+    if (!code) return;
+    sp.delete("google_error");
+    const qs = sp.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+    setAuthError(GOOGLE_ERROR_MESSAGES[code] ?? GOOGLE_ERROR_MESSAGES.failed);
+    setAuthModal("login");
+  }, []);
 
   // Close dropdown on pathname change
   useEffect(() => {
@@ -175,11 +199,13 @@ export function SiteHeader({
   };
 
   const handleLogin = () => {
+    setAuthError(null);
     if (onLogin) onLogin();
     else setAuthModal("login");
   };
 
   const handleSignup = () => {
+    setAuthError(null);
     if (onSignup) onSignup();
     else setAuthModal("signup");
   };
@@ -696,11 +722,16 @@ export function SiteHeader({
       {authModal && (
         <AuthDialog
           mode={authModal}
-          onClose={() => setAuthModal(null)}
+          initialError={authError}
+          onClose={() => {
+            setAuthModal(null);
+            setAuthError(null);
+          }}
           onAuthed={(u) => {
             session.setUser(u);
             session.refresh();
             setAuthModal(null);
+            setAuthError(null);
           }}
         />
       )}

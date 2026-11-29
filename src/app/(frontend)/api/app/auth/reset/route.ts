@@ -29,7 +29,8 @@ export async function POST(req: Request) {
           emailVerificationSource: "password_reset",
           emailToken: null,
           emailTokenExpires: null,
-        },
+          hasPassword: true,
+        } as any,
         overrideAccess: true,
         depth: 0,
       });

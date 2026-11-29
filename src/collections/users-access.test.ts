@@ -16,12 +16,19 @@ describe("Users access", () => {
   };
 
   // Secrets: nobody can read them through Payload, admins included.
-  for (const n of ["customerRef", "subscriptionRef", "emailToken", "presets"]) {
+  for (const n of ["googleId", "customerRef", "subscriptionRef", "emailToken", "presets"]) {
     it(`${n} is unreadable and unwritable for everyone, admins included`, () => {
       neverWritable(n);
       for (const who of [admin, customer, anon]) expect(get(n).access.read(who)).toBe(false);
     });
   }
+
+  it("hasPassword is never writable and only readable by authenticated users", () => {
+    neverWritable("hasPassword");
+    expect(get("hasPassword").access.read(admin)).toBe(true);
+    expect(get("hasPassword").access.read(customer)).toBe(true);
+    expect(get("hasPassword").access.read(anon)).toBe(false);
+  });
 
   // Billing & system metadata: admins may read it, nobody may write it.
   for (const n of ["provider", "billingStatus", "proUntil", "cancelAtPeriodEnd", "lastFridayReminderSentAt", "lastBlogNewsletterSentAt"]) {

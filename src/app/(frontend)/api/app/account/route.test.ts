@@ -1,19 +1,23 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { PATCH } from "./route";
+import { PATCH, DELETE } from "./route";
 
 vi.mock("@/lib/payload", () => ({ getPayloadClient: vi.fn() }));
 vi.mock("@/lib/app/session", () => ({ currentUser: vi.fn(), clearSession: vi.fn() }));
 vi.mock("@/lib/app/accountInfo", () => ({ userWithPlan: vi.fn() }));
 vi.mock("@/lib/app/rate-limit", () => ({ rateLimit: vi.fn().mockResolvedValue({ ok: true, retryAfter: 0 }) }));
-vi.mock("@/lib/app/billing", () => ({ getAccount: vi.fn(), paystackCancel: vi.fn(), paystackDisable: vi.fn() }));
+vi.mock("@/lib/app/billing", () => ({
+  getAccount: vi.fn().mockResolvedValue({ billing: { provider: null, cancelAtPeriodEnd: false } }),
+  paystackCancel: vi.fn(),
+  paystackDisable: vi.fn(),
+}));
 
 import { getPayloadClient } from "@/lib/payload";
-import { currentUser } from "@/lib/app/session";
+import { currentUser, clearSession } from "@/lib/app/session";
 import { userWithPlan } from "@/lib/app/accountInfo";
 
-const makeReq = (body: any) =>
+const makeReq = (body: any, method = "PATCH") =>
   new Request("http://localhost:3001/api/app/account", {
-    method: "PATCH",
+    method,
     headers: {
       "Content-Type": "application/json",
       origin: "http://localhost",
@@ -24,6 +28,7 @@ const makeReq = (body: any) =>
 describe("PATCH /api/app/account", () => {
   const mockPayload = {
     update: vi.fn(),
+    delete: vi.fn(),
   };
 
   beforeEach(() => {
@@ -128,5 +133,33 @@ describe("PATCH /api/app/account", () => {
         data: {},
       })
     );
+  });
+});
+
+describe("DELETE /api/app/account", () => {
+  const mockPayload = {
+    login: vi.fn(),
+    delete: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (getPayloadClient as any).mockResolvedValue(mockPayload);
+  });
+
+  it("allows Google-created account (hasPassword: false) to delete by typing matching email", async () => {
+    (currentUser as any).mockResolvedValue({ id: "u9", email: "aisha@gmail.com", hasPassword: false });
+
+    const bad = await DELETE(makeReq({ confirmEmail: "wrong@gmail.com" }, "DELETE"));
+    expect(bad.status).toBe(401);
+    expect(mockPayload.delete).not.toHaveBeenCalled();
+
+    const good = await DELETE(makeReq({ confirmEmail: "Aisha@Gmail.com" }, "DELETE"));
+    expect(good.status).toBe(200);
+    expect(mockPayload.login).not.toHaveBeenCalled();
+    expect(mockPayload.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: "users", id: "u9" })
+    );
+    expect(clearSession).toHaveBeenCalled();
   });
 });

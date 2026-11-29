@@ -53,6 +53,14 @@ export const Users: CollectionConfig = {
     { name: 'lastFridayReminderSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
     { name: 'blogNewsletterEnabled', type: 'checkbox', defaultValue: false, index: true },
     { name: 'lastBlogNewsletterSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
+    {
+      name: 'hasPassword',
+      type: 'checkbox',
+      defaultValue: true,
+      // False only for accounts created through Google sign-in that never set a password.
+      // Readable by the signed-in owner; never writable from the client.
+      access: { create: () => false, update: () => false, read: ({ req }) => !!req?.user },
+    },
   ],
   versions: false,
 }

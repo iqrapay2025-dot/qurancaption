@@ -285,6 +285,7 @@ export interface User {
   lastFridayReminderSentAt?: string | null;
   blogNewsletterEnabled?: boolean | null;
   lastBlogNewsletterSentAt?: string | null;
+  hasPassword?: boolean | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -991,6 +992,7 @@ export interface UsersSelect<T extends boolean = true> {
   lastFridayReminderSentAt?: T;
   blogNewsletterEnabled?: T;
   lastBlogNewsletterSentAt?: T;
+  hasPassword?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

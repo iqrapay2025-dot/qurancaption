@@ -262,7 +262,11 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
     const deleteAccount = async () => {
     setDeleteBusy(true);
     setDeleteError(null);
-    const r = await appFetch("/api/app/account", { method: "DELETE", body: { password: deletePassword } });
+    const body =
+      user?.hasPassword === false
+        ? { confirmEmail: deletePassword }
+        : { password: deletePassword };
+    const r = await appFetch("/api/app/account", { method: "DELETE", body });
     setDeleteBusy(false);
     if (!r.ok) return setDeleteError(r.error);
     await onSignOut();
@@ -559,9 +563,23 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                 </>
               ) : (
                 <div className="mt-3 space-y-3 text-sm">
-                  <label className="block font-medium">Enter your password to confirm
-                    <input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" className="mt-1.5 w-full rounded-sm border border-border bg-background px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
-                  </label>
+                  {user.hasPassword === false ? (
+                    <label className="block font-medium">
+                      Type your email ({user.email}) to confirm
+                      <input
+                        type="email"
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        placeholder={user.email}
+                        autoComplete="email"
+                        className="mt-1.5 w-full rounded-sm border border-border bg-background px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                      />
+                    </label>
+                  ) : (
+                    <label className="block font-medium">Enter your password to confirm
+                      <input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" className="mt-1.5 w-full rounded-sm border border-border bg-background px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                    </label>
+                  )}
                   {deleteError && <p role="alert" className="rounded-sm border border-red-500/40 bg-red-500/10 p-3 text-red-700 dark:text-red-300">{deleteError}</p>}
                   <div className="flex flex-wrap gap-3">
                     <button onClick={deleteAccount} disabled={deleteBusy || !deletePassword} className="rounded-sm bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700 disabled:opacity-60">{deleteBusy ? "Deleting…" : "Permanently delete"}</button>

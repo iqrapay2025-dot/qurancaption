@@ -74,13 +74,24 @@ export async function DELETE(req: Request) {
   if (!rl.ok) return rateLimited(rl.retryAfter);
 
   const b = (await readJson(req)) as Record<string, unknown> | null;
-  const password = typeof b?.password === "string" ? b.password : "";
-  if (!password) return fail("Enter your password to confirm.");
   const payload = await getPayloadClient();
-  try {
-    await payload.login({ collection: "users", data: { email: user.email, password } });
-  } catch {
-    return fail("That password is incorrect.", 401);
+
+  // Google-created accounts never chose a password, so they confirm by typing their email.
+  const usesPassword = (user as unknown as { hasPassword?: boolean | null }).hasPassword !== false;
+  if (usesPassword) {
+    const password = typeof b?.password === "string" ? b.password : "";
+    if (!password) return fail("Enter your password to confirm.");
+    try {
+      await payload.login({ collection: "users", data: { email: user.email, password } });
+    } catch {
+      return fail("That password is incorrect.", 401);
+    }
+  } else {
+    const confirmEmail = typeof b?.confirmEmail === "string" ? b.confirmEmail.trim().toLowerCase() : "";
+    if (!confirmEmail) return fail("Type your account email to confirm.");
+    if (confirmEmail !== String(user.email).trim().toLowerCase()) {
+      return fail("That email doesn't match your account.", 401);
+    }
   }
 
   // Stop any auto-renewing Paystack subscription first so they are never charged again.
