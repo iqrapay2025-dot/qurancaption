@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SITE } from "@/lib/site";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SocialLinks } from "@/components/SocialLinks";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -57,6 +58,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
             Aayah Studio support
           </a>
         </div>
+        <SocialLinks className="justify-center mt-4" />
         <p className="mt-3 text-xs">© Aayah Studio</p>
       </footer>
     </div>

@@ -5,6 +5,7 @@ import { ListenPlayer } from "./ListenPlayer";
 import { ContinueCard } from "@/components/quran/ContinueCard";
 import { buildMistakeReportMailto } from "@/lib/mistake-report";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { SocialLinks } from "@/components/SocialLinks";
 import { getActiveDonateUrl } from "@/lib/donate";
 
 export const metadata: Metadata = {
@@ -139,6 +140,7 @@ export default function ListenPage() {
             ·
             <InstallAppButton />
           </div>
+          <SocialLinks className="justify-center" />
           <p className="text-xs">© Aayah Studio</p>
         </div>
       </footer>

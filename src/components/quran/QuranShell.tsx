@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SocialLinks } from "@/components/SocialLinks";
 
 export function QuranShell({ children }: { children: React.ReactNode }) {
   return (
@@ -50,6 +51,7 @@ export function QuranShell({ children }: { children: React.ReactNode }) {
               Privacy policy
             </Link>
           </div>
+          <SocialLinks className="justify-center" />
           <p className="text-xs">© Aayah Studio</p>
         </div>
       </footer>

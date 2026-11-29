@@ -71,6 +71,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@aayahstudio",
+    creator: "@aayahstudio",
     title,
     description,
     images: socialImage ? [socialImage] : undefined,

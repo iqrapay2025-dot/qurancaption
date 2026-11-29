@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GuideContent } from "@/components/GuideContent";
+import { SocialLinks } from "@/components/SocialLinks";
 import { getActiveDonateUrl } from "@/lib/donate";
 
 export const metadata: Metadata = {
@@ -112,6 +113,7 @@ export default function GuidePage() {
             </>
           )}
         </div>
+        <SocialLinks className="justify-center mt-4" />
         <p className="mt-4 text-xs text-muted-foreground/80">© Aayah Studio</p>
       </footer>
     </div>

@@ -20,6 +20,7 @@ import { SiteHeader } from "./SiteHeader";
 import { BRAND_DESCRIPTION } from "../lib/brand";
 import { ContinueCard } from "./quran/ContinueCard";
 import { DailyAyahCard } from "./DailyAyahCard";
+import { SocialLinks } from "./SocialLinks";
 import { InstallAppButton } from "./InstallAppButton";
 import { buildMistakeReportMailto } from "../lib/mistake-report";
 import { getActiveDonateUrl } from "../lib/donate";
@@ -391,6 +392,7 @@ export default function Landing({
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
               Read the Quran with translation, tafsir and recitation, and create caption files for your recitation videos.
             </p>
+            <SocialLinks variant="dark" className="mt-4" />
           </div>
           <div>
             <h4 className="mb-3 text-sm font-bold text-white">Attribution</h4>

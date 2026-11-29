@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BookOpen, ShieldCheck, Mail, ExternalLink, Heart } from "lucide-react";
+import { SocialLinks } from "@/components/SocialLinks";
 
 export function AdhkarFooter() {
   return (
@@ -80,12 +81,15 @@ export function AdhkarFooter() {
           </p>
         </div>
 
-        <div className="pt-3 border-t border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+        <div className="pt-3 border-t border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px]">
           <span>© {new Date().getFullYear()} Aayah Studio. Open Data & MIT Licensed content.</span>
-          <span className="flex items-center gap-1">
-            <span>Made with sincerity for the Ummah</span>
-            <Heart size={11} className="text-red-500 fill-red-500" />
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <SocialLinks />
+            <span className="flex items-center gap-1">
+              <span>Made with sincerity for the Ummah</span>
+              <Heart size={11} className="text-red-500 fill-red-500" />
+            </span>
+          </div>
         </div>
       </div>
     </footer>

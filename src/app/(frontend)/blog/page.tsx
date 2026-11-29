@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BookOpen } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SocialLinks } from "@/components/SocialLinks";
 import { BlogListClient } from "@/components/blog/BlogListClient";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { getPublishedPosts } from "@/lib/blog/posts";
@@ -40,6 +41,13 @@ export default async function BlogIndexPage() {
 
         <BlogListClient posts={posts} />
       </main>
+
+      <footer className="border-t border-border bg-card/40 px-4 sm:px-6 lg:px-8 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>© Aayah Studio</span>
+          <SocialLinks className="justify-center sm:justify-end" />
+        </div>
+      </footer>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, User } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SocialLinks } from "@/components/SocialLinks";
 import { BlogRichText } from "@/components/blog/BlogRichText";
 import { getPublishedPostBySlug, getPublishedPostSlugs } from "@/lib/blog/posts";
 import { getCategoryLabel } from "@/lib/blog/utils";
@@ -158,6 +159,13 @@ export default async function BlogPostPage({
           </aside>
         </article>
       </main>
+
+      <footer className="border-t border-border bg-card/40 px-4 sm:px-6 py-6">
+        <div className="mx-auto max-w-3xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>© Aayah Studio</span>
+          <SocialLinks className="justify-center sm:justify-end" />
+        </div>
+      </footer>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
 import { SiteHeader } from "@/components/SiteHeader";
 import { ContinueCard } from "@/components/quran/ContinueCard";
 import { DailyAyahCard } from "@/components/DailyAyahCard";
+import { SocialLinks } from "@/components/SocialLinks";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { useSession, appFetch, type AppUser } from "@/lib/app/client";
 import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
@@ -812,17 +813,20 @@ export function TodayHub() {
         </section>
 
         {/* Privacy & Device-Only Note */}
-        <footer className="pt-2 pb-16 sm:pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-muted-foreground border-t border-border/60">
+        <footer className="pt-4 pb-16 sm:pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-muted-foreground border-t border-border/60">
           <p>
             Your daily check-ins and streaks are saved privately in your browser on this device.
           </p>
-          <button
-            type="button"
-            onClick={handleResetHabits}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <RotateCcw size={12} /> Reset daily check-in &amp; streak
-          </button>
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleResetHabits}
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <RotateCcw size={12} /> Reset daily check-in &amp; streak
+            </button>
+            <SocialLinks className="justify-start sm:justify-end" />
+          </div>
         </footer>
       </main>
     </div>

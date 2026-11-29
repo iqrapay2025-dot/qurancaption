@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import { BRAND_NAME, BRAND_TAGLINE, BRAND_DESCRIPTION, SEO_TITLE } from "./brand";
+import { BRAND_NAME, BRAND_TAGLINE, BRAND_DESCRIPTION, SEO_TITLE, SOCIAL_LINKS } from "./brand";
 
 describe("Brand constants", () => {
   it("has valid non-empty brand constants", () => {
@@ -13,6 +13,29 @@ describe("Brand constants", () => {
 
   it("SEO_TITLE contains BRAND_NAME", () => {
     expect(SEO_TITLE).toContain(BRAND_NAME);
+  });
+
+  it("exports official Instagram, X, and TikTok links", () => {
+    expect(SOCIAL_LINKS).toEqual([
+      {
+        platform: "instagram",
+        label: "Instagram",
+        handle: "@aayah.studio",
+        href: "https://www.instagram.com/aayah.studio/",
+      },
+      {
+        platform: "x",
+        label: "X",
+        handle: "@aayahstudio",
+        href: "https://x.com/aayahstudio",
+      },
+      {
+        platform: "tiktok",
+        label: "TikTok",
+        handle: "@aayahstudio",
+        href: "https://tiktok.com/@aayahstudio",
+      },
+    ]);
   });
 });
 
