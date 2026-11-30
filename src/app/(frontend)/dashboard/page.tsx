@@ -66,13 +66,44 @@ export default async function Dashboard() {
   const since7 = now - 7 * DAY;
   const q = { overrideAccess: true, depth: 0, pagination: false, limit: 20000 } as const;
 
-  const [users, projects, active, pastDue, canceled] = await Promise.all([
-    payload.find({ ...q, collection: "users", select: { createdAt: true } }),
+  const [users, subscribers, projects, active, pastDue, canceled] = await Promise.all([
+    payload.find({
+      ...q,
+      collection: "users",
+      select: { createdAt: true, email: true, blogNewsletterEnabled: true, fridayReminderEnabled: true },
+    }),
+    payload.find({
+      ...q,
+      collection: "newsletter-subscribers",
+      select: { email: true, status: true, blogNewsletterEnabled: true, fridayReminderEnabled: true },
+    }),
     payload.find({ ...q, collection: "projects", select: { createdAt: true, updatedAt: true, owner: true, surah: true, ratio: true } }),
     payload.count({ collection: "users", overrideAccess: true, where: { billingStatus: { equals: "active" } } }),
     payload.count({ collection: "users", overrideAccess: true, where: { billingStatus: { equals: "past_due" } } }),
     payload.count({ collection: "users", overrideAccess: true, where: { billingStatus: { equals: "canceled" } } }),
   ]);
+
+  const weeklyJournalEmails = new Set<string>();
+  const fridayReminderEmails = new Set<string>();
+  for (const u of users.docs) {
+    const email = typeof u.email === "string" ? u.email.trim().toLowerCase() : "";
+    if (!email) continue;
+    if (u.blogNewsletterEnabled) weeklyJournalEmails.add(email);
+    if (u.fridayReminderEnabled) fridayReminderEmails.add(email);
+  }
+  let pendingSubscribersCount = 0;
+  for (const s of subscribers.docs) {
+    if (s.status === "pending") {
+      pendingSubscribersCount += 1;
+      continue;
+    }
+    if (s.status !== "active") continue;
+    const email = typeof s.email === "string" ? s.email.trim().toLowerCase() : "";
+    if (!email) continue;
+    if (s.blogNewsletterEnabled !== false) weeklyJournalEmails.add(email);
+    if (Boolean(s.fridayReminderEnabled)) fridayReminderEmails.add(email);
+  }
+  const totalActiveSubscribers = new Set([...weeklyJournalEmails, ...fridayReminderEmails]);
 
   const days = Array.from({ length: 30 }, (_, i) => new Date(now - (29 - i) * DAY).toISOString().slice(0, 10));
   const series = (rows: { createdAt: string }[]) => {
@@ -101,7 +132,7 @@ export default async function Dashboard() {
   const checks: [string, boolean, string][] = [
     ["Database", true, "Answered the queries on this page"],
     ["Quran data key (UMMAH_API_KEY)", env("UMMAH_API_KEY"), "Not set means anonymous, rate-limited access"],
-    ["Email sending (RESEND_API_KEY + EMAIL_FROM)", env("RESEND_API_KEY") && env("EMAIL_FROM"), "Not set means reset emails are only logged"],
+    ["Email sending (BREVO_API_KEY / RESEND_API_KEY + EMAIL_FROM)", (env("BREVO_API_KEY") || env("RESEND_API_KEY")) && env("EMAIL_FROM"), "Not set means emails are only logged"],
     ["Paystack (PAYSTACK_SECRET_KEY + PLAN_CODE)", env("PAYSTACK_SECRET_KEY") && env("PAYSTACK_PLAN_CODE"), "Needed for Paystack subscriptions"],
   ];
   const totalUsers = users.totalDocs;
@@ -115,6 +146,7 @@ export default async function Dashboard() {
           <nav aria-label="Admin" className="flex gap-4 text-sm">
             <a className="underline" href="/admin">Admin panel</a>
             <a className="underline" href="/admin/collections/users">Users</a>
+            <a className="underline" href="/admin/collections/newsletter-subscribers">Subscribers</a>
             <a className="underline" href="/">Open app</a>
           </nav>
         </div>
@@ -129,6 +161,24 @@ export default async function Dashboard() {
             <Stat label="New in 7 days" value={nf.format(count(users.docs, since7))} />
             <Stat label="New in 30 days" value={nf.format(count(users.docs, now - 30 * DAY))} />
             <Stat label="Active creators (7 days)" value={nf.format(activeOwners.size)} note="Accounts that saved a project in the last 7 days" />
+          </dl>
+        </section>
+
+        <section aria-labelledby="h-emails">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="h-emails" className="text-lg font-semibold">Email Subscriptions</h2>
+            <a
+              className="text-sm font-medium text-emerald-700 underline dark:text-emerald-300"
+              href="/admin/collections/newsletter-subscribers"
+            >
+              View in Admin →
+            </a>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Active email subscribers" value={nf.format(totalActiveSubscribers.size)} note="Unique active emails across Journal & Friday" />
+            <Stat label="Weekly Journal (Mondays)" value={nf.format(weeklyJournalEmails.size)} />
+            <Stat label="Friday Al-Kahf Reminder" value={nf.format(fridayReminderEmails.size)} />
+            <Stat label="Pending confirmation" value={nf.format(pendingSubscribersCount)} note="Awaiting double opt-in click" />
           </dl>
         </section>
 

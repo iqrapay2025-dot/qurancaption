@@ -89,20 +89,21 @@ export async function PATCH(req: Request) {
               fridayReminderEnabled?: boolean | null;
             }
           | undefined;
+        const updatedFlags = updated as unknown as {
+          blogNewsletterEnabled?: boolean | null;
+          fridayReminderEnabled?: boolean | null;
+        };
+        const nextBlog =
+          data.blogNewsletterEnabled !== undefined
+            ? data.blogNewsletterEnabled
+            : Boolean(updatedFlags.blogNewsletterEnabled ?? subDoc?.blogNewsletterEnabled);
+        const nextFriday =
+          data.fridayReminderEnabled !== undefined
+            ? data.fridayReminderEnabled
+            : Boolean(updatedFlags.fridayReminderEnabled ?? subDoc?.fridayReminderEnabled);
+        const anyActive = nextBlog || nextFriday;
+
         if (subDoc?.id !== undefined) {
-          const updatedFlags = updated as unknown as {
-            blogNewsletterEnabled?: boolean | null;
-            fridayReminderEnabled?: boolean | null;
-          };
-          const nextBlog =
-            data.blogNewsletterEnabled !== undefined
-              ? data.blogNewsletterEnabled
-              : Boolean(updatedFlags.blogNewsletterEnabled ?? subDoc.blogNewsletterEnabled);
-          const nextFriday =
-            data.fridayReminderEnabled !== undefined
-              ? data.fridayReminderEnabled
-              : Boolean(updatedFlags.fridayReminderEnabled ?? subDoc.fridayReminderEnabled);
-          const anyActive = nextBlog || nextFriday;
           await payload.update({
             collection: "newsletter-subscribers" as any,
             id: subDoc.id,
@@ -111,6 +112,19 @@ export async function PATCH(req: Request) {
               fridayReminderEnabled: nextFriday,
               status: anyActive ? "active" : "unsubscribed",
               ...(anyActive ? {} : { unsubscribedAt: new Date().toISOString() }),
+            } as any,
+            overrideAccess: true,
+          });
+        } else if (anyActive && typeof (payload as { create?: unknown }).create === "function") {
+          await payload.create({
+            collection: "newsletter-subscribers" as any,
+            data: {
+              email: normalizedEmail,
+              status: "active",
+              source: "blog-index",
+              blogNewsletterEnabled: nextBlog,
+              fridayReminderEnabled: nextFriday,
+              confirmedAt: new Date().toISOString(),
             } as any,
             overrideAccess: true,
           });

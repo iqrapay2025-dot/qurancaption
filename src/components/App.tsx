@@ -157,15 +157,18 @@ export default function App() {
   }, [email]);
 
   const resetting = route.view === "reset" && route.token;
-  const isStudioView = route.view === "editor" || route.view === "projects" || route.view === "settings";
+  const requiresAuthForStudio =
+    route.view === "projects" ||
+    route.view === "settings" ||
+    (route.view === "editor" && Boolean(route.id));
   const emailVerified = (session.user as { emailVerified?: boolean } | null)?.emailVerified;
   const unverified = !!session.user && emailVerified === false;
 
-  if (isStudioView && !session.ready) {
+  if (requiresAuthForStudio && !session.ready) {
     return <BadgeLoader size="page" fullScreen />;
   }
 
-  if (isStudioView && !session.user) {
+  if (requiresAuthForStudio && !session.user) {
     return <AuthGateScreen onBack={() => go("#/")} />;
   }
 

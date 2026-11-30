@@ -13,6 +13,7 @@ import * as migration_20261122_101500_add_user_avatar_url from './20261122_10150
 import * as migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields from './20261130_084500_add_blog_newsletter_reminders_and_google_fields';
 import * as migration_20261130_115000_add_newsletter_subscriber_preferences from './20261130_115000_add_newsletter_subscriber_preferences';
 import * as migration_20261130_120000_add_media_cloud_storage_columns from './20261130_120000_add_media_cloud_storage_columns';
+import * as migration_20261130_152000_backfill_newsletter_subscribers_from_users from './20261130_152000_backfill_newsletter_subscribers_from_users';
 
 export const migrations = [
   {
@@ -89,5 +90,10 @@ export const migrations = [
     up: migration_20261130_120000_add_media_cloud_storage_columns.up,
     down: migration_20261130_120000_add_media_cloud_storage_columns.down,
     name: '20261130_120000_add_media_cloud_storage_columns',
+  },
+  {
+    up: migration_20261130_152000_backfill_newsletter_subscribers_from_users.up,
+    down: migration_20261130_152000_backfill_newsletter_subscribers_from_users.down,
+    name: '20261130_152000_backfill_newsletter_subscribers_from_users',
   },
 ];

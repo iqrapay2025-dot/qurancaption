@@ -29,12 +29,12 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/admin")).toBe(true);
   });
 
-  it("gates Studio hash views on landing routes", () => {
-    expect(isPublicPath("/", "#/editor")).toBe(false);
+  it("keeps new #/editor open for 1 free guest export while gating saved projects, projects list, and settings", () => {
+    expect(isPublicPath("/", "#/editor")).toBe(true);
+    expect(isPublicPath("/home", "#/editor")).toBe(true);
     expect(isPublicPath("/", "#/editor/proj-1")).toBe(false);
     expect(isPublicPath("/", "#/projects")).toBe(false);
     expect(isPublicPath("/", "#/settings")).toBe(false);
-    expect(isPublicPath("/home", "#/editor")).toBe(false);
   });
 
   it("gates all app and content pages", () => {

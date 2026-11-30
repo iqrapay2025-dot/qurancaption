@@ -114,6 +114,34 @@ export async function GET(req: Request) {
 
     const blogActive = doc.blogNewsletterEnabled !== false;
     const fridayActive = Boolean(doc.fridayReminderEnabled);
+
+    try {
+      const matchingUsers = await payload.find({
+        collection: "users",
+        where: { email: { equals: email } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      });
+      const matchingUser = matchingUsers.docs?.[0];
+      if (matchingUser?.id !== undefined) {
+        await payload.update({
+          collection: "users",
+          id: matchingUser.id,
+          data: {
+            blogNewsletterEnabled: blogActive,
+            fridayReminderEnabled: fridayActive,
+          } as any,
+          overrideAccess: true,
+        });
+      }
+    } catch (syncErr) {
+      console.warn(
+        "[newsletter/confirm] user preference sync failed:",
+        syncErr instanceof Error ? syncErr.message : syncErr
+      );
+    }
+
     const confirmedLabel =
       blogActive && fridayActive
         ? "the Aayah Studio Weekly Journal (Mondays) and Friday Surah Al-Kahf Reminders (Fridays) at 7:00 UTC"

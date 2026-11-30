@@ -572,7 +572,7 @@ const [autoTimeUsage, setAutoTimeUsage] = useState<{ used: number; limit: number
     setExporting(false);
     if (postExport && !user) {
       setPostExport(false);
-      requestAuth({ mode: "signup", reason: "Your export is downloading. Create a free account to save this project and come back to it any time.", after: () => { forced.current = true; setTick((t) => t + 1); } });
+      requestAuth({ mode: "signup", reason: "Your first export is downloading! Sign up for free to continue exporting captions and save your projects.", after: () => { forced.current = true; setTick((t) => t + 1); } });
     }
   };
   const [time, setTime] = useState(0);

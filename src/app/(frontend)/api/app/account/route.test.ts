@@ -33,6 +33,7 @@ const makeReq = (body: any, method = "PATCH") =>
 describe("PATCH /api/app/account", () => {
   const mockPayload = {
     find: vi.fn(),
+    create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   };
@@ -188,6 +189,46 @@ describe("PATCH /api/app/account", () => {
           fridayReminderEnabled: false,
           status: "unsubscribed",
           unsubscribedAt: expect.any(String),
+        }),
+      })
+    );
+  });
+
+  it("creates a newsletter-subscribers record when subscribing via account PATCH and no row exists", async () => {
+    (currentUser as any).mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+      blogNewsletterEnabled: false,
+      fridayReminderEnabled: false,
+    });
+    mockPayload.find.mockResolvedValueOnce({ docs: [] });
+    mockPayload.update.mockResolvedValueOnce({
+      id: "u1",
+      email: "a@b.com",
+      blogNewsletterEnabled: false,
+      fridayReminderEnabled: true,
+    });
+    mockPayload.create.mockResolvedValueOnce({ id: "sub-new" });
+    (userWithPlan as any).mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+      blogNewsletterEnabled: false,
+      fridayReminderEnabled: true,
+      plan: "free",
+    });
+
+    const res = await PATCH(makeReq({ fridayReminderEnabled: true }));
+    expect(res.status).toBe(200);
+    expect(mockPayload.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "newsletter-subscribers",
+        data: expect.objectContaining({
+          email: "a@b.com",
+          status: "active",
+          source: "blog-index",
+          blogNewsletterEnabled: false,
+          fridayReminderEnabled: true,
+          confirmedAt: expect.any(String),
         }),
       })
     );

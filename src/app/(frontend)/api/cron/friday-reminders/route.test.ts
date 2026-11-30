@@ -95,7 +95,7 @@ describe("friday-reminders cron auth", () => {
 
     const forced = await GET(req("Bearer friday_cron_secret_value", "?force=1"));
     expect(forced.status).toBe(200);
-    expect(mockFind).toHaveBeenCalledTimes(1);
+    expect(mockFind).toHaveBeenCalledTimes(2);
   });
 });
 

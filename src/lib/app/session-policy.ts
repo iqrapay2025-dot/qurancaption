@@ -25,7 +25,7 @@ const PUBLIC_EXACT_ROUTES = new Set([
 ]);
 
 const PUBLIC_PREFIXES = ["/donate/", "/dashboard/", "/admin"];
-const PROTECTED_STUDIO_HASH_PREFIXES = ["#/editor", "#/projects", "#/settings"];
+const PROTECTED_STUDIO_HASH_PREFIXES = ["#/projects", "#/settings"];
 
 /**
  * Returns true when running inside an installed PWA standalone window
@@ -48,8 +48,8 @@ export function isStandalonePwa(): boolean {
 
 /**
  * Classifies whether a route is accessible without signing in.
- * `/` and `/home` stay public for the landing/pricing/reset views,
- * while Studio hash routes (`#/editor`, `#/projects`, `#/settings`) are gated.
+ * `/` and `/home` stay public for the landing/pricing/reset views and `#/editor`
+ * (allowing 1 free guest export), while `#/editor/<id>`, `#/projects`, and `#/settings` are gated.
  */
 export function isPublicPath(pathname: string, hash = ""): boolean {
   const cleanPath = (pathname || "/").split("?")[0] || "/";
@@ -57,7 +57,14 @@ export function isPublicPath(pathname: string, hash = ""): boolean {
 
   if (normalized === "/" || normalized === "/home") {
     const cleanHash = (hash || "").trim();
-    return !PROTECTED_STUDIO_HASH_PREFIXES.some((prefix) => cleanHash.startsWith(prefix));
+    if (PROTECTED_STUDIO_HASH_PREFIXES.some((prefix) => cleanHash.startsWith(prefix))) {
+      return false;
+    }
+    if (cleanHash.startsWith("#/editor/")) {
+      const projectId = cleanHash.slice("#/editor/".length).split("?")[0]?.trim();
+      if (projectId) return false;
+    }
+    return true;
   }
 
   if (PUBLIC_EXACT_ROUTES.has(normalized)) return true;
