@@ -2,8 +2,13 @@ import { getPayloadClient } from "@/lib/payload";
 import { csrf, fail, ok, readJson, rateLimited } from "@/lib/app/http";
 import { clearSession, currentUser } from "@/lib/app/session";
 import { rateLimit } from "@/lib/app/rate-limit";
-import { getAccount, paystackCancel, paystackDisable } from "@/lib/app/billing";
+import { getAccount, paystackCancel, paystackDisable, siteUrl } from "@/lib/app/billing";
 import { userWithPlan } from "@/lib/app/accountInfo";
+import { sendMail } from "@/lib/app/mail";
+import {
+  buildNewsletterUnsubscribeUrl,
+  buildSubscriptionConfirmationEmail,
+} from "@/lib/app/blog-newsletter";
 
 // Updates user profile (name and/or avatarUrl)
 export async function PATCH(req: Request) {
@@ -51,12 +56,41 @@ export async function PATCH(req: Request) {
   }
 
   try {
+    const prevFriday = Boolean((user as unknown as { fridayReminderEnabled?: boolean }).fridayReminderEnabled);
+    const prevBlog = Boolean((user as unknown as { blogNewsletterEnabled?: boolean }).blogNewsletterEnabled);
+
     const updated = await payload.update({
       collection: "users",
       id: uid,
       data,
       overrideAccess: true,
     });
+
+    const newlyEnabledFriday = data.fridayReminderEnabled === true && !prevFriday;
+    const newlyEnabledBlog = data.blogNewsletterEnabled === true && !prevBlog;
+    if ((newlyEnabledFriday || newlyEnabledBlog) && typeof user.email === "string" && user.email) {
+      try {
+        const baseUrl = siteUrl();
+        const { subject, html } = buildSubscriptionConfirmationEmail({
+          baseUrl,
+          blogNewsletter: Boolean(
+            (updated as unknown as { blogNewsletterEnabled?: boolean }).blogNewsletterEnabled
+          ),
+          fridayReminder: Boolean(
+            (updated as unknown as { fridayReminderEnabled?: boolean }).fridayReminderEnabled
+          ),
+          unsubscribeUrl: buildNewsletterUnsubscribeUrl(baseUrl, user.email, "all"),
+          settingsUrl: `${baseUrl.replace(/\/$/, "")}/#/settings`,
+        });
+        await sendMail(user.email, subject, html);
+      } catch (mailErr) {
+        console.warn(
+          "[account] confirmation email failed:",
+          mailErr instanceof Error ? mailErr.message : mailErr
+        );
+      }
+    }
+
     return ok({ user: await userWithPlan(updated as any) });
   } catch (e) {
     console.error("[account] profile update failed:", e instanceof Error ? e.message : e);

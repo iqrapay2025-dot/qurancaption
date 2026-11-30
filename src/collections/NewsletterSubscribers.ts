@@ -19,7 +19,14 @@ export const NewsletterSubscribers: CollectionConfig = {
   slug: "newsletter-subscribers",
   admin: {
     useAsTitle: "email",
-    defaultColumns: ["email", "status", "source", "confirmedAt", "createdAt"],
+    defaultColumns: [
+      "email",
+      "status",
+      "blogNewsletterEnabled",
+      "fridayReminderEnabled",
+      "source",
+      "createdAt",
+    ],
     group: "Content",
   },
   access: {
@@ -55,7 +62,20 @@ export const NewsletterSubscribers: CollectionConfig = {
       options: [
         { label: "Blog Index", value: "blog-index" },
         { label: "Blog Article", value: "blog-post" },
+        { label: "Post-Tour Modal", value: "tour-modal" },
       ],
+    },
+    {
+      name: "blogNewsletterEnabled",
+      type: "checkbox",
+      defaultValue: true,
+      index: true,
+    },
+    {
+      name: "fridayReminderEnabled",
+      type: "checkbox",
+      defaultValue: false,
+      index: true,
     },
     {
       name: "confirmTokenHash",
@@ -81,6 +101,12 @@ export const NewsletterSubscribers: CollectionConfig = {
     },
     {
       name: "lastNewsletterSentAt",
+      type: "date",
+      access: adminReadOnly,
+      admin: { readOnly: true },
+    },
+    {
+      name: "lastFridayReminderSentAt",
       type: "date",
       access: adminReadOnly,
       admin: { readOnly: true },

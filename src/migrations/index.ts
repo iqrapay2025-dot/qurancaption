@@ -11,6 +11,8 @@ import * as migration_20261119_090000_ensure_user_auth_columns from './20261119_
 import * as migration_20261118_153500_add_email_token_expires from './20261118_153500_add_email_token_expires';
 import * as migration_20261122_101500_add_user_avatar_url from './20261122_101500_add_user_avatar_url';
 import * as migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields from './20261130_084500_add_blog_newsletter_reminders_and_google_fields';
+import * as migration_20261130_115000_add_newsletter_subscriber_preferences from './20261130_115000_add_newsletter_subscriber_preferences';
+import * as migration_20261130_120000_add_media_cloud_storage_columns from './20261130_120000_add_media_cloud_storage_columns';
 
 export const migrations = [
   {
@@ -77,5 +79,15 @@ export const migrations = [
     up: migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields.up,
     down: migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields.down,
     name: '20261130_084500_add_blog_newsletter_reminders_and_google_fields',
+  },
+  {
+    up: migration_20261130_115000_add_newsletter_subscriber_preferences.up,
+    down: migration_20261130_115000_add_newsletter_subscriber_preferences.down,
+    name: '20261130_115000_add_newsletter_subscriber_preferences',
+  },
+  {
+    up: migration_20261130_120000_add_media_cloud_storage_columns.up,
+    down: migration_20261130_120000_add_media_cloud_storage_columns.down,
+    name: '20261130_120000_add_media_cloud_storage_columns',
   },
 ];

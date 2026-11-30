@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { GET } from "./route";
 import { GET as confirmGet } from "@/app/(frontend)/api/newsletter/confirm/route";
 import { GET as unsubscribeGet } from "@/app/(frontend)/api/newsletter/unsubscribe/route";
+import { POST as subscribePost } from "@/app/(frontend)/api/newsletter/subscribe/route";
 import {
   buildWeeklyBlogDigestEmail,
   createConfirmToken,
@@ -23,12 +24,22 @@ const claimed = new Set<string>();
 const released = new Set<string>();
 const mockFind = vi.fn();
 const mockUpdate = vi.fn();
+const mockCreate = vi.fn();
 
 vi.mock("@/lib/payload", () => ({
   getPayloadClient: vi.fn(async () => ({
     find: mockFind,
     update: mockUpdate,
+    create: mockCreate,
   })),
+}));
+
+vi.mock("@/lib/app/session", () => ({
+  currentUser: vi.fn().mockResolvedValue(null),
+}));
+
+vi.mock("@/lib/app/rate-limit", () => ({
+  rateLimit: vi.fn().mockResolvedValue({ ok: true, retryAfter: 0 }),
 }));
 
 const mockSendMail = vi.fn(async (_to: string, _subject: string, _html: string) => true);
@@ -59,6 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockFind.mockResolvedValue({ docs: [], hasNextPage: false });
   mockUpdate.mockResolvedValue({});
+  mockCreate.mockResolvedValue({ id: "sub-new" });
   mockSendMail.mockResolvedValue(true);
 });
 
@@ -319,5 +331,56 @@ describe("confirm & unsubscribe tokens and routes", () => {
     expect(digest.subject).toContain("2 New Guides");
     expect(digest.html).toContain("Post 1");
     expect(digest.html).toContain("Post 2");
+  });
+
+  it("POST /api/newsletter/subscribe sends confirmation email for both Journal + Friday options", async () => {
+    const postReq = (body: Record<string, unknown>) =>
+      new Request("http://localhost:3001/api/newsletter/subscribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost",
+        },
+        body: JSON.stringify(body),
+      });
+
+    // Rejects when neither option is checked
+    const noneRes = await subscribePost(
+      postReq({ email: "aisha@example.com", blogNewsletter: false, fridayReminder: false, source: "tour-modal" })
+    );
+    expect(noneRes.status).toBe(400);
+
+    // Pending subscriber gets confirmation email covering both lists
+    mockFind.mockResolvedValueOnce({ docs: [], hasNextPage: false });
+    const res1 = await subscribePost(
+      postReq({ email: "aisha@example.com", blogNewsletter: true, fridayReminder: true, source: "tour-modal" })
+    );
+    expect(res1.status).toBe(200);
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "newsletter-subscribers",
+        data: expect.objectContaining({
+          email: "aisha@example.com",
+          source: "tour-modal",
+          blogNewsletterEnabled: true,
+          fridayReminderEnabled: true,
+        }),
+      })
+    );
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    expect(mockSendMail.mock.calls[0][2]).toContain("Surah Al-Kahf");
+    expect(mockSendMail.mock.calls[0][2]).toContain("Weekly Journal");
+
+    // Already-active subscriber still receives an email confirming updated preferences
+    mockFind.mockResolvedValueOnce({
+      docs: [{ id: "sub-1", status: "active", blogNewsletterEnabled: true, fridayReminderEnabled: false }],
+      hasNextPage: false,
+    });
+    const res2 = await subscribePost(
+      postReq({ email: "aisha@example.com", blogNewsletter: true, fridayReminder: true, source: "tour-modal" })
+    );
+    expect(res2.status).toBe(200);
+    expect((await res2.json()).status).toBe("active");
+    expect(mockSendMail).toHaveBeenCalledTimes(2);
   });
 });

@@ -9,6 +9,11 @@ vi.mock("@/lib/app/billing", () => ({
   getAccount: vi.fn().mockResolvedValue({ billing: { provider: null, cancelAtPeriodEnd: false } }),
   paystackCancel: vi.fn(),
   paystackDisable: vi.fn(),
+  siteUrl: () => "https://example.com",
+}));
+const mockSendMail = vi.fn().mockResolvedValue(true);
+vi.mock("@/lib/app/mail", () => ({
+  sendMail: (...args: any[]) => mockSendMail(...args),
 }));
 
 import { getPayloadClient } from "@/lib/payload";
@@ -122,6 +127,8 @@ describe("PATCH /api/app/account", () => {
         data: { fridayReminderEnabled: true, blogNewsletterEnabled: true },
       })
     );
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    expect(mockSendMail.mock.calls[0][0]).toBe("a@b.com");
 
     mockPayload.update.mockResolvedValue({ id: "u1", email: "a@b.com", fridayReminderEnabled: false, blogNewsletterEnabled: false });
     const resInvalid = await PATCH(makeReq({ fridayReminderEnabled: "yes", blogNewsletterEnabled: 1 }));

@@ -86,13 +86,18 @@ export function buildNewsletterConfirmUrl(
   )}&token=${encodeURIComponent(rawToken)}`;
 }
 
-export function buildNewsletterUnsubscribeUrl(baseUrl: string, email: string): string {
+export function buildNewsletterUnsubscribeUrl(
+  baseUrl: string,
+  email: string,
+  list?: "all" | "journal" | "friday"
+): string {
   const cleanBase = baseUrl.replace(/\/$/, "");
   const normalized = normalizeNewsletterEmail(email);
   const token = signNewsletterUnsubscribeToken(normalized);
+  const listParam = list ? `&list=${encodeURIComponent(list)}` : "";
   return `${cleanBase}/api/newsletter/unsubscribe?email=${encodeURIComponent(
     normalized
-  )}&token=${token}`;
+  )}&token=${token}${listParam}`;
 }
 
 export type NewsletterRecipient = {
@@ -130,16 +135,61 @@ export function dedupeNewsletterRecipients(
   return Array.from(map.values());
 }
 
+function formatSubscriptionSummary(opts: {
+  blogNewsletter?: boolean;
+  fridayReminder?: boolean;
+}): { title: string; itemsHtml: string } {
+  const blog = opts.blogNewsletter !== false;
+  const friday = Boolean(opts.fridayReminder);
+  const items: string[] = [];
+
+  if (blog) {
+    items.push(
+      `<li style="margin: 0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at 7:00 UTC when new Quran guides are published.</li>`
+    );
+  }
+  if (friday) {
+    items.push(
+      `<li style="margin: 0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at 7:00 UTC with Surah Al-Kahf links and an Ayah of the Day.</li>`
+    );
+  }
+
+  const title =
+    blog && friday
+      ? `${BRAND_NAME} Weekly Journal & Friday Reminders`
+      : friday
+        ? `${BRAND_NAME} Friday Surah Al-Kahf Reminder`
+        : `${BRAND_NAME} Weekly Journal & Guides`;
+
+  return {
+    title,
+    itemsHtml: items.length
+      ? `<ul style="margin: 0 0 20px 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #cbd5e1;">${items.join("")}</ul>`
+      : "",
+  };
+}
+
 export function buildNewsletterConfirmEmail(params: {
   baseUrl: string;
   confirmUrl: string;
+  blogNewsletter?: boolean;
+  fridayReminder?: boolean;
 }): { subject: string; html: string } {
   const cleanBase = params.baseUrl.replace(/\/$/, "");
   const logoUrl = `${cleanBase}/brand/ayah-badge-dark-96.png`;
   const safeConfirmUrl = escapeHtml(params.confirmUrl);
   const currentYear = new Date().getFullYear();
+  const blog = params.blogNewsletter !== false;
+  const friday = Boolean(params.fridayReminder);
+  const summary = formatSubscriptionSummary({ blogNewsletter: blog, fridayReminder: friday });
 
-  const subject = `Confirm your ${BRAND_NAME} Journal subscription`;
+  const subject =
+    blog && friday
+      ? `Confirm your ${BRAND_NAME} Weekly Journal & Friday Reminder emails`
+      : friday
+        ? `Confirm your ${BRAND_NAME} Friday Surah Al-Kahf Reminder`
+        : `Confirm your ${BRAND_NAME} Journal subscription`;
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -164,11 +214,12 @@ export function buildNewsletterConfirmEmail(params: {
           <tr>
             <td style="padding: 36px 36px 28px 36px;">
               <h2 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 600; color: #ffffff; line-height: 1.4;">Assalamu Alaikum,</h2>
-              <p style="margin: 0 0 20px 0; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
-                Thank you for subscribing to the <strong>${BRAND_NAME} Weekly Journal &amp; Guides</strong>. Every Monday at 7:00 UTC, we send newly published guides on Quran routines, Hifz memorization, Adhkar, and video captions.
+              <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+                Thank you for subscribing to <strong>${escapeHtml(summary.title)}</strong>:
               </p>
+              ${summary.itemsHtml}
               <p style="margin: 0 0 28px 0; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
-                Please confirm your email address below to start receiving weekly guides:
+                Please confirm your email address below to activate your emails:
               </p>
               <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin: 28px auto; text-align: center;">
                 <tr>
@@ -197,6 +248,95 @@ export function buildNewsletterConfirmEmail(params: {
               <p style="margin: 0; font-size: 11px; color: #475569;">
                 &copy; ${currentYear} ${BRAND_NAME} &middot; Free for the Ummah
               </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, html };
+}
+
+export function buildSubscriptionConfirmationEmail(params: {
+  baseUrl: string;
+  blogNewsletter: boolean;
+  fridayReminder: boolean;
+  unsubscribeUrl: string;
+  settingsUrl: string;
+}): { subject: string; html: string } {
+  const cleanBase = params.baseUrl.replace(/\/$/, "");
+  const logoUrl = `${cleanBase}/brand/ayah-badge-dark-96.png`;
+  const currentYear = new Date().getFullYear();
+
+  const items: string[] = [];
+  if (params.blogNewsletter) {
+    items.push(
+      `<li style="margin:0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at 7:00 UTC when new guides are published.</li>`
+    );
+  }
+  if (params.fridayReminder) {
+    items.push(
+      `<li style="margin:0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at 7:00 UTC with Surah Al-Kahf links and an Ayah of the Day.</li>`
+    );
+  }
+
+  const subject =
+    params.blogNewsletter && params.fridayReminder
+      ? `You're subscribed to ${BRAND_NAME} Weekly Journal & Friday Reminders`
+      : params.fridayReminder
+        ? `You're subscribed to ${BRAND_NAME} Friday Surah Al-Kahf Reminders`
+        : `You're subscribed to ${BRAND_NAME} Weekly Journal & Guides`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0c1329; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0c1329; width: 100%;">
+    <tr>
+      <td align="center" style="padding: 40px 16px 48px 16px;">
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 580px; margin: 0 auto; background-color: #111a36; border: 1px solid #1e2d52; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 32px; background-color: #0c142b; border-bottom: 1px solid #1a2747;">
+              <img src="${escapeHtml(logoUrl)}" alt="${BRAND_NAME}" width="56" height="56" style="display: block; margin: 0 auto 12px auto; border-radius: 12px; border: 0;" />
+              <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #ffffff;">${BRAND_NAME}</h1>
+              <p style="margin: 6px 0 0 0; font-size: 13px; color: #10b981; font-weight: 500;">${BRAND_TAGLINE}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px;">
+              <h2 style="margin: 0 0 14px 0; font-size: 20px; font-weight: 600; color: #ffffff;">Assalamu Alaikum,</h2>
+              <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.6; color: #cbd5e1;">
+                Your email subscription on <strong>${BRAND_NAME}</strong> is now active for:
+              </p>
+              <ul style="margin: 0 0 22px 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: #cbd5e1;">
+                ${items.join("")}
+              </ul>
+              <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin: 0 0 24px 0;">
+                <tr>
+                  <td style="padding-right: 10px;">
+                    <a href="${escapeHtml(`${cleanBase}/blog`)}" target="_blank" style="display: inline-block; background-color: #10b981; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none; padding: 11px 18px; border-radius: 8px;">Browse Journal</a>
+                  </td>
+                  <td>
+                    <a href="${escapeHtml(`${cleanBase}/quran/18`)}" target="_blank" style="display: inline-block; background-color: #1e2d52; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none; padding: 11px 18px; border-radius: 8px;">Read Surah Al-Kahf</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #94a3b8;">
+                You can update your email preferences anytime in <a href="${escapeHtml(params.settingsUrl)}" style="color: #38bdf8; text-decoration: underline;">Account Settings</a> or <a href="${escapeHtml(params.unsubscribeUrl)}" style="color: #38bdf8; text-decoration: underline;">unsubscribe with one click</a>.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 24px 32px; background-color: #0c142b; border-top: 1px solid #1a2747; text-align: center;">
+              ${renderEmailSocialLinksHtml(cleanBase, "dark")}
+              <p style="margin: 0; font-size: 11px; color: #475569;">&copy; ${currentYear} ${BRAND_NAME}</p>
             </td>
           </tr>
         </table>

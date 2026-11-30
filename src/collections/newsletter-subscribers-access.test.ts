@@ -29,7 +29,12 @@ describe("NewsletterSubscribers access", () => {
   });
 
   it("makes audit timestamps admin-read-only", () => {
-    for (const fieldName of ["confirmedAt", "unsubscribedAt", "lastNewsletterSentAt"]) {
+    for (const fieldName of [
+      "confirmedAt",
+      "unsubscribedAt",
+      "lastNewsletterSentAt",
+      "lastFridayReminderSentAt",
+    ]) {
       const f = get(fieldName);
       expect(f.access.read(admin)).toBe(true);
       expect(f.access.read(customer)).toBe(false);

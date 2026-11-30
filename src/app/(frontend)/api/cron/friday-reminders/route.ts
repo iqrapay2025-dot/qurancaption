@@ -8,6 +8,10 @@ import {
   buildFridayReminderEmail,
   buildFridayUnsubscribeUrl,
 } from "@/lib/app/friday-reminder";
+import {
+  buildNewsletterUnsubscribeUrl,
+  normalizeNewsletterEmail,
+} from "@/lib/app/blog-newsletter";
 import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
 import { getVerses } from "@/lib/quran/server";
 import { SURAH_NAMES_SIMPLE } from "@/lib/quran/reader";
@@ -77,6 +81,15 @@ export async function GET(req: Request) {
   let page = 1;
   let hasNext = true;
 
+  type FridayRecipient = {
+    email: string;
+    name: string | null;
+    userId?: string | number;
+    subscriberId?: string | number;
+  };
+
+  const recipientsByEmail = new Map<string, FridayRecipient>();
+
   while (hasNext && Date.now() < deadline) {
     const users = await payload.find({
       collection: "users",
@@ -93,50 +106,114 @@ export async function GET(req: Request) {
     page++;
 
     for (const u of users.docs) {
-      if (Date.now() >= deadline) break;
-      const email = typeof u.email === "string" ? u.email : "";
+      const email = normalizeNewsletterEmail(u.email);
       if (!email) continue;
+      recipientsByEmail.set(email, {
+        email,
+        name: typeof u.name === "string" ? u.name : null,
+        userId: u.id,
+      });
+    }
+  }
 
-      const eventKey = `friday:${u.id}:${todayKey}`;
-      if (!(await claimEvent(eventKey, "email:friday-reminder"))) {
-        skipped++;
+  let subPage = 1;
+  let subHasNext = true;
+  while (subHasNext && Date.now() < deadline) {
+    const subs = await payload.find({
+      collection: "newsletter-subscribers" as any,
+      where: {
+        and: [
+          { status: { equals: "active" } },
+          { fridayReminderEnabled: { equals: true } },
+        ],
+      },
+      limit: 100,
+      page: subPage,
+      depth: 0,
+      overrideAccess: true,
+    });
+    subHasNext = Boolean(subs.hasNextPage);
+    subPage++;
+
+    for (const s of subs.docs ?? []) {
+      const rec = s as { id?: string | number; email?: string | null };
+      const email = normalizeNewsletterEmail(rec.email);
+      if (!email) continue;
+      const existing = recipientsByEmail.get(email);
+      if (existing) {
+        existing.subscriberId = rec.id;
+      } else {
+        recipientsByEmail.set(email, {
+          email,
+          name: null,
+          subscriberId: rec.id,
+        });
+      }
+    }
+  }
+
+  for (const r of recipientsByEmail.values()) {
+    if (Date.now() >= deadline) break;
+
+    const eventKey =
+      r.userId !== undefined
+        ? `friday:${r.userId}:${todayKey}`
+        : `friday-sub:${r.email}:${todayKey}`;
+    if (!(await claimEvent(eventKey, "email:friday-reminder"))) {
+      skipped++;
+      continue;
+    }
+
+    const unsubscribeUrl =
+      r.userId !== undefined
+        ? buildFridayUnsubscribeUrl(baseUrl, String(r.userId))
+        : buildNewsletterUnsubscribeUrl(baseUrl, r.email, "friday");
+
+    const { subject, html } = buildFridayReminderEmail({
+      name: r.name,
+      baseUrl,
+      surah: featured.surah,
+      ayah: featured.ayah,
+      surahName: featured.surahName,
+      arabic: featured.arabic,
+      translation: featured.translation,
+      unsubscribeUrl,
+    });
+
+    try {
+      const ok = await sendMail(r.email, subject, html);
+      if (!ok) {
+        failed++;
+        console.error("[cron/friday] sendMail returned false for", r.email);
+        await releaseEvent(eventKey);
         continue;
       }
-
-      const unsubscribeUrl = buildFridayUnsubscribeUrl(baseUrl, String(u.id));
-      const { subject, html } = buildFridayReminderEmail({
-        name: typeof u.name === "string" ? u.name : null,
-        baseUrl,
-        surah: featured.surah,
-        ayah: featured.ayah,
-        surahName: featured.surahName,
-        arabic: featured.arabic,
-        translation: featured.translation,
-        unsubscribeUrl,
-      });
-
-      try {
-        const ok = await sendMail(email, subject, html);
-        if (!ok) {
-          failed++;
-          console.error("[cron/friday] sendMail returned false for", u.id);
-          await releaseEvent(eventKey);
-          continue;
-        }
-        sent++;
+      sent++;
+      const nowIso = new Date().toISOString();
+      if (r.userId !== undefined) {
         try {
           await payload.update({
             collection: "users",
-            id: u.id,
-            data: { lastFridayReminderSentAt: new Date().toISOString() } as any,
+            id: r.userId,
+            data: { lastFridayReminderSentAt: nowIso } as any,
             overrideAccess: true,
           });
         } catch {}
-      } catch (e) {
-        failed++;
-        console.error("[cron/friday] send threw for", u.id, e instanceof Error ? e.message : e);
-        await releaseEvent(eventKey);
       }
+      if (r.subscriberId !== undefined) {
+        try {
+          await payload.update({
+            collection: "newsletter-subscribers" as any,
+            id: r.subscriberId,
+            data: { lastFridayReminderSentAt: nowIso } as any,
+            overrideAccess: true,
+          });
+        } catch {}
+      }
+    } catch (e) {
+      failed++;
+      console.error("[cron/friday] send threw for", r.email, e instanceof Error ? e.message : e);
+      await releaseEvent(eventKey);
     }
   }
 

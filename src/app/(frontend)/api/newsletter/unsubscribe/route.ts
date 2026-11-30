@@ -35,6 +35,9 @@ async function handleUnsubscribe(req: Request) {
   const q = new URL(req.url).searchParams;
   const email = normalizeNewsletterEmail(q.get("email"));
   const token = (q.get("token") || "").trim();
+  const listParam = (q.get("list") || "").trim().toLowerCase();
+  const list: "journal" | "friday" | "all" =
+    listParam === "friday" ? "friday" : listParam === "all" ? "all" : "journal";
 
   if (!verifyNewsletterUnsubscribeToken(email, token)) {
     return htmlPage(
@@ -57,13 +60,34 @@ async function handleUnsubscribe(req: Request) {
       overrideAccess: true,
     });
     for (const sub of subRes.docs ?? []) {
+      const rec = sub as {
+        id: string | number;
+        blogNewsletterEnabled?: boolean | null;
+        fridayReminderEnabled?: boolean | null;
+      };
+      const subPatch: Record<string, unknown> = {};
+      if (list === "all") {
+        subPatch.status = "unsubscribed";
+        subPatch.unsubscribedAt = nowIso;
+        subPatch.blogNewsletterEnabled = false;
+        subPatch.fridayReminderEnabled = false;
+      } else if (list === "friday") {
+        subPatch.fridayReminderEnabled = false;
+        if (rec.blogNewsletterEnabled === false) {
+          subPatch.status = "unsubscribed";
+          subPatch.unsubscribedAt = nowIso;
+        }
+      } else {
+        subPatch.blogNewsletterEnabled = false;
+        if (!rec.fridayReminderEnabled) {
+          subPatch.status = "unsubscribed";
+          subPatch.unsubscribedAt = nowIso;
+        }
+      }
       await payload.update({
         collection: "newsletter-subscribers" as any,
-        id: (sub as any).id,
-        data: {
-          status: "unsubscribed",
-          unsubscribedAt: nowIso,
-        },
+        id: rec.id,
+        data: subPatch,
         overrideAccess: true,
       });
     }
@@ -75,11 +99,17 @@ async function handleUnsubscribe(req: Request) {
       depth: 0,
       overrideAccess: true,
     });
+    const userPatch =
+      list === "all"
+        ? { blogNewsletterEnabled: false, fridayReminderEnabled: false }
+        : list === "friday"
+          ? { fridayReminderEnabled: false }
+          : { blogNewsletterEnabled: false };
     for (const u of userRes.docs ?? []) {
       await payload.update({
         collection: "users",
         id: (u as any).id,
-        data: { blogNewsletterEnabled: false } as any,
+        data: userPatch as any,
         overrideAccess: true,
       });
     }
@@ -88,15 +118,22 @@ async function handleUnsubscribe(req: Request) {
     return htmlPage(
       "Could Not Unsubscribe",
       `<h1 style="margin:0 0 12px;font-size:20px;">Something went wrong</h1>
-       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5563;">We could not update your preference right now. Please try again or turn off the Journal newsletter in <a href="/#/settings" style="color:#0c8a66;">Account Settings</a>.</p>`,
+       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5563;">We could not update your preference right now. Please try again or turn off emails in <a href="/#/settings" style="color:#0c8a66;">Account Settings</a>.</p>`,
       500
     );
   }
 
+  const label =
+    list === "all"
+      ? "weekly Journal &amp; Friday Surah Al-Kahf reminder emails"
+      : list === "friday"
+        ? "weekly Friday Surah Al-Kahf reminder emails"
+        : "weekly Journal &amp; Guides emails";
+
   return htmlPage(
     "Unsubscribed",
-    `<h1 style="margin:0 0 12px;font-size:20px;">Newsletter unsubscribed</h1>
-     <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">You will no longer receive weekly Journal &amp; Guides emails from Aayah Studio.</p>
+    `<h1 style="margin:0 0 12px;font-size:20px;">Unsubscribed</h1>
+     <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">You will no longer receive ${label} from Aayah Studio.</p>
      <p style="margin:0;font-size:14px;">
        <a href="/blog" style="color:#0c8a66;font-weight:600;text-decoration:none;">Browse Journal &amp; Guides</a>
        &nbsp;&middot;&nbsp;

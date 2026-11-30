@@ -87,7 +87,12 @@ export async function GET(req: Request) {
       (page) =>
         payload.find({
           collection: "newsletter-subscribers" as any,
-          where: { status: { equals: "active" } },
+          where: {
+            and: [
+              { status: { equals: "active" } },
+              { blogNewsletterEnabled: { not_equals: false } },
+            ],
+          },
           limit: 100,
           page,
           depth: 0,

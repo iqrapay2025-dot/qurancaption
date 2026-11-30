@@ -59,6 +59,8 @@ export async function GET(req: Request) {
       | {
           id?: string | number;
           status?: string;
+          blogNewsletterEnabled?: boolean | null;
+          fridayReminderEnabled?: boolean | null;
           confirmTokenHash?: string | null;
           confirmTokenExpires?: string | null;
         }
@@ -110,10 +112,19 @@ export async function GET(req: Request) {
       overrideAccess: true,
     });
 
+    const blogActive = doc.blogNewsletterEnabled !== false;
+    const fridayActive = Boolean(doc.fridayReminderEnabled);
+    const confirmedLabel =
+      blogActive && fridayActive
+        ? "the Aayah Studio Weekly Journal (Mondays) and Friday Surah Al-Kahf Reminders (Fridays) at 7:00 UTC"
+        : fridayActive
+          ? "weekly Friday Surah Al-Kahf Reminders at 7:00 UTC"
+          : "newly published guides from the Aayah Studio Journal, sent Mondays at 7:00 UTC";
+
     return htmlPage(
       "Subscription Confirmed",
       `<h1 style="margin:0 0 12px;font-size:20px;">Subscription confirmed</h1>
-       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">Assalamu alaikum! You are now subscribed to newly published guides from the Aayah Studio Journal, sent Mondays at 7:00 UTC.</p>
+       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">Assalamu alaikum! You are now subscribed to ${confirmedLabel}.</p>
        <p style="margin:0;font-size:14px;">
          <a href="/blog" style="color:#0c8a66;font-weight:600;text-decoration:none;">Browse Journal &amp; Guides</a>
          &nbsp;&middot;&nbsp;

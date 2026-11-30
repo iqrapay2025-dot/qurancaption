@@ -333,6 +333,8 @@ export interface Media {
   alt: string;
   _h_folders?: (number | null) | Folder;
   _h_tags?: (number | Tag)[] | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -698,12 +700,15 @@ export interface NewsletterSubscriber {
   id: number;
   email: string;
   status: 'pending' | 'active' | 'unsubscribed';
-  source?: ('blog-index' | 'blog-post') | null;
+  source?: ('blog-index' | 'blog-post' | 'tour-modal') | null;
+  blogNewsletterEnabled?: boolean | null;
+  fridayReminderEnabled?: boolean | null;
   confirmTokenHash?: string | null;
   confirmTokenExpires?: string | null;
   confirmedAt?: string | null;
   unsubscribedAt?: string | null;
   lastNewsletterSentAt?: string | null;
+  lastFridayReminderSentAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -914,6 +919,8 @@ export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   _h_folders?: T;
   _h_tags?: T;
+  prefix?: T;
+  _objectKey?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1121,11 +1128,14 @@ export interface NewsletterSubscribersSelect<T extends boolean = true> {
   email?: T;
   status?: T;
   source?: T;
+  blogNewsletterEnabled?: T;
+  fridayReminderEnabled?: T;
   confirmTokenHash?: T;
   confirmTokenExpires?: T;
   confirmedAt?: T;
   unsubscribedAt?: T;
   lastNewsletterSentAt?: T;
+  lastFridayReminderSentAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

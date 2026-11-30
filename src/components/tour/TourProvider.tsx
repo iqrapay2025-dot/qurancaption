@@ -11,6 +11,11 @@ import {
   markSessionTourStarted,
   shouldAutoStartTour,
 } from "@/lib/tours/storage";
+import { useSession } from "@/lib/app/client";
+import {
+  PostTourNewsletterModal,
+  TOUR_NEWSLETTER_PROMPT_KEY,
+} from "./PostTourNewsletterModal";
 
 interface TourContextValue {
   startTour: (id: TourId) => Promise<void>;
@@ -32,9 +37,13 @@ export function useTour() {
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const session = useSession();
   const [activeTourId, setActiveTourId] = useState<TourId | null>(null);
   const [isTourActive, setIsTourActive] = useState<boolean>(false);
+  const [showNewsletterModal, setShowNewsletterModal] = useState<boolean>(false);
   const autoStartAttemptedRef = useRef<Set<string>>(new Set());
+  const sessionUserRef = useRef(session.user);
+  sessionUserRef.current = session.user;
 
   const handleStartTour = useCallback(async (id: TourId) => {
     const tour = getTourById(id);
@@ -48,6 +57,16 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         onStart: () => {
           setActiveTourId(id);
           setIsTourActive(true);
+        },
+        onComplete: () => {
+          try {
+            if (window.localStorage.getItem(TOUR_NEWSLETTER_PROMPT_KEY)) return;
+          } catch {}
+          const u = sessionUserRef.current;
+          if (u?.blogNewsletterEnabled && u?.fridayReminderEnabled) return;
+          window.setTimeout(() => {
+            setShowNewsletterModal(true);
+          }, 250);
         },
         onDestroy: () => {
           setActiveTourId(null);
@@ -237,5 +256,13 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     [handleStartTour, handleStopTour, isTourActive, activeTourId]
   );
 
-  return <TourContext.Provider value={value}>{children}</TourContext.Provider>;
+  return (
+    <TourContext.Provider value={value}>
+      {children}
+      <PostTourNewsletterModal
+        open={showNewsletterModal}
+        onClose={() => setShowNewsletterModal(false)}
+      />
+    </TourContext.Provider>
+  );
 }

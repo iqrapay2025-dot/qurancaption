@@ -58,12 +58,11 @@ export default buildConfig({
   collections: [Admins, Media, Folders, Tags, Users, Projects, BillingEvents, UsageVerses, UsageProjects, UsageAutoTime, Posts, NewsletterSubscribers],
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   localization: { locales: [{ code: 'en', label: 'English' }], fallback: true, defaultLocale: 'en' },
-storage: process.env.BLOB_READ_WRITE_TOKEN
-  ? [
-      vercelBlobStorage({
-        collections: { media: true },
-        token: process.env.BLOB_READ_WRITE_TOKEN,
-      }),
-    ]
-  : [],
+storage: [
+  vercelBlobStorage({
+    enabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    collections: { media: true },
+    token: process.env.BLOB_READ_WRITE_TOKEN,
+  }),
+],
 })
