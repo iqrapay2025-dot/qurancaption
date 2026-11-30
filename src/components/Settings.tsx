@@ -428,7 +428,14 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
 
               <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-sm border border-border bg-background/60 p-4">
                 <div>
-                  <div className="text-sm font-semibold">Friday Surah Al-Kahf &amp; Weekly Ayah email</div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <span>Friday Surah Al-Kahf &amp; Weekly Ayah email</span>
+                    {user.fridayReminderEnabled && (
+                      <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Subscribed
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Every Friday (7:00 UTC) with quick links to Surah Al-Kahf and an Ayah of the Day. One-click unsubscribe anytime.
                   </p>
@@ -442,13 +449,13 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                   type="button"
                   disabled={fridayBusy}
                   onClick={handleToggleFridayReminder}
-                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 ${
+                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer ${
                     user.fridayReminderEnabled
-                      ? "bg-primary text-primary-foreground hover:opacity-90"
-                      : "border border-border bg-card text-foreground hover:bg-muted"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
                   }`}
                 >
-                  {fridayBusy ? "Saving…" : user.fridayReminderEnabled ? "Subscribed" : "Subscribe"}
+                  {fridayBusy ? "Saving…" : user.fridayReminderEnabled ? "Unsubscribe" : "Subscribe"}
                 </button>
               </div>
 
@@ -467,7 +474,14 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
 
               <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-sm border border-border bg-background/60 p-4">
                 <div>
-                  <div className="text-sm font-semibold">Weekly Journal &amp; Guides newsletter</div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <span>Weekly Journal &amp; Guides newsletter</span>
+                    {user.blogNewsletterEnabled && (
+                      <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Subscribed
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Every Monday (7:00 UTC) when new Quran guides are published. One-click unsubscribe anytime.
                   </p>
@@ -481,13 +495,13 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                   type="button"
                   disabled={blogBusy}
                   onClick={handleToggleBlogNewsletter}
-                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 ${
+                  className={`shrink-0 rounded-sm px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer ${
                     user.blogNewsletterEnabled
-                      ? "bg-primary text-primary-foreground hover:opacity-90"
-                      : "border border-border bg-card text-foreground hover:bg-muted"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
                   }`}
                 >
-                  {blogBusy ? "Saving…" : user.blogNewsletterEnabled ? "Subscribed" : "Subscribe"}
+                  {blogBusy ? "Saving…" : user.blogNewsletterEnabled ? "Unsubscribe" : "Subscribe"}
                 </button>
               </div>
             </section>

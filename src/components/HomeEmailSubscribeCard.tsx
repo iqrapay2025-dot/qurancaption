@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Mail } from "lucide-react";
-import { useSession, type AppUser } from "@/lib/app/client";
+import { ArrowRight, Check, Loader2, Mail } from "lucide-react";
+import { appFetch, useSession, type AppUser } from "@/lib/app/client";
 import { PostTourNewsletterModal } from "./tour/PostTourNewsletterModal";
 
 /**
@@ -14,6 +14,7 @@ export function HomeEmailSubscribeCard({ user }: { user?: AppUser | null }) {
   const session = useSession();
   const activeUser = user ?? session.user;
   const [modalOpen, setModalOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const hasBlog = Boolean(activeUser?.blogNewsletterEnabled);
   const hasFriday = Boolean(activeUser?.fridayReminderEnabled);
@@ -25,6 +26,19 @@ export function HomeEmailSubscribeCard({ user }: { user?: AppUser | null }) {
       : hasBlog
         ? "Weekly Journal"
         : "Friday Al-Kahf Reminder";
+
+  const handleUnsubscribeAll = async () => {
+    if (busy || !session.user) return;
+    setBusy(true);
+    const res = await appFetch<{ user: AppUser }>("/api/app/account", {
+      method: "PATCH",
+      body: { blogNewsletterEnabled: false, fridayReminderEnabled: false },
+    });
+    if (res.ok) {
+      await session.refresh();
+    }
+    setBusy(false);
+  };
 
   return (
     <>
@@ -38,7 +52,7 @@ export function HomeEmailSubscribeCard({ user }: { user?: AppUser | null }) {
             <span className="text-muted-foreground truncate">{activeLabel}</span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/blog"
               className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
@@ -55,6 +69,21 @@ export function HomeEmailSubscribeCard({ user }: { user?: AppUser | null }) {
               className="text-xs font-semibold text-primary hover:underline cursor-pointer"
             >
               Manage
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleUnsubscribeAll}
+              className="inline-flex items-center gap-1 rounded-md bg-red-600 hover:bg-red-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {busy ? (
+                <>
+                  <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                  <span>Unsubscribing…</span>
+                </>
+              ) : (
+                <span>Unsubscribe</span>
+              )}
             </button>
           </div>
         </div>

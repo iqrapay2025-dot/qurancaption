@@ -789,17 +789,17 @@ export function TodayHub() {
                 type="button"
                 disabled={fridayBusy}
                 onClick={handleToggleFridayEmail}
-                className={`w-full sm:w-auto justify-center rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                className={`w-full sm:w-auto justify-center rounded-lg px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer ${
                   session.user.fridayReminderEnabled
-                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                    : "border border-border bg-background hover:bg-muted"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-emerald-600 hover:bg-emerald-700"
                 }`}
               >
                 {fridayBusy
                   ? "Saving…"
                   : session.user.fridayReminderEnabled
-                  ? "Subscribed ✓"
-                  : "Enable Friday Email"}
+                  ? "Unsubscribe"
+                  : "Subscribe"}
               </button>
             ) : (
               <Link

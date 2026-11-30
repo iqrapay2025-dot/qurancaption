@@ -29,6 +29,7 @@ export function PostTourNewsletterModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successHeading, setSuccessHeading] = useState("Check your inbox!");
 
   const hasActiveSubscription = Boolean(
     session.user &&
@@ -39,6 +40,7 @@ export function PostTourNewsletterModal({
     if (!open) return;
     setError(null);
     setSuccessMessage(null);
+    setSuccessHeading("Check your inbox!");
     const hasExisting = Boolean(
       session.user &&
         (session.user.blogNewsletterEnabled || session.user.fridayReminderEnabled)
@@ -74,10 +76,37 @@ export function PostTourNewsletterModal({
     onClose();
   };
 
+  const unsubscribeAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+
+    const res = await appFetch<{ user: unknown }>("/api/app/account", {
+      method: "PATCH",
+      body: { blogNewsletterEnabled: false, fridayReminderEnabled: false },
+    });
+
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+
+    if (session.user) {
+      await session.refresh();
+    }
+    setSuccessHeading("Unsubscribed");
+    setSuccessMessage("You've been unsubscribed from all weekly emails.");
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (!blogNewsletter && !fridayReminder) {
+      if (hasActiveSubscription) {
+        await unsubscribeAll();
+        return;
+      }
       setError("Please select at least one option to subscribe.");
       return;
     }
@@ -109,6 +138,7 @@ export function PostTourNewsletterModal({
     if (session.user) {
       void session.refresh();
     }
+    setSuccessHeading("Check your inbox!");
     setSuccessMessage(res.data.message || "Check your inbox!");
   };
 
@@ -159,7 +189,7 @@ export function PostTourNewsletterModal({
             >
               <Check size={18} className="text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5" />
               <div className="space-y-1 text-sm">
-                <p className="font-semibold text-foreground">Check your inbox!</p>
+                <p className="font-semibold text-foreground">{successHeading}</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">{successMessage}</p>
               </div>
             </div>
@@ -256,20 +286,57 @@ export function PostTourNewsletterModal({
               >
                 {source === "blog-index" ? "Close" : "Maybe later"}
               </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
-              >
-                {busy ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                    <span>{hasActiveSubscription ? "Saving…" : "Subscribing…"}</span>
-                  </>
-                ) : (
-                  <span>{hasActiveSubscription ? "Update preferences" : "Subscribe"}</span>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                {hasActiveSubscription && (blogNewsletter || fridayReminder) && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={unsubscribeAll}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 hover:bg-red-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    {busy ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                        <span>Unsubscribing…</span>
+                      </>
+                    ) : (
+                      <span>Unsubscribe</span>
+                    )}
+                  </button>
                 )}
-              </button>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer ${
+                    hasActiveSubscription && !blogNewsletter && !fridayReminder
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
+                >
+                  {busy ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                      <span>
+                        {hasActiveSubscription && !blogNewsletter && !fridayReminder
+                          ? "Unsubscribing…"
+                          : hasActiveSubscription
+                            ? "Saving…"
+                            : "Subscribing…"}
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      {hasActiveSubscription && !blogNewsletter && !fridayReminder
+                        ? "Unsubscribe"
+                        : hasActiveSubscription
+                          ? "Update preferences"
+                          : "Subscribe"}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         )}

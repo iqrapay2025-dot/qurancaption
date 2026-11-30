@@ -32,12 +32,14 @@ const makeReq = (body: any, method = "PATCH") =>
 
 describe("PATCH /api/app/account", () => {
   const mockPayload = {
+    find: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPayload.find.mockResolvedValue({ docs: [] });
     (getPayloadClient as any).mockResolvedValue(mockPayload);
   });
 
@@ -138,6 +140,55 @@ describe("PATCH /api/app/account", () => {
         collection: "users",
         id: "u1",
         data: {},
+      })
+    );
+  });
+
+  it("syncs newsletter-subscribers when unsubscribing via account PATCH", async () => {
+    (currentUser as any).mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+      blogNewsletterEnabled: true,
+      fridayReminderEnabled: true,
+    });
+    mockPayload.update
+      .mockResolvedValueOnce({
+        id: "u1",
+        email: "a@b.com",
+        blogNewsletterEnabled: false,
+        fridayReminderEnabled: false,
+      })
+      .mockResolvedValueOnce({ id: "sub-1" });
+    mockPayload.find.mockResolvedValueOnce({
+      docs: [{ id: "sub-1", blogNewsletterEnabled: true, fridayReminderEnabled: true }],
+    });
+    (userWithPlan as any).mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+      blogNewsletterEnabled: false,
+      fridayReminderEnabled: false,
+      plan: "free",
+    });
+
+    const res = await PATCH(makeReq({ blogNewsletterEnabled: false, fridayReminderEnabled: false }));
+    expect(res.status).toBe(200);
+    expect(mockPayload.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "newsletter-subscribers",
+        where: { email: { equals: "a@b.com" } },
+      })
+    );
+    expect(mockPayload.update).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        collection: "newsletter-subscribers",
+        id: "sub-1",
+        data: expect.objectContaining({
+          blogNewsletterEnabled: false,
+          fridayReminderEnabled: false,
+          status: "unsubscribed",
+          unsubscribedAt: expect.any(String),
+        }),
       })
     );
   });

@@ -8,6 +8,7 @@ import { sendMail } from "@/lib/app/mail";
 import {
   buildNewsletterUnsubscribeUrl,
   buildSubscriptionConfirmationEmail,
+  normalizeNewsletterEmail,
 } from "@/lib/app/blog-newsletter";
 
 // Updates user profile (name and/or avatarUrl)
@@ -65,6 +66,62 @@ export async function PATCH(req: Request) {
       data,
       overrideAccess: true,
     });
+
+    if (
+      (data.fridayReminderEnabled !== undefined || data.blogNewsletterEnabled !== undefined) &&
+      typeof user.email === "string" &&
+      user.email &&
+      typeof (payload as { find?: unknown }).find === "function"
+    ) {
+      try {
+        const normalizedEmail = normalizeNewsletterEmail(user.email);
+        const existingSubs = await payload.find({
+          collection: "newsletter-subscribers" as any,
+          where: { email: { equals: normalizedEmail } },
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+        });
+        const subDoc = existingSubs?.docs?.[0] as
+          | {
+              id?: string | number;
+              blogNewsletterEnabled?: boolean | null;
+              fridayReminderEnabled?: boolean | null;
+            }
+          | undefined;
+        if (subDoc?.id !== undefined) {
+          const updatedFlags = updated as unknown as {
+            blogNewsletterEnabled?: boolean | null;
+            fridayReminderEnabled?: boolean | null;
+          };
+          const nextBlog =
+            data.blogNewsletterEnabled !== undefined
+              ? data.blogNewsletterEnabled
+              : Boolean(updatedFlags.blogNewsletterEnabled ?? subDoc.blogNewsletterEnabled);
+          const nextFriday =
+            data.fridayReminderEnabled !== undefined
+              ? data.fridayReminderEnabled
+              : Boolean(updatedFlags.fridayReminderEnabled ?? subDoc.fridayReminderEnabled);
+          const anyActive = nextBlog || nextFriday;
+          await payload.update({
+            collection: "newsletter-subscribers" as any,
+            id: subDoc.id,
+            data: {
+              blogNewsletterEnabled: nextBlog,
+              fridayReminderEnabled: nextFriday,
+              status: anyActive ? "active" : "unsubscribed",
+              ...(anyActive ? {} : { unsubscribedAt: new Date().toISOString() }),
+            } as any,
+            overrideAccess: true,
+          });
+        }
+      } catch (syncErr) {
+        console.warn(
+          "[account] newsletter-subscribers sync failed:",
+          syncErr instanceof Error ? syncErr.message : syncErr
+        );
+      }
+    }
 
     const newlyEnabledFriday = data.fridayReminderEnabled === true && !prevFriday;
     const newlyEnabledBlog = data.blogNewsletterEnabled === true && !prevBlog;
