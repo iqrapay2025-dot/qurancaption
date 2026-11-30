@@ -21,20 +21,42 @@ import { createPayloadEmailAdapter } from './lib/app/payload-email-adapter'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
-const payloadServerURL = (
-  process.env.NODE_ENV === 'production'
-    ? process.env.NEXT_PUBLIC_SITE_URL ||
-      (process.env.VERCEL_PROJECT_PRODUCTION_URL
-        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-        : undefined) ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ||
-      'https://aayahstudio.vercel.app'
-    : process.env.PAYLOAD_PUBLIC_SERVER_URL || `http://localhost:${process.env.PORT || 3001}`
-).replace(/\/$/, '')
+const normalizeOrigin = (value?: string | null): string | null => {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  try {
+    return new URL(trimmed).origin
+  } catch {
+    return null
+  }
+}
+
+const withHttps = (host?: string | null): string | undefined => {
+  const trimmed = host?.trim()
+  if (!trimmed) return undefined
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      'https://aayahstudio.vercel.app',
+      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.PAYLOAD_PUBLIC_SERVER_URL,
+      withHttps(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+      withHttps(process.env.VERCEL_URL),
+      ...(process.env.ALLOWED_ORIGINS?.split(',') ?? []),
+      'http://localhost:3001',
+      'http://localhost:3000',
+    ]
+      .map(normalizeOrigin)
+      .filter((origin): origin is string => Boolean(origin)),
+  ),
+)
 
 export default buildConfig({
-  serverURL: payloadServerURL,
-  csrf: Array.from(new Set([payloadServerURL, 'http://localhost:3001', 'http://localhost:3000'])),
+  serverURL: '',
+  csrf: allowedOrigins,
   secret: process.env.PAYLOAD_SECRET || 'aayah-studio-payload-secret-fallback-key-min-32-chars-long',
   db: postgresAdapter({
     pool: {
