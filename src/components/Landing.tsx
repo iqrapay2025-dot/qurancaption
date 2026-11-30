@@ -20,6 +20,7 @@ import { SiteHeader } from "./SiteHeader";
 import { BRAND_DESCRIPTION } from "../lib/brand";
 import { ContinueCard } from "./quran/ContinueCard";
 import { DailyAyahCard } from "./DailyAyahCard";
+import { HomeEmailSubscribeCard } from "./HomeEmailSubscribeCard";
 import { SocialLinks } from "./SocialLinks";
 import { InstallAppButton } from "./InstallAppButton";
 import { buildMistakeReportMailto } from "../lib/mistake-report";
@@ -213,6 +214,7 @@ export default function Landing({
         </div>
         <ContinueCard />
         <DailyAyahCard />
+        <HomeEmailSubscribeCard user={user} />
       </div>
 
       {/* New "Read" Section */}

@@ -22,6 +22,7 @@ import {
 import {
   registerAudioPlayback,
   notifyAudioPlaybackStarted,
+  getCurrentAudioSource,
 } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
 import { setMediaPlaybackActive } from "@/lib/app/session-policy";
@@ -63,6 +64,7 @@ export interface AdhkarAudioContextType extends AdhkarAudioState {
   cycleSpeed: () => void;
   cycleRepeat: () => void;
   toggleAutoAdvance: () => void;
+  registerOnItemCounted: (cb: ((id: string) => void) | null) => void;
 }
 
 const AdhkarAudioContext = createContext<AdhkarAudioContextType | null>(null);
@@ -73,6 +75,10 @@ export function useAdhkarAudio() {
     throw new Error("useAdhkarAudio must be used within an AdhkarAudioProvider");
   }
   return ctx;
+}
+
+export function useOptionalAdhkarAudio() {
+  return useContext(AdhkarAudioContext);
 }
 
 interface AdhkarAudioProviderProps {
@@ -97,23 +103,30 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
   const [reportAudioItem, setReportAudioItem] = useState<AdhkarItem | null>(null);
   const [isCardVisible, setCardVisible] = useState(true);
 
-  // References for playback and intervals
+  // Single persistent audio element and state refs
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const activeItemRef = useRef<AdhkarItem | null>(null);
   const settingsRef = useRef<AdhkarAudioSettings>(settings);
   const currentRepeatRef = useRef(1);
-  const userTurnTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const repeatPhaseRef = useRef<"playing" | "user-turn" | "idle">("idle");
+  const userTurnTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const allCategoryItemsRef = useRef<AdhkarItem[]>([]);
-  const onItemCountedRef = useRef(onItemCounted);
+  const onItemCountedRef = useRef<((id: string) => void) | null>(onItemCounted ?? null);
   const playRef = useRef<((item: AdhkarItem, allItems?: AdhkarItem[]) => Promise<void>) | null>(null);
+  const playRequestIdRef = useRef(0);
 
   // Quran playlist state if dhikr uses Quran verses
+  const isQuranRef = useRef(false);
   const quranPlaylistRef = useRef<string[]>([]);
   const quranPlaylistIndexRef = useRef(0);
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    repeatPhaseRef.current = repeatPhase;
+  }, [repeatPhase]);
 
   useEffect(() => {
     setMediaPlaybackActive("adhkar", isPlaying || repeatPhase === "user-turn");
@@ -129,16 +142,32 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
   }, [currentRepeat]);
 
   useEffect(() => {
-    onItemCountedRef.current = onItemCounted;
+    if (onItemCounted) {
+      onItemCountedRef.current = onItemCounted;
+    }
   }, [onItemCounted]);
 
-  // Clean up user turn interval
-  const clearUserTurnInterval = () => {
+  const registerOnItemCounted = useCallback((cb: ((id: string) => void) | null) => {
+    onItemCountedRef.current = cb;
+  }, []);
+
+  const clearUserTurnInterval = useCallback(() => {
     if (userTurnTimerRef.current) {
       clearInterval(userTurnTimerRef.current);
       userTurnTimerRef.current = null;
     }
-  };
+  }, []);
+
+  const pauseAudioInternal = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    clearUserTurnInterval();
+    repeatPhaseRef.current = "idle";
+    setIsPlaying(false);
+    setIsLoading(false);
+    setRepeatPhase("idle");
+  }, [clearUserTurnInterval]);
 
   // Register with single-audio coordination so opening player elsewhere pauses this
   useEffect(() => {
@@ -150,20 +179,9 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
       clearUserTurnInterval();
       if (audioRef.current) {
         audioRef.current.pause();
-        audioRef.current = null;
       }
     };
-  }, []);
-
-  const pauseAudioInternal = () => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-    clearUserTurnInterval();
-    setIsPlaying(false);
-    setIsLoading(false);
-    setRepeatPhase("idle");
-  };
+  }, [clearUserTurnInterval, pauseAudioInternal]);
 
   // Fetch Quran Ayah audio URLs for Quranic dhikr items
   const resolveQuranAudioUrls = async (
@@ -182,7 +200,6 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
       }
     }
 
-    // Extract Surah from first verse (e.g. "2:255" -> 2)
     const firstVerse = item.quranAudio.verses[0];
     const surah = parseInt(firstVerse.split(":")[0], 10) || 1;
 
@@ -245,8 +262,7 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     }
   };
 
-  // Advance to next playable item in the current category list
-  const advanceToNextPlayableItem = () => {
+  const advanceToNextPlayableItem = useCallback(() => {
     const all = allCategoryItemsRef.current;
     const cur = activeItemRef.current;
     if (!all.length || !cur) return;
@@ -255,32 +271,76 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     for (let i = idx + 1; i < all.length; i++) {
       const candidate = all[i];
       if (candidate.audioUrl || (candidate.quranAudio && candidate.quranAudio.verses?.length)) {
-        playRef.current?.(candidate, all);
+        void playRef.current?.(candidate, all);
         return;
       }
     }
-  };
+  }, []);
 
-  // Handle cycle end (repetition / listen & repeat / auto-count / auto-advance)
-  const handlePlaybackFinished = () => {
+  const playCurrentMedia = useCallback(async (isFirstStart: boolean) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    try {
+      setIsLoading(true);
+      setError(null);
+      audio.playbackRate = settingsRef.current.speed;
+      await audio.play();
+      setIsPlaying(true);
+      setIsLoading(false);
+      repeatPhaseRef.current = "playing";
+      setRepeatPhase("playing");
+      notifyAudioPlaybackStarted("adhkar");
+
+      if (isFirstStart && !settingsRef.current.firstPlayedAt) {
+        const updated = saveAdhkarAudioSettings({ firstPlayedAt: Date.now() });
+        setSettings(updated);
+      }
+    } catch (err: any) {
+      setIsPlaying(false);
+      setIsLoading(false);
+      if (err?.name !== "AbortError") {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          setError("Offline and audio not saved. Download for offline first.");
+        } else {
+          setError("Couldn't load audio. Check your connection.");
+        }
+      }
+    }
+  }, []);
+
+  const handlePlaybackFinished = useCallback(() => {
     const curSettings = settingsRef.current;
     const curRepeat = currentRepeatRef.current;
     const targetRepeat = curSettings.repeat;
     const item = activeItemRef.current;
 
-    // Auto-count if enabled
     if (curSettings.autoCount && item && onItemCountedRef.current) {
       onItemCountedRef.current(item.id);
     }
 
+    const replayFromStart = () => {
+      const audio = audioRef.current;
+      if (audio) {
+        if (isQuranRef.current && quranPlaylistRef.current.length > 1) {
+          quranPlaylistIndexRef.current = 0;
+          audio.src = quranPlaylistRef.current[0];
+        }
+        try {
+          audio.currentTime = 0;
+        } catch {}
+      }
+      void playCurrentMedia(false);
+    };
+
     if (curSettings.listenAndRepeat) {
-      // Enter user-turn phase
+      repeatPhaseRef.current = "user-turn";
       setRepeatPhase("user-turn");
-      // Give the user the recorded duration (min 2 seconds, max 45 seconds)
-      const pauseDurationSec = Math.max(
-        2,
-        Math.min(45, Math.round(duration || (item?.audioDuration ? item.audioDuration : 5)))
-      );
+      const rawDuration = audioRef.current?.duration;
+      const validDuration =
+        typeof rawDuration === "number" && Number.isFinite(rawDuration) && rawDuration > 0
+          ? rawDuration
+          : item?.audioDuration || 5;
+      const pauseDurationSec = Math.max(2, Math.min(45, Math.round(validDuration)));
       setUserTurnCountdown(pauseDurationSec);
 
       let remainingSec = pauseDurationSec;
@@ -291,15 +351,15 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
         setUserTurnCountdown(remainingSec);
         if (remainingSec <= 0) {
           clearUserTurnInterval();
-          // Check if repeats remain
           if (curRepeat < targetRepeat) {
             const nextRepeat = curRepeat + 1;
             setCurrentRepeat(nextRepeat);
             currentRepeatRef.current = nextRepeat;
+            repeatPhaseRef.current = "playing";
             setRepeatPhase("playing");
-            playCurrentMedia(false);
+            replayFromStart();
           } else {
-            // Done all repeats
+            repeatPhaseRef.current = "idle";
             setRepeatPhase("idle");
             setIsPlaying(false);
             setCurrentRepeat(1);
@@ -311,64 +371,75 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
           }
         }
       }, 1000);
+    } else if (curRepeat < targetRepeat) {
+      const nextRepeat = curRepeat + 1;
+      setCurrentRepeat(nextRepeat);
+      currentRepeatRef.current = nextRepeat;
+      replayFromStart();
     } else {
-      // Normal repetition
-      if (curRepeat < targetRepeat) {
-        const nextRepeat = curRepeat + 1;
-        setCurrentRepeat(nextRepeat);
-        currentRepeatRef.current = nextRepeat;
-        playCurrentMedia(false);
-      } else {
-        // Done all repeats
-        setRepeatPhase("idle");
-        setIsPlaying(false);
-        setCurrentRepeat(1);
-        currentRepeatRef.current = 1;
-
-        if (curSettings.autoAdvance) {
-          advanceToNextPlayableItem();
-        }
-      }
-    }
-  };
-
-  // Plays the audio currently configured in audioRef
-  const playCurrentMedia = async (isFirstStart: boolean) => {
-    if (!audioRef.current) return;
-    try {
-      setIsLoading(true);
-      setError(null);
-      audioRef.current.playbackRate = settingsRef.current.speed;
-      await audioRef.current.play();
-      setIsPlaying(true);
-      setIsLoading(false);
-      setRepeatPhase("playing");
-      notifyAudioPlaybackStarted("adhkar");
-
-      if (isFirstStart) {
-        // Track first play for feedback prompt if not already tracked
-        if (!settingsRef.current.firstPlayedAt) {
-          const updated = saveAdhkarAudioSettings({ firstPlayedAt: Date.now() });
-          setSettings(updated);
-        }
-      }
-    } catch (err: any) {
+      repeatPhaseRef.current = "idle";
+      setRepeatPhase("idle");
       setIsPlaying(false);
-      setIsLoading(false);
-      if (err.name !== "AbortError") {
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          setError("Offline and audio not saved. Download for offline first.");
-        } else {
-          setError("Couldn't load audio. Check your connection.");
-        }
+      setCurrentRepeat(1);
+      currentRepeatRef.current = 1;
+
+      if (curSettings.autoAdvance) {
+        advanceToNextPlayableItem();
       }
     }
-  };
+  }, [advanceToNextPlayableItem, clearUserTurnInterval, playCurrentMedia]);
 
-  // Start playback for a given item
+  const handleAudioTimeUpdate = useCallback((e: React.SyntheticEvent<HTMLAudioElement>) => {
+    const audio = e.currentTarget;
+    setCurrentTime(audio.currentTime);
+    if (audio.duration && !isNaN(audio.duration)) {
+      setDuration(audio.duration);
+    }
+  }, []);
+
+  const handleAudioLoadedMetadata = useCallback((e: React.SyntheticEvent<HTMLAudioElement>) => {
+    const audio = e.currentTarget;
+    if (audio.duration && !isNaN(audio.duration)) {
+      setDuration(audio.duration);
+    }
+    setIsLoading(false);
+  }, []);
+
+  const handleAudioError = useCallback(() => {
+    if (!activeItemRef.current) return;
+    setIsLoading(false);
+    setIsPlaying(false);
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("Offline and audio not saved. Download for offline first.");
+    } else {
+      setError("Couldn't load audio. Check your connection.");
+    }
+  }, []);
+
+  const handleAudioEnded = useCallback(
+    (e: React.SyntheticEvent<HTMLAudioElement>) => {
+      const audio = e.currentTarget;
+      if (isQuranRef.current && quranPlaylistRef.current.length > 1) {
+        const nextIdx = quranPlaylistIndexRef.current + 1;
+        if (nextIdx < quranPlaylistRef.current.length) {
+          quranPlaylistIndexRef.current = nextIdx;
+          audio.src = quranPlaylistRef.current[nextIdx];
+          audio.playbackRate = settingsRef.current.speed;
+          audio.play().catch(() => {});
+          return;
+        }
+        quranPlaylistIndexRef.current = 0;
+      }
+
+      handlePlaybackFinished();
+    },
+    [handlePlaybackFinished]
+  );
+
+  // Start playback for a given item using the single persistent <audio> element
   const play = useCallback(
     async (item: AdhkarItem, allItems?: AdhkarItem[]) => {
-      // Stop previous
+      const reqId = ++playRequestIdRef.current;
       pauseAudioInternal();
       clearUserTurnInterval();
 
@@ -377,6 +448,7 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
       }
 
       setActiveItem(item);
+      activeItemRef.current = item;
       setCurrentRepeat(1);
       currentRepeatRef.current = 1;
       setIsLoading(true);
@@ -389,12 +461,13 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
         let isQuran = false;
 
         if (item.audioUrl) {
-          // OpenDua MP3
           directUrl = await resolveAudioUrl(item.audioUrl);
+          isQuran = false;
+          quranPlaylistRef.current = [];
+          quranPlaylistIndexRef.current = 0;
           setReciterName("Muhammad Jumah (OpenDua)");
           setIsQuranAudio(false);
         } else if (item.quranAudio && item.quranAudio.verses.length > 0) {
-          // Quran Ayah Audio Fallback
           isQuran = true;
           setIsQuranAudio(true);
           const { urls, reciterTitle } = await resolveQuranAudioUrls(item);
@@ -403,73 +476,46 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
           directUrl = urls[0];
           setReciterName(`${reciterTitle} (Quran audio)`);
         } else {
-          setIsLoading(false);
-          setError("Audio coming soon");
+          if (reqId === playRequestIdRef.current) {
+            setIsLoading(false);
+            setError("Audio coming soon");
+          }
           return;
         }
 
-        const audio = new Audio();
+        if (reqId !== playRequestIdRef.current) return;
+
+        isQuranRef.current = isQuran;
+
+        let audio = audioRef.current;
+        if (!audio && typeof Audio !== "undefined") {
+          audio = new Audio();
+          audio.preload = "auto";
+          audioRef.current = audio;
+        }
+        if (!audio) return;
+
         audio.preload = "auto";
         audio.playbackRate = settingsRef.current.speed;
-
-        audio.ontimeupdate = () => {
-          setCurrentTime(audio.currentTime);
-          if (audio.duration && !isNaN(audio.duration)) {
-            setDuration(audio.duration);
-          }
-        };
-
-        audio.onloadedmetadata = () => {
-          if (audio.duration && !isNaN(audio.duration)) {
-            setDuration(audio.duration);
-          }
-          setIsLoading(false);
-        };
-
-        audio.onerror = () => {
-          setIsLoading(false);
-          setIsPlaying(false);
-          if (typeof navigator !== "undefined" && !navigator.onLine) {
-            setError("Offline and audio not saved. Download for offline first.");
-          } else {
-            setError("Couldn't load audio. Check your connection.");
-          }
-        };
-
-        audio.onended = () => {
-          if (isQuran && quranPlaylistRef.current.length > 1) {
-            // Check next verse in multi-verse Quran dhikr (e.g. 3 Quls or last 2 ayahs)
-            const nextIdx = quranPlaylistIndexRef.current + 1;
-            if (nextIdx < quranPlaylistRef.current.length) {
-              quranPlaylistIndexRef.current = nextIdx;
-              audio.src = quranPlaylistRef.current[nextIdx];
-              audio.play().catch(() => {});
-              return;
-            }
-            // End of Quran playlist
-            quranPlaylistIndexRef.current = 0;
-          }
-
-          handlePlaybackFinished();
-        };
-
         audio.src = directUrl;
-        audioRef.current = audio;
+        try {
+          audio.currentTime = 0;
+        } catch {}
 
-        // Start playback
         await playCurrentMedia(true);
 
-        // Preload next playable item if Wi-Fi
         if (allCategoryItemsRef.current.length > 0) {
           preloadNextPlayable(item, allCategoryItemsRef.current);
         }
       } catch (err: any) {
-        setIsLoading(false);
-        setIsPlaying(false);
-        setError(err.message || "Couldn't load audio. Check your connection.");
+        if (reqId === playRequestIdRef.current) {
+          setIsLoading(false);
+          setIsPlaying(false);
+          setError(err?.message || "Couldn't load audio. Check your connection.");
+        }
       }
     },
-    []
+    [clearUserTurnInterval, pauseAudioInternal, playCurrentMedia]
   );
 
   useEffect(() => {
@@ -478,26 +524,38 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
 
   const pause = useCallback(() => {
     pauseAudioInternal();
-  }, []);
+  }, [pauseAudioInternal]);
 
   const resume = useCallback(async () => {
-    if (!audioRef.current && activeItem) {
-      await play(activeItem, allCategoryItemsRef.current);
+    if (!audioRef.current?.src && activeItemRef.current) {
+      await play(activeItemRef.current, allCategoryItemsRef.current);
       return;
     }
     if (audioRef.current) {
       await playCurrentMedia(false);
     }
-  }, [activeItem, play]);
+  }, [play, playCurrentMedia]);
 
   const stop = useCallback(() => {
+    playRequestIdRef.current += 1;
     pauseAudioInternal();
+    isQuranRef.current = false;
+    quranPlaylistRef.current = [];
+    quranPlaylistIndexRef.current = 0;
+    if (audioRef.current) {
+      audioRef.current.removeAttribute("src");
+      try {
+        audioRef.current.load();
+      } catch {}
+    }
     setActiveItem(null);
+    activeItemRef.current = null;
     setCurrentTime(0);
     setDuration(0);
     setError(null);
     setCurrentRepeat(1);
-  }, []);
+    currentRepeatRef.current = 1;
+  }, [pauseAudioInternal]);
 
   const togglePlay = useCallback(
     async (item: AdhkarItem, allItems?: AdhkarItem[]) => {
@@ -540,7 +598,7 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
 
   const nextDhikr = useCallback(() => {
     advanceToNextPlayableItem();
-  }, []);
+  }, [advanceToNextPlayableItem]);
 
   const previousDhikr = useCallback(() => {
     const all = allCategoryItemsRef.current;
@@ -551,7 +609,7 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     for (let i = idx - 1; i >= 0; i--) {
       const candidate = all[i];
       if (candidate.audioUrl || (candidate.quranAudio && candidate.quranAudio.verses?.length)) {
-        playRef.current?.(candidate, all);
+        void playRef.current?.(candidate, all);
         return;
       }
     }
@@ -602,6 +660,83 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     [play, updateSettings]
   );
 
+  // Media Session API integration for background & lock-screen playback
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!activeItem) return;
+
+    const currentSource = getCurrentAudioSource();
+    if (!isPlaying && currentSource && currentSource !== "adhkar") {
+      return;
+    }
+
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: activeItem.title,
+        artist: reciterName,
+        album: "Aayah Studio · Adhkar",
+        artwork: [
+          {
+            src: "/brand/ayah-badge-dark.png",
+            sizes: "512x512",
+            type: "image/png",
+          },
+        ],
+      });
+    } catch {}
+
+    navigator.mediaSession.playbackState =
+      isPlaying || repeatPhase === "user-turn" ? "playing" : "paused";
+
+    try {
+      navigator.mediaSession.setActionHandler("play", () => {
+        void resume();
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        pause();
+      });
+      navigator.mediaSession.setActionHandler("stop", () => {
+        stop();
+      });
+      navigator.mediaSession.setActionHandler("previoustrack", () => {
+        previousDhikr();
+      });
+      navigator.mediaSession.setActionHandler("nexttrack", () => {
+        nextDhikr();
+      });
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+        skipSeconds(-(details.seekOffset || 5));
+      });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => {
+        skipSeconds(details.seekOffset || 5);
+      });
+    } catch {}
+
+    if ("setPositionState" in navigator.mediaSession && duration > 0) {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration,
+          playbackRate: settings.speed,
+          position: Math.min(duration, Math.max(0, currentTime)),
+        });
+      } catch {}
+    }
+  }, [
+    activeItem,
+    isPlaying,
+    repeatPhase,
+    reciterName,
+    currentTime,
+    duration,
+    settings.speed,
+    resume,
+    pause,
+    stop,
+    previousDhikr,
+    nextDhikr,
+    skipSeconds,
+  ]);
+
   const progress = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
 
   return (
@@ -640,9 +775,30 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
         cycleSpeed,
         cycleRepeat,
         toggleAutoAdvance,
+        registerOnItemCounted,
       }}
     >
       {children}
+      {/* Persistent root audio element so background & lock-screen playback survives route changes */}
+      <audio
+        ref={audioRef}
+        preload="auto"
+        playsInline
+        className="hidden"
+        onTimeUpdate={handleAudioTimeUpdate}
+        onLoadedMetadata={handleAudioLoadedMetadata}
+        onEnded={handleAudioEnded}
+        onError={handleAudioError}
+        onPlay={() => {
+          setIsPlaying(true);
+          notifyAudioPlaybackStarted("adhkar");
+        }}
+        onPause={(e) => {
+          if (!e.currentTarget.ended && repeatPhaseRef.current === "playing") {
+            setIsPlaying(false);
+          }
+        }}
+      />
     </AdhkarAudioContext.Provider>
   );
 }

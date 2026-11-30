@@ -64,6 +64,22 @@ export function isPublicPath(pathname: string, hash = ""): boolean {
   return PUBLIC_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
+/**
+ * Returns true for routes backed purely by local/offline storage (`/offline`,
+ * `/offline/*`, `/adhkar`, `/adhkar/*`) so signed-in or cached users can always
+ * open their downloaded Quran, Mushaf, and Adhkar when offline.
+ */
+export function isOfflineAccessiblePath(pathname: string): boolean {
+  const cleanPath = (pathname || "/").split("?")[0] || "/";
+  const normalized = cleanPath.length > 1 && cleanPath.endsWith("/") ? cleanPath.slice(0, -1) : cleanPath;
+  return (
+    normalized === "/offline" ||
+    normalized.startsWith("/offline/") ||
+    normalized === "/adhkar" ||
+    normalized.startsWith("/adhkar/")
+  );
+}
+
 const activeMediaSources = new Set<string>();
 
 /**
@@ -103,31 +119,15 @@ export function isMediaPlaybackActive(): boolean {
 }
 
 /**
- * Determines whether a signed-in session should be automatically logged out
- * due to web browser inactivity (>= 30 minutes).
- * Installed PWAs and active audio/media playback never auto-logout on inactivity.
+ * Sessions persist across both regular browsers and installed PWAs until
+ * the user explicitly signs out (or revokes their session on the server).
  */
-export function shouldAutoLogoutForInactivity(params: {
+export function shouldAutoLogoutForInactivity(_params: {
   isPwa: boolean;
   lastActiveMs: number | null;
   sessionIssuedAtMs?: number | null;
   isMediaPlaying?: boolean;
   nowMs?: number;
 }): boolean {
-  if (params.isPwa) return false;
-  if (params.isMediaPlaying) return false;
-  if (params.lastActiveMs === null || !Number.isFinite(params.lastActiveMs)) return false;
-
-  // If a newer server session was issued after the recorded lastActive timestamp
-  // (e.g. returning from a Google OAuth redirect), treat it as a fresh login.
-  if (
-    typeof params.sessionIssuedAtMs === "number" &&
-    Number.isFinite(params.sessionIssuedAtMs) &&
-    params.sessionIssuedAtMs > params.lastActiveMs
-  ) {
-    return false;
-  }
-
-  const now = typeof params.nowMs === "number" ? params.nowMs : Date.now();
-  return now - params.lastActiveMs >= WEB_INACTIVITY_TIMEOUT_MS;
+  return false;
 }

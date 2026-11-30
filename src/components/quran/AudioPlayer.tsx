@@ -461,31 +461,34 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     }
   };
 
+  const mediaHandlersRef = useRef({ togglePlayPause, handlePrev, handleNext });
+  mediaHandlersRef.current = { togglePlayPause, handlePrev, handleNext };
+
   // Media Session API integration
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!isPlaying) return;
 
     const currentReciter = reciters.find((r) => r.id === reciterId);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `${chapter.nameSimple} ${chapter.id}:${currentAyah}`,
       artist: currentReciter?.name || "Aayah Studio Recitation",
       album: `Surah ${chapter.nameSimple}`,
+      artwork: [
+        {
+          src: "/brand/ayah-badge-dark.png",
+          sizes: "512x512",
+          type: "image/png",
+        },
+      ],
     });
 
-    navigator.mediaSession.setActionHandler("play", () => togglePlayPause());
-    navigator.mediaSession.setActionHandler("pause", () => togglePlayPause());
-    navigator.mediaSession.setActionHandler("previoustrack", () => handlePrev());
-    navigator.mediaSession.setActionHandler("nexttrack", () => handleNext());
-
-    return () => {
-      try {
-        navigator.mediaSession.setActionHandler("play", null);
-        navigator.mediaSession.setActionHandler("pause", null);
-        navigator.mediaSession.setActionHandler("previoustrack", null);
-        navigator.mediaSession.setActionHandler("nexttrack", null);
-      } catch {}
-    };
-  });
+    navigator.mediaSession.playbackState = "playing";
+    navigator.mediaSession.setActionHandler("play", () => mediaHandlersRef.current.togglePlayPause());
+    navigator.mediaSession.setActionHandler("pause", () => mediaHandlersRef.current.togglePlayPause());
+    navigator.mediaSession.setActionHandler("previoustrack", () => mediaHandlersRef.current.handlePrev());
+    navigator.mediaSession.setActionHandler("nexttrack", () => mediaHandlersRef.current.handleNext());
+  }, [isPlaying, reciters, reciterId, chapter.id, chapter.nameSimple, currentAyah]);
 
   const isFirstAyah = currentAyah <= 1;
   const isLastAyah = currentAyah >= chapter.versesCount;
@@ -497,6 +500,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         ref={audioRef}
         id="quran-audio-player"
         preload="auto"
+        playsInline
         onPlay={handlePlayEvent}
         onEnded={handleEnded}
         onError={handleError}

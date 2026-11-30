@@ -19,6 +19,7 @@ import {
   WifiOff,
   Home,
   ChevronLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { useGlobalAudio } from "@/components/audio/GlobalAudioProvider";
 import { OfflineAdhkarSection } from "@/components/offline/OfflineAdhkarSection";
@@ -28,6 +29,7 @@ import {
   deleteOfflineSurah,
   deleteOfflineSurahReciterAudio,
   clearAllOfflineData,
+  ensurePersistentStorage,
   formatBytes,
   subscribeOfflineStorage,
   type OfflineDownloadSummary,
@@ -63,6 +65,7 @@ export default function OfflinePage() {
   } = useGlobalAudio();
 
   const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [downloads, setDownloads] = useState<OfflineDownloadSummary[]>([]);
@@ -126,6 +129,9 @@ export default function OfflinePage() {
 
   useEffect(() => {
     refreshData();
+    void ensurePersistentStorage().then(({ persisted, supported }) => {
+      if (supported) setStoragePersisted(persisted);
+    });
   }, [refreshData]);
 
   // Download All 114 Surahs Text
@@ -256,12 +262,23 @@ export default function OfflinePage() {
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center flex-wrap gap-2 mb-2">
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
                 isOnline ? "bg-primary/10 text-primary border border-primary/20" : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
               }`}>
                 {isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}
                 {isOnline ? "Online" : "Offline Mode"}
+              </span>
+              <span
+                title={
+                  storagePersisted === false
+                    ? "Stored in browser IndexedDB on this device until you remove it"
+                    : "Browser persistent storage keeps your downloads until you delete them"
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0"
+              >
+                <ShieldCheck size={13} aria-hidden="true" />
+                <span>Saved permanently until you delete</span>
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">

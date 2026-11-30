@@ -157,6 +157,33 @@ function requestPersistentStorage(): void {
 }
 
 /**
+ * Checks and requests persistent browser storage so downloaded Surahs, audio,
+ * Mushaf pages, and Adhkar remain stored indefinitely until the user deletes them.
+ */
+export async function ensurePersistentStorage(): Promise<{
+  persisted: boolean;
+  supported: boolean;
+}> {
+  if (typeof navigator === "undefined" || !navigator.storage?.persist) {
+    return { persisted: false, supported: false };
+  }
+  try {
+    if (typeof navigator.storage.persisted === "function") {
+      const already = await navigator.storage.persisted();
+      if (already) {
+        persistentRequested = true;
+        return { persisted: true, supported: true };
+      }
+    }
+    const granted = await navigator.storage.persist();
+    persistentRequested = true;
+    return { persisted: Boolean(granted), supported: true };
+  } catch {
+    return { persisted: false, supported: true };
+  }
+}
+
+/**
  * Return all bidirectional alias reciter IDs for a given reciter ID
  * (e.g. 1 <-> 123, 2 <-> 54, 3/4 <-> 51).
  */

@@ -42,14 +42,13 @@ import {
   isAdhkarCategoryAudioOffline,
   CATEGORY_AUDIO_SIZE_ESTIMATES,
 } from "@/lib/adhkar/audio-downloader";
-import { AdhkarAudioProvider, useAdhkarAudio } from "@/lib/adhkar/audio-context";
+import { useAdhkarAudio } from "@/lib/adhkar/audio-context";
 import { cachePagesForOffline } from "@/lib/offline/precache-pages";
 import { DhikrCard } from "@/components/adhkar/DhikrCard";
 import { CategoryProgressBar } from "@/components/adhkar/CategoryProgressBar";
 import { AdhkarSettingsDrawer } from "@/components/adhkar/AdhkarSettingsDrawer";
 import { AdhkarFooter } from "@/components/adhkar/AdhkarFooter";
 import { ReminderBanner } from "@/components/adhkar/ReminderBanner";
-import { AdhkarMiniPlayer } from "@/components/adhkar/AdhkarMiniPlayer";
 import { AudioFeedbackPrompt } from "@/components/adhkar/AudioFeedbackPrompt";
 import { ReportAudioModal } from "@/components/adhkar/ReportAudioModal";
 
@@ -90,7 +89,16 @@ function CategoryPageContent({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const themeHook = useTheme();
-  const { reportAudioItem, setReportAudioItem, playAll } = useAdhkarAudio();
+  const { reportAudioItem, setReportAudioItem, playAll, registerOnItemCounted } = useAdhkarAudio();
+
+  useEffect(() => {
+    registerOnItemCounted((id: string) => {
+      const item = allItems.find((it) => it.id === id);
+      if (!item) return;
+      decrementDhikr(id, item.repeat);
+    });
+    return () => registerOnItemCounted(null);
+  }, [allItems, registerOnItemCounted]);
 
   // Load preferences, remaining counts, and offline status on mount
   useEffect(() => {
@@ -386,9 +394,6 @@ function CategoryPageContent({
         </div>
       </main>
 
-      {/* Mini Player when scrolled away */}
-      <AdhkarMiniPlayer />
-
       {/* Report Audio Modal */}
       <ReportAudioModal
         item={reportAudioItem}
@@ -431,15 +436,5 @@ export default function AdhkarCategoryPage({
   const categorySlug = resolvedParams.category as AdhkarCategory;
   const allItems = useMemo(() => getAdhkarByCategory(categorySlug), [categorySlug]);
 
-  const handleAutoCount = (id: string) => {
-    const item = allItems.find((it) => it.id === id);
-    if (!item) return;
-    decrementDhikr(id, item.repeat);
-  };
-
-  return (
-    <AdhkarAudioProvider onItemCounted={handleAutoCount}>
-      <CategoryPageContent categorySlug={categorySlug} allItems={allItems} />
-    </AdhkarAudioProvider>
-  );
+  return <CategoryPageContent categorySlug={categorySlug} allItems={allItems} />;
 }

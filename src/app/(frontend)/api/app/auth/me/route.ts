@@ -4,9 +4,9 @@ import { userWithPlan } from "@/lib/app/accountInfo";
 import { mintAppSession } from "@/lib/app/google-oauth";
 import { getPayloadClient } from "@/lib/payload";
 
-const PWA_RENEW_THRESHOLD_MS = 20 * 24 * 60 * 60 * 1000;
+const SESSION_RENEW_THRESHOLD_MS = 300 * 24 * 60 * 60 * 1000;
 
-export async function GET(req?: Request) {
+export async function GET() {
   const u = await session.currentUser().catch(() => null);
   if (!u) {
     return ok({ user: null, sessionIssuedAt: null, sessionExpiresAt: null });
@@ -21,13 +21,12 @@ export async function GET(req?: Request) {
     meta = null;
   }
 
-  // Installed PWAs stay signed in until explicit sign-out: silently renew
-  // the 30-day session cookie whenever fewer than 20 days remain.
-  const isPwa = Boolean(req?.url && new URL(req.url).searchParams.get("pwa") === "1");
+  // Signed-in users (both regular browser and installed PWA) stay signed in until
+  // explicit sign-out: silently renew the 1-year session cookie whenever fewer
+  // than 300 days remain.
   if (
-    isPwa &&
     meta?.expiresAtMs &&
-    meta.expiresAtMs - Date.now() < PWA_RENEW_THRESHOLD_MS
+    meta.expiresAtMs - Date.now() < SESSION_RENEW_THRESHOLD_MS
   ) {
     try {
       if (typeof session.setSession === "function") {

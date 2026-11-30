@@ -55,7 +55,14 @@ function shouldCache(request) {
   }
 
   // Precached offline pages
-  if (pathname === "/offline" || pathname === "/offline/read" || pathname === "/offline/mushaf") {
+  if (
+    pathname === "/offline" ||
+    pathname === "/offline/read" ||
+    pathname === "/offline/mushaf" ||
+    pathname === "/today" ||
+    pathname === "/adhkar" ||
+    pathname.startsWith("/adhkar/")
+  ) {
     return true;
   }
 

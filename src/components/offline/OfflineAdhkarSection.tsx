@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Download, Loader2, Play, Trash2, Volume2, FileText } from "lucide-react";
+import { BookOpen, CheckCircle2, Download, Loader2, Pause, Play, Trash2, Volume2, FileText } from "lucide-react";
 import { ADHKAR_CATEGORIES, type AdhkarCategory } from "@/lib/adhkar/types";
 import { getAdhkarByCategory } from "@/lib/adhkar/data";
+import { useOptionalAdhkarAudio } from "@/lib/adhkar/audio-context";
 import {
   CATEGORY_AUDIO_SIZE_ESTIMATES,
   downloadCategoryAudio,
@@ -27,6 +28,7 @@ type Props = {
 };
 
 export function OfflineAdhkarSection({ onChange }: Props) {
+  const adhkarAudio = useOptionalAdhkarAudio();
   const [summaries, setSummaries] = useState<Record<string, OfflineAdhkarCategorySummary>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Record<string, number | null>>({});
@@ -137,6 +139,9 @@ export function OfflineAdhkarSection({ onChange }: Props) {
             const progress = busy[cat.slug];
             const est = CATEGORY_AUDIO_SIZE_ESTIMATES[cat.slug]?.formatted;
             const catHref = `/adhkar/${cat.slug}`;
+            const isPlayingCategory = Boolean(
+              adhkarAudio?.activeItem?.category === cat.slug && adhkarAudio.isPlaying
+            );
 
             return (
               <li key={cat.slug} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -173,20 +178,51 @@ export function OfflineAdhkarSection({ onChange }: Props) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {hasAudio && adhkarAudio && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isPlayingCategory) {
+                          adhkarAudio.pause();
+                        } else {
+                          void adhkarAudio.playAll(getAdhkarByCategory(cat.slug));
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                    >
+                      {isPlayingCategory ? (
+                        <>
+                          <Pause size={13} className="fill-current" /> Pause
+                        </>
+                      ) : (
+                        <>
+                          <Play size={13} className="fill-current" /> Play
+                        </>
+                      )}
+                    </button>
+                  )}
                   {saved && (
                     isOnline ? (
                       <Link
                         href={catHref}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          hasAudio && adhkarAudio
+                            ? "border border-border bg-background text-foreground hover:bg-muted"
+                            : "bg-primary text-primary-foreground hover:opacity-90"
+                        }`}
                       >
-                        <Play size={13} className="fill-current" /> Open &amp; play
+                        <BookOpen size={13} /> Read
                       </Link>
                     ) : (
                       <a
                         href={catHref}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-opacity"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          hasAudio && adhkarAudio
+                            ? "border border-border bg-background text-foreground hover:bg-muted"
+                            : "bg-primary text-primary-foreground hover:opacity-90"
+                        }`}
                       >
-                        <Play size={13} className="fill-current" /> Open &amp; play
+                        <BookOpen size={13} /> Read
                       </a>
                     )
                   )}

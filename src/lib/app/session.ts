@@ -7,7 +7,7 @@ export const SESSION_COOKIE = "app-session";
 const COOKIE_OPTIONS = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
 
 export async function setSession(token: string, exp?: number) {
-  const maxAge = exp ? Math.max(60, exp - Math.floor(Date.now() / 1000)) : 60 * 60 * 24 * 30;
+  const maxAge = exp ? Math.max(60, exp - Math.floor(Date.now() / 1000)) : 60 * 60 * 24 * 365;
   (await cookies()).set(SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge });
 }
 

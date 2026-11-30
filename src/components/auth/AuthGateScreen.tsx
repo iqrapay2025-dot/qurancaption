@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff, Lock } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, HardDrive, Lock, WifiOff } from "lucide-react";
 import { appFetch, useSession, type AppUser } from "@/lib/app/client";
 import { Logo, ThemeToggle, useTheme } from "@/components/shared";
 
@@ -38,6 +38,19 @@ export function AuthGateScreen({
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncOnline = () => setIsOnline(navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
 
   // Surface any ?google_error= returned from OAuth callback, then strip it from URL.
   useEffect(() => {
@@ -60,6 +73,10 @@ export function AuthGateScreen({
 
   const startGoogleAuth = () => {
     if (busy || googleBusy) return;
+    if (!isOnline) {
+      setError("You're offline. Connect once to sign in — after that, you'll stay signed in offline.");
+      return;
+    }
     setGoogleBusy(true);
     setError(null);
     session.clearInactivityNotice();
@@ -72,6 +89,10 @@ export function AuthGateScreen({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isOnline) {
+      setError("You're offline. Connect once to sign in — after that, you'll stay signed in offline.");
+      return;
+    }
     setBusy(true);
     setError(null);
     session.clearInactivityNotice();
@@ -148,6 +169,27 @@ export function AuthGateScreen({
             </p>
           </div>
 
+          {!isOnline && (
+            <div
+              role="status"
+              className="rounded-sm border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs sm:text-sm text-amber-800 dark:text-amber-200 space-y-2.5"
+            >
+              <div className="flex items-start gap-2">
+                <WifiOff size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  You&apos;re currently offline. Connect once to sign in — after signing in, your session stays active and downloaded Quran &amp; Adhkar work offline.
+                </p>
+              </div>
+              <a
+                href="/offline"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-amber-600/30 bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+              >
+                <HardDrive size={13} aria-hidden="true" />
+                <span>Open Offline Downloads</span>
+              </a>
+            </div>
+          )}
+
           {session.inactivityNotice && (
             <div
               role="status"
@@ -177,7 +219,7 @@ export function AuthGateScreen({
                   <button
                     type="button"
                     onClick={startGoogleAuth}
-                    disabled={busy || googleBusy}
+                    disabled={!isOnline || busy || googleBusy}
                     className="flex w-full items-center justify-center gap-2.5 rounded-sm border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
@@ -297,7 +339,7 @@ export function AuthGateScreen({
 
               <button
                 type="submit"
-                disabled={busy || googleBusy}
+                disabled={!isOnline || busy || googleBusy}
                 className="w-full rounded-sm bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
               >
                 {busy

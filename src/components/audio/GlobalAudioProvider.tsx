@@ -36,6 +36,7 @@ import {
 import {
   registerAudioPlayback,
   notifyAudioPlaybackStarted,
+  getCurrentAudioSource,
 } from "@/lib/audio/single-audio";
 import { saveContinueListening } from "@/lib/library/storage";
 import { getOfflineSurahAudio, getOfflineFullAudio, listOfflineDownloads } from "@/lib/offline/db";
@@ -837,42 +838,49 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   // Media Session API Integration
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!isPlaying && !hasEverPlayed) return;
+    const activeSource = getCurrentAudioSource();
+    if (!isPlaying && activeSource && activeSource !== "global") return;
 
     const chap = currentChapter;
     const rec = currentReciter;
 
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: chap ? `${chap.id}. ${chap.nameSimple} (${chap.nameArabic})` : "Quran Recitation",
-      artist: rec ? rec.name : "Aayah Studio Reciter",
-      album: "Aayah Studio",
-      artwork: [
-        {
-          src: "/brand/ayah-badge-dark.png",
-          sizes: "512x512",
-          type: "image/png",
-        },
-      ],
-    });
+    if (isPlaying || activeSource === "global") {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: chap ? `${chap.id}. ${chap.nameSimple} (${chap.nameArabic})` : "Quran Recitation",
+        artist: rec ? rec.name : "Aayah Studio Reciter",
+        album: "Aayah Studio",
+        artwork: [
+          {
+            src: "/brand/ayah-badge-dark.png",
+            sizes: "512x512",
+            type: "image/png",
+          },
+        ],
+      });
 
-    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      navigator.mediaSession.setActionHandler("play", () => play());
+      navigator.mediaSession.setActionHandler("pause", () => pause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => prevSurah());
+      navigator.mediaSession.setActionHandler("nexttrack", () => nextSurah());
+      navigator.mediaSession.setActionHandler("seekto", (details) => {
+        if (details.seekTime !== undefined) seek(details.seekTime);
+      });
+      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+        const offset = details.seekOffset || 10;
+        seek(Math.max(0, currentTime - offset));
+      });
+      navigator.mediaSession.setActionHandler("seekforward", (details) => {
+        const offset = details.seekOffset || 10;
+        seek(Math.min(duration || Infinity, currentTime + offset));
+      });
+    }
 
-    navigator.mediaSession.setActionHandler("play", () => play());
-    navigator.mediaSession.setActionHandler("pause", () => pause());
-    navigator.mediaSession.setActionHandler("previoustrack", () => prevSurah());
-    navigator.mediaSession.setActionHandler("nexttrack", () => nextSurah());
-    navigator.mediaSession.setActionHandler("seekto", (details) => {
-      if (details.seekTime !== undefined) seek(details.seekTime);
-    });
-    navigator.mediaSession.setActionHandler("seekbackward", (details) => {
-      const offset = details.seekOffset || 10;
-      seek(Math.max(0, currentTime - offset));
-    });
-    navigator.mediaSession.setActionHandler("seekforward", (details) => {
-      const offset = details.seekOffset || 10;
-      seek(Math.min(duration || Infinity, currentTime + offset));
-    });
+    if (isPlaying || navigator.mediaSession.playbackState === "playing") {
+      navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+    }
 
-    if ("setPositionState" in navigator.mediaSession && duration > 0) {
+    if ("setPositionState" in navigator.mediaSession && duration > 0 && (isPlaying || activeSource === "global")) {
       try {
         navigator.mediaSession.setPositionState({
           duration,
@@ -881,7 +889,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         });
       } catch {}
     }
-  }, [currentChapter, currentReciter, isPlaying, currentTime, duration, speed, play, pause, prevSurah, nextSurah, seek]);
+  }, [hasEverPlayed, currentChapter, currentReciter, isPlaying, currentTime, duration, speed, play, pause, prevSurah, nextSurah, seek]);
 
   const value = useMemo(
     () => ({

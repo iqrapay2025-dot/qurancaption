@@ -15,9 +15,11 @@ function markNewsletterPromptDone() {
 export function PostTourNewsletterModal({
   open,
   onClose,
+  source = "tour-modal",
 }: {
   open: boolean;
   onClose: () => void;
+  source?: "tour-modal" | "blog-index";
 }) {
   const session = useSession();
   const [email, setEmail] = useState("");
@@ -28,12 +30,26 @@ export function PostTourNewsletterModal({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const hasActiveSubscription = Boolean(
+    session.user &&
+      (session.user.blogNewsletterEnabled || session.user.fridayReminderEnabled)
+  );
+
   useEffect(() => {
     if (!open) return;
     setError(null);
     setSuccessMessage(null);
-    setBlogNewsletter(true);
-    setFridayReminder(true);
+    const hasExisting = Boolean(
+      session.user &&
+        (session.user.blogNewsletterEnabled || session.user.fridayReminderEnabled)
+    );
+    if (hasExisting) {
+      setBlogNewsletter(Boolean(session.user!.blogNewsletterEnabled));
+      setFridayReminder(Boolean(session.user!.fridayReminderEnabled));
+    } else {
+      setBlogNewsletter(true);
+      setFridayReminder(true);
+    }
     if (session.user?.email) {
       setEmail((prev) => (prev.trim() ? prev : session.user!.email));
     }
@@ -43,18 +59,18 @@ export function PostTourNewsletterModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        markNewsletterPromptDone();
+        if (source === "tour-modal") markNewsletterPromptDone();
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, source]);
 
   if (!open) return null;
 
   const dismiss = () => {
-    markNewsletterPromptDone();
+    if (source === "tour-modal") markNewsletterPromptDone();
     onClose();
   };
 
@@ -77,7 +93,7 @@ export function PostTourNewsletterModal({
           email: email.trim(),
           blogNewsletter,
           fridayReminder,
-          source: "tour-modal",
+          source,
           website,
         },
       }
@@ -238,20 +254,20 @@ export function PostTourNewsletterModal({
                 onClick={dismiss}
                 className="w-full sm:w-auto rounded-lg px-4 py-2.5 text-xs sm:text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
               >
-                Maybe later
+                {source === "blog-index" ? "Close" : "Maybe later"}
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {busy ? (
                   <>
                     <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                    <span>Subscribing…</span>
+                    <span>{hasActiveSubscription ? "Saving…" : "Subscribing…"}</span>
                   </>
                 ) : (
-                  <span>Subscribe</span>
+                  <span>{hasActiveSubscription ? "Update preferences" : "Subscribe"}</span>
                 )}
               </button>
             </div>

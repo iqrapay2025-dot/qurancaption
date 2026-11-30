@@ -50,9 +50,8 @@ import { TodayDashboard } from "@/components/adhkar/TodayDashboard";
 import { ReminderBanner } from "@/components/adhkar/ReminderBanner";
 import { AdhkarFooter } from "@/components/adhkar/AdhkarFooter";
 import { DevTimeTravelTool } from "@/components/adhkar/DevTimeTravelTool";
-import { AdhkarAudioProvider, useAdhkarAudio } from "@/lib/adhkar/audio-context";
+import { useAdhkarAudio } from "@/lib/adhkar/audio-context";
 import { cachePagesForOffline } from "@/lib/offline/precache-pages";
-import { AdhkarMiniPlayer } from "@/components/adhkar/AdhkarMiniPlayer";
 import { ReportAudioModal } from "@/components/adhkar/ReportAudioModal";
 import {
   loadPrayerSettings,
@@ -551,9 +550,6 @@ function AdhkarHubContent() {
       {/* Adhkar Footer (Milestone 6) */}
       <AdhkarFooter />
 
-      {/* Mini Audio Player */}
-      <AdhkarMiniPlayer />
-
       {/* Report Audio Problem Modal */}
       <ReportAudioModal
         item={reportAudioItem}
@@ -574,9 +570,5 @@ function AdhkarHubContent() {
 }
 
 export default function AdhkarHubPage() {
-  return (
-    <AdhkarAudioProvider>
-      <AdhkarHubContent />
-    </AdhkarAudioProvider>
-  );
+  return <AdhkarHubContent />;
 }

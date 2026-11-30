@@ -11,9 +11,16 @@ export const CORE_OFFLINE_PAGES = [
   "/offline",
   "/offline/read",
   "/offline/mushaf",
+  "/today",
   "/quran",
   "/listen",
   "/adhkar",
+  "/adhkar/morning",
+  "/adhkar/evening",
+  "/adhkar/after-salah",
+  "/adhkar/sleep",
+  "/adhkar/waking",
+  "/adhkar/general",
 ];
 
 export async function cachePagesForOffline(urls: string[]): Promise<boolean> {

@@ -17,12 +17,14 @@ import {
   Repeat1,
 } from "lucide-react";
 import { useGlobalAudio } from "./GlobalAudioProvider";
+import { useOptionalAdhkarAudio } from "@/lib/adhkar/audio-context";
 import { formatTime } from "@/lib/listen/player";
 import BadgeLoader from "@/components/BadgeLoader";
 
 export function MiniPlayer() {
   const pathname = usePathname();
   const [closed, setClosed] = useState(false);
+  const adhkarAudio = useOptionalAdhkarAudio();
 
   const {
     surah,
@@ -63,8 +65,8 @@ export function MiniPlayer() {
     return null;
   }
 
-  // Hide if never played, or closed, or no audio active
-  if (closed || (!hasEverPlayed && currentTime === 0 && !isPlaying)) {
+  // Hide if never played, or closed, or no audio active, or Adhkar player is active
+  if (closed || adhkarAudio?.isPlaying || (!hasEverPlayed && currentTime === 0 && !isPlaying)) {
     return null;
   }
 

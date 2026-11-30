@@ -81,6 +81,8 @@ export const metadata: Metadata = {
 
 import { GlobalAudioProvider } from "@/components/audio/GlobalAudioProvider";
 import { MiniPlayer } from "@/components/audio/MiniPlayer";
+import { AdhkarAudioProvider } from "@/lib/adhkar/audio-context";
+import { AdhkarMiniPlayer } from "@/components/adhkar/AdhkarMiniPlayer";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { SessionProvider } from "@/components/auth/SessionProvider";
@@ -164,17 +166,20 @@ gtag('js', new Date());`}
         )}
         <SessionProvider>
           <GlobalAudioProvider>
-            <TourProvider>
-              <OfflineBanner />
-              <GlobalAuthGate>
-                <div id="root" tabIndex={-1}>
-                  {children}
-                </div>
-                <MiniPlayer />
-                <PlannerReminderToast />
-              </GlobalAuthGate>
-              <BackToTop />
-            </TourProvider>
+            <AdhkarAudioProvider>
+              <TourProvider>
+                <OfflineBanner />
+                <GlobalAuthGate>
+                  <div id="root" tabIndex={-1}>
+                    {children}
+                  </div>
+                  <MiniPlayer />
+                  <AdhkarMiniPlayer />
+                  <PlannerReminderToast />
+                </GlobalAuthGate>
+                <BackToTop />
+              </TourProvider>
+            </AdhkarAudioProvider>
           </GlobalAudioProvider>
         </SessionProvider>
         <BodyCustomCode html={customScripts?.bodyEnd} />

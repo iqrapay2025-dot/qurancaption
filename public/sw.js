@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v9";
+const APP_CACHE = "ayah-studio-v10";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
 
@@ -27,7 +27,19 @@ const PRECACHE_ASSETS = [
   "/fonts/UthmanicHafs.woff2",
 ];
 
-const CORE_SHELL_URLS = ["/offline", "/offline/read", "/offline/mushaf", "/today"];
+const CORE_SHELL_URLS = [
+  "/offline",
+  "/offline/read",
+  "/offline/mushaf",
+  "/today",
+  "/adhkar",
+  "/adhkar/morning",
+  "/adhkar/evening",
+  "/adhkar/after-salah",
+  "/adhkar/sleep",
+  "/adhkar/waking",
+  "/adhkar/general",
+];
 
 async function cachePageWithAssets(cache, url) {
   try {

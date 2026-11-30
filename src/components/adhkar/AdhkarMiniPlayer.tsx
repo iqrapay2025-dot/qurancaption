@@ -15,6 +15,7 @@ import {
   Repeat,
 } from "lucide-react";
 import { useAdhkarAudio } from "@/lib/adhkar/audio-context";
+import { useOptionalGlobalAudio } from "@/components/audio/GlobalAudioProvider";
 import { AudioSettingsModal } from "./AudioSettingsModal";
 
 function formatSeconds(sec: number): string {
@@ -48,11 +49,12 @@ export function AdhkarMiniPlayer() {
     toggleAutoAdvance,
   } = useAdhkarAudio();
 
+  const globalAudio = useOptionalGlobalAudio();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
-  // If no item is active, do not render
-  if (!activeItem) return null;
+  // If no item is active or Quran player took over, do not render
+  if (!activeItem || globalAudio?.isPlaying) return null;
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const percent = parseFloat(e.target.value);

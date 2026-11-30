@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   WEB_INACTIVITY_TIMEOUT_MS,
   isMediaPlaybackActive,
+  isOfflineAccessiblePath,
   isPublicPath,
   setMediaPlaybackActive,
   shouldAutoLogoutForInactivity,
@@ -75,7 +76,7 @@ describe("shouldAutoLogoutForInactivity", () => {
     ).toBe(false);
   });
 
-  it("does not log out web users before 30 minutes of inactivity", () => {
+  it("never logs out web or PWA users regardless of idle duration", () => {
     expect(
       shouldAutoLogoutForInactivity({
         isPwa: false,
@@ -83,23 +84,29 @@ describe("shouldAutoLogoutForInactivity", () => {
         nowMs: baseNow,
       })
     ).toBe(false);
-  });
-
-  it("logs out web users at or after 30 minutes of inactivity", () => {
     expect(
       shouldAutoLogoutForInactivity({
         isPwa: false,
         lastActiveMs: baseNow - WEB_INACTIVITY_TIMEOUT_MS,
         nowMs: baseNow,
       })
-    ).toBe(true);
+    ).toBe(false);
     expect(
       shouldAutoLogoutForInactivity({
         isPwa: false,
-        lastActiveMs: baseNow - (WEB_INACTIVITY_TIMEOUT_MS + 60_000),
+        lastActiveMs: baseNow - 365 * 24 * 60 * 60 * 1000,
         nowMs: baseNow,
       })
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it("identifies offline-accessible routes accurately", () => {
+    for (const p of ["/offline", "/offline/read", "/offline/mushaf", "/adhkar", "/adhkar/morning"]) {
+      expect(isOfflineAccessiblePath(p), p).toBe(true);
+    }
+    for (const p of ["/", "/today", "/quran/1", "/planner", "/blog"]) {
+      expect(isOfflineAccessiblePath(p), p).toBe(false);
+    }
   });
 
   it("does not log out when a newer session was issued after an old lastActive timestamp", () => {

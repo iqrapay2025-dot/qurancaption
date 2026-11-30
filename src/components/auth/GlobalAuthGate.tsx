@@ -4,19 +4,31 @@ import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useSession } from "@/lib/app/client";
-import { isPublicPath } from "@/lib/app/session-policy";
+import { isOfflineAccessiblePath, isPublicPath } from "@/lib/app/session-policy";
 import { AuthGateScreen } from "./AuthGateScreen";
 
 export function GlobalAuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
   const session = useSession();
   const [hash, setHash] = useState("");
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     const syncHash = () => setHash(window.location.hash || "");
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
+  useEffect(() => {
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
   }, []);
 
   // `/`, `/home`, `/editors`, and `/how-it-works` render <App />, which delegates
@@ -28,8 +40,9 @@ export function GlobalAuthGate({ children }: { children: React.ReactNode }) {
     pathname === "/editors" ||
     pathname === "/how-it-works";
   const requiresAuth = !isLandingEntry && !isPublicPath(pathname, hash);
+  const allowOfflineAccess = isOffline && isOfflineAccessiblePath(pathname);
 
-  if (!requiresAuth) {
+  if (!requiresAuth || allowOfflineAccess) {
     return <>{children}</>;
   }
 

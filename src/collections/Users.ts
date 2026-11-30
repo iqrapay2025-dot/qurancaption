@@ -11,7 +11,7 @@ const adminRead = (args: { req?: { user?: { collection?: string } | null } }) =>
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: { useAsTitle: 'email', defaultColumns: ['email', 'name', 'createdAt'] },
-  auth: { tokenExpiration: 60 * 60 * 24 * 30 },
+  auth: { tokenExpiration: 60 * 60 * 24 * 365 },
   access: {
     create: () => true,
     read: selfOrAdminRead,
