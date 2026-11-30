@@ -13,6 +13,7 @@ import { AyahBottomSheet } from "./AyahBottomSheet";
 import { Reciter, DEFAULT_RECITER } from "@/lib/quran/types";
 import { saveContinueReading } from "@/lib/library/storage";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
+import { setMediaPlaybackActive } from "@/lib/app/session-policy";
 import {
   getOfflineMushafPage,
   saveOfflineMushafPage,
@@ -112,6 +113,11 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
   const [activeAyahKey, setActiveAyahKey] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    setMediaPlaybackActive("mushaf", isPlaying);
+    return () => setMediaPlaybackActive("mushaf", false);
+  }, [isPlaying]);
 
   // Load Reciters list
   useEffect(() => {

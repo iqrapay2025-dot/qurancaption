@@ -24,6 +24,37 @@ export async function currentUser(): Promise<User | null> {
   return user as User;
 }
 
+export type SessionTokenMeta = {
+  sid: string | null;
+  issuedAtMs: number | null;
+  expiresAtMs: number | null;
+};
+
+/**
+ * Decodes non-sensitive timing claims (iat, exp, sid) from the session JWT cookie.
+ * Call only alongside `currentUser()`, which cryptographically verifies the token.
+ */
+export async function readSessionTokenMeta(): Promise<SessionTokenMeta | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as {
+      sid?: unknown;
+      iat?: unknown;
+      exp?: unknown;
+    };
+    return {
+      sid: typeof claims.sid === "string" ? claims.sid : null,
+      issuedAtMs: typeof claims.iat === "number" ? claims.iat * 1000 : null,
+      expiresAtMs: typeof claims.exp === "number" ? claims.exp * 1000 : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function publicUser(u: User) {
   const raw = u as unknown as {
     emailVerified?: boolean | null;

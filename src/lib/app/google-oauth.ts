@@ -43,8 +43,16 @@ export type GoogleStatePayload = {
   returnTo: string;
 };
 
+export function getGoogleClientId(): string {
+  return process.env.GOOGLE_CLIENT_ID?.trim() || "";
+}
+
+export function getGoogleClientSecret(): string {
+  return process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
+}
+
 export function isGoogleConfigured(): boolean {
-  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  return Boolean(getGoogleClientId() && getGoogleClientSecret());
 }
 
 export function getGoogleRedirectUri(req: Request): string {
@@ -155,8 +163,8 @@ export async function exchangeCodeForTokens(params: {
   verifier: string;
   redirectUri: string;
 }): Promise<{ accessToken: string; idToken: string }> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = getGoogleClientId();
+  const clientSecret = getGoogleClientSecret();
   if (!clientId || !clientSecret) throw new GoogleAuthError("not_configured");
 
   const res = await fetch(GOOGLE_TOKEN_URL, {
@@ -173,7 +181,20 @@ export async function exchangeCodeForTokens(params: {
     cache: "no-store",
   });
   if (!res.ok) {
-    throw new GoogleAuthError("failed", `token exchange failed with status ${res.status}`);
+    const errBody = (await res.json().catch(() => null)) as {
+      error?: unknown;
+      error_description?: unknown;
+    } | null;
+    const errCode = typeof errBody?.error === "string" ? errBody.error.slice(0, 60) : "";
+    const errDesc =
+      typeof errBody?.error_description === "string"
+        ? errBody.error_description.replace(/\s+/g, " ").trim().slice(0, 120)
+        : "";
+    const detail = [errCode, errDesc].filter(Boolean).join(": ");
+    throw new GoogleAuthError(
+      "failed",
+      `token exchange failed with status ${res.status}${detail ? ` (${detail})` : ""}`
+    );
   }
   const json = (await res.json().catch(() => null)) as {
     access_token?: string;
@@ -190,7 +211,7 @@ export async function fetchGoogleProfile(params: {
   idToken: string;
   nonce: string;
 }): Promise<GoogleProfile> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientId = getGoogleClientId();
   if (!clientId) throw new GoogleAuthError("not_configured");
 
   const claims = decodeJwtClaims(params.idToken);

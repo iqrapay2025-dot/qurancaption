@@ -722,10 +722,11 @@ export function SiteHeader({
       {authModal && (
         <AuthDialog
           mode={authModal}
-          initialError={authError}
+          initialError={authError ?? session.inactivityNotice}
           onClose={() => {
             setAuthModal(null);
             setAuthError(null);
+            session.clearInactivityNotice();
           }}
           onAuthed={(u) => {
             session.setUser(u);

@@ -83,6 +83,8 @@ import { GlobalAudioProvider } from "@/components/audio/GlobalAudioProvider";
 import { MiniPlayer } from "@/components/audio/MiniPlayer";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
+import { SessionProvider } from "@/components/auth/SessionProvider";
+import { GlobalAuthGate } from "@/components/auth/GlobalAuthGate";
 
 export default function RootLayout({
   children,
@@ -160,17 +162,21 @@ gtag('js', new Date());`}
             Skip to content
           </a>
         )}
-        <GlobalAudioProvider>
-          <TourProvider>
-            <OfflineBanner />
-            <div id="root" tabIndex={-1}>
-              {children}
-            </div>
-            <MiniPlayer />
-            <PlannerReminderToast />
-            <BackToTop />
-          </TourProvider>
-        </GlobalAudioProvider>
+        <SessionProvider>
+          <GlobalAudioProvider>
+            <TourProvider>
+              <OfflineBanner />
+              <GlobalAuthGate>
+                <div id="root" tabIndex={-1}>
+                  {children}
+                </div>
+                <MiniPlayer />
+                <PlannerReminderToast />
+              </GlobalAuthGate>
+              <BackToTop />
+            </TourProvider>
+          </GlobalAudioProvider>
+        </SessionProvider>
         <BodyCustomCode html={customScripts?.bodyEnd} />
         <CookieSettingsBar />
         <CookieConsent />

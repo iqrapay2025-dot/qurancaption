@@ -1,0 +1,154 @@
+import { describe, it, expect } from "vitest";
+import {
+  WEB_INACTIVITY_TIMEOUT_MS,
+  isMediaPlaybackActive,
+  isPublicPath,
+  setMediaPlaybackActive,
+  shouldAutoLogoutForInactivity,
+} from "./session-policy";
+
+describe("isPublicPath", () => {
+  it("allows landing, pricing, contact, donate, legal, and admin/dashboard routes", () => {
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/", "#/")).toBe(true);
+    expect(isPublicPath("/", "#/pricing")).toBe(true);
+    expect(isPublicPath("/", "#/reset/token-123")).toBe(true);
+    expect(isPublicPath("/home")).toBe(true);
+    expect(isPublicPath("/editors")).toBe(true);
+    expect(isPublicPath("/how-it-works")).toBe(true);
+    expect(isPublicPath("/pricing")).toBe(true);
+    expect(isPublicPath("/contact")).toBe(true);
+    expect(isPublicPath("/donate")).toBe(true);
+    expect(isPublicPath("/donate/thank-you")).toBe(true);
+    expect(isPublicPath("/privacy")).toBe(true);
+    expect(isPublicPath("/terms")).toBe(true);
+    expect(isPublicPath("/refunds")).toBe(true);
+    expect(isPublicPath("/sources")).toBe(true);
+    expect(isPublicPath("/dashboard")).toBe(true);
+    expect(isPublicPath("/admin")).toBe(true);
+  });
+
+  it("gates Studio hash views on landing routes", () => {
+    expect(isPublicPath("/", "#/editor")).toBe(false);
+    expect(isPublicPath("/", "#/editor/proj-1")).toBe(false);
+    expect(isPublicPath("/", "#/projects")).toBe(false);
+    expect(isPublicPath("/", "#/settings")).toBe(false);
+    expect(isPublicPath("/home", "#/editor")).toBe(false);
+  });
+
+  it("gates all app and content pages", () => {
+    for (const p of [
+      "/today",
+      "/quran",
+      "/quran/18",
+      "/quran/bookmarks",
+      "/mushaf",
+      "/mushaf/1",
+      "/listen",
+      "/adhkar",
+      "/adhkar/morning",
+      "/planner",
+      "/planner/progress",
+      "/blog",
+      "/blog/getting-started",
+      "/guide",
+      "/ayah/2/255",
+      "/offline",
+      "/offline/read",
+      "/billing/return",
+    ]) {
+      expect(isPublicPath(p), p).toBe(false);
+    }
+  });
+});
+
+describe("shouldAutoLogoutForInactivity", () => {
+  const baseNow = 1_700_000_000_000;
+
+  it("never logs out installed PWAs regardless of idle duration", () => {
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: true,
+        lastActiveMs: baseNow - 10 * 24 * 60 * 60 * 1000,
+        nowMs: baseNow,
+      })
+    ).toBe(false);
+  });
+
+  it("does not log out web users before 30 minutes of inactivity", () => {
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: baseNow - (WEB_INACTIVITY_TIMEOUT_MS - 1_000),
+        nowMs: baseNow,
+      })
+    ).toBe(false);
+  });
+
+  it("logs out web users at or after 30 minutes of inactivity", () => {
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: baseNow - WEB_INACTIVITY_TIMEOUT_MS,
+        nowMs: baseNow,
+      })
+    ).toBe(true);
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: baseNow - (WEB_INACTIVITY_TIMEOUT_MS + 60_000),
+        nowMs: baseNow,
+      })
+    ).toBe(true);
+  });
+
+  it("does not log out when a newer session was issued after an old lastActive timestamp", () => {
+    const oldIdle = baseNow - 60 * 60 * 1000;
+    const justLoggedIn = baseNow - 2_000;
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: oldIdle,
+        sessionIssuedAtMs: justLoggedIn,
+        nowMs: baseNow,
+      })
+    ).toBe(false);
+  });
+
+  it("returns false when lastActiveMs is null", () => {
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: null,
+        nowMs: baseNow,
+      })
+    ).toBe(false);
+  });
+
+  it("never logs out while Quran or Adhkar audio is actively playing", () => {
+    expect(
+      shouldAutoLogoutForInactivity({
+        isPwa: false,
+        lastActiveMs: baseNow - 2 * 60 * 60 * 1000,
+        isMediaPlaying: true,
+        nowMs: baseNow,
+      })
+    ).toBe(false);
+  });
+
+  it("tracks registered playback sources accurately", () => {
+    setMediaPlaybackActive("test-quran", false);
+    setMediaPlaybackActive("test-adhkar", false);
+    expect(isMediaPlaybackActive()).toBe(false);
+
+    setMediaPlaybackActive("test-quran", true);
+    expect(isMediaPlaybackActive()).toBe(true);
+
+    setMediaPlaybackActive("test-adhkar", true);
+    setMediaPlaybackActive("test-quran", false);
+    expect(isMediaPlaybackActive()).toBe(true);
+
+    setMediaPlaybackActive("test-adhkar", false);
+    expect(isMediaPlaybackActive()).toBe(false);
+  });
+});

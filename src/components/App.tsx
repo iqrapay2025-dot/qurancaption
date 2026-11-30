@@ -7,6 +7,7 @@ import type { AuthMode } from "./AuthDialog";
 import Landing from "./Landing";
 import { useTheme } from "./shared";
 import BadgeLoader from "./BadgeLoader";
+import { AuthGateScreen } from "./auth/AuthGateScreen";
 
 const Editor = dynamic(() => import("./Editor"), {
   loading: () => <BadgeLoader size="page" fullScreen />,
@@ -156,8 +157,17 @@ export default function App() {
   }, [email]);
 
   const resetting = route.view === "reset" && route.token;
+  const isStudioView = route.view === "editor" || route.view === "projects" || route.view === "settings";
   const emailVerified = (session.user as { emailVerified?: boolean } | null)?.emailVerified;
   const unverified = !!session.user && emailVerified === false;
+
+  if (isStudioView && !session.ready) {
+    return <BadgeLoader size="page" fullScreen />;
+  }
+
+  if (isStudioView && !session.user) {
+    return <AuthGateScreen onBack={() => go("#/")} />;
+  }
 
   const noticeText =
     notice === "verified"
@@ -172,6 +182,24 @@ export default function App() {
 
   return (
     <>
+      {session.inactivityNotice && !auth && (
+        <div
+          role="status"
+          className="border-b border-amber-300 bg-amber-100 text-amber-900 px-4 py-2.5"
+        >
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <p className="text-sm">{session.inactivityNotice}</p>
+            <button
+              onClick={session.clearInactivityNotice}
+              aria-label="Close message"
+              className="text-sm leading-none p-1 hover:bg-amber-200 rounded-sm"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {notice && (
         <div
           role="status"
@@ -312,7 +340,11 @@ export default function App() {
         <AuthDialog
           mode={auth.mode}
           reason={auth.reason}
-          onClose={() => setAuth(null)}
+          initialError={session.inactivityNotice}
+          onClose={() => {
+            setAuth(null);
+            session.clearInactivityNotice();
+          }}
           onAuthed={(u) => {
             session.setUser(u);
             session.refresh();

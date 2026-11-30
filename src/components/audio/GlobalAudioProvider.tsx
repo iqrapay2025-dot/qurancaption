@@ -27,6 +27,7 @@ import {
   DEFAULT_LISTEN_RECITER_ID,
   buildListenAudioUrl,
 } from "@/lib/listen/mp3quran";
+import { setMediaPlaybackActive } from "@/lib/app/session-policy";
 import {
   parseSavedAudioState,
   serializeAudioState,
@@ -179,6 +180,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   const sleepTimerIdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   isPlayingRef.current = isPlaying;
+
+  useEffect(() => {
+    setMediaPlaybackActive("global-audio", isPlaying);
+    return () => setMediaPlaybackActive("global-audio", false);
+  }, [isPlaying]);
   const autoRetryCountRef = useRef<number>(0);
   const needsReloadRef = useRef<boolean>(false);
   const loadedKeyRef = useRef<string>("");

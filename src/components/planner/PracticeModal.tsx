@@ -23,6 +23,7 @@ import {
 } from "@/lib/offline/db";
 import { DEFAULT_RECITER, type Reciter } from "@/lib/quran/types";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
+import { setMediaPlaybackActive } from "@/lib/app/session-policy";
 
 interface PracticeModalProps {
   unit: PlannerUnit | null;
@@ -60,6 +61,11 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
   const [audioError, setAudioError] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    setMediaPlaybackActive("practice-modal", isPlaying);
+    return () => setMediaPlaybackActive("practice-modal", false);
+  }, [isPlaying]);
   const playlistRef = useRef<AudioTrack[]>([]);
   const trackIndexRef = useRef<number>(0);
   const repeatRef = useRef<number>(1);

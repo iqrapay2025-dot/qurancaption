@@ -24,6 +24,7 @@ import {
   notifyAudioPlaybackStarted,
 } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
+import { setMediaPlaybackActive } from "@/lib/app/session-policy";
 
 export interface AdhkarAudioState {
   activeItem: AdhkarItem | null;
@@ -113,6 +114,11 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    setMediaPlaybackActive("adhkar", isPlaying || repeatPhase === "user-turn");
+    return () => setMediaPlaybackActive("adhkar", false);
+  }, [isPlaying, repeatPhase]);
 
   useEffect(() => {
     activeItemRef.current = activeItem;

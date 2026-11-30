@@ -60,7 +60,10 @@ export async function GET(req: Request) {
       if (e.code === "failed") console.error("[auth/google] failed:", e.message);
       return backWithError(req, returnTo, e.code);
     }
-    console.error("[auth/google] unexpected failure:", e instanceof Error ? e.message : "error");
+    console.error(
+      "[auth/google] unexpected failure:",
+      e instanceof Error ? `${e.name}: ${e.message}` : "error"
+    );
     return backWithError(req, returnTo, "failed");
   }
 }

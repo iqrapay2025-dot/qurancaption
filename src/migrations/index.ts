@@ -10,6 +10,7 @@ import * as migration_20261113_160000_email_verification from './20261113_160000
 import * as migration_20261119_090000_ensure_user_auth_columns from './20261119_090000_ensure_user_auth_columns';
 import * as migration_20261118_153500_add_email_token_expires from './20261118_153500_add_email_token_expires';
 import * as migration_20261122_101500_add_user_avatar_url from './20261122_101500_add_user_avatar_url';
+import * as migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields from './20261130_084500_add_blog_newsletter_reminders_and_google_fields';
 
 export const migrations = [
   {
@@ -71,5 +72,10 @@ export const migrations = [
     up: migration_20261122_101500_add_user_avatar_url.up,
     down: migration_20261122_101500_add_user_avatar_url.down,
     name: '20261122_101500_add_user_avatar_url',
+  },
+  {
+    up: migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields.up,
+    down: migration_20261130_084500_add_blog_newsletter_reminders_and_google_fields.down,
+    name: '20261130_084500_add_blog_newsletter_reminders_and_google_fields',
   },
 ];

@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/app/rate-limit";
 import {
   buildGoogleAuthUrl,
   createPkcePair,
+  getGoogleClientId,
   getGoogleRedirectUri,
   isGoogleConfigured,
   randomUrlSafe,
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
   await writeStateCookie({ state, verifier, nonce, returnTo });
 
   const authUrl = buildGoogleAuthUrl({
-    clientId: process.env.GOOGLE_CLIENT_ID as string,
+    clientId: getGoogleClientId(),
     redirectUri: getGoogleRedirectUri(req),
     state,
     nonce,

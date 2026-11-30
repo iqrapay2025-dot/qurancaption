@@ -1,0 +1,133 @@
+/**
+ * Pure client/server-safe policy helpers for Aayah Studio session lifetime,
+ * public vs protected route classification, and PWA detection.
+ */
+
+export const WEB_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+export const LAST_ACTIVE_STORAGE_KEY = "qcs-auth-last-active";
+export const PWA_CACHED_USER_KEY = "qcs-pwa-signed-in-user";
+export const AUTH_SYNC_CHANNEL = "qcs-auth-sync";
+export const AUTH_SYNC_STORAGE_KEY = "qcs-auth-sync-event";
+
+const PUBLIC_EXACT_ROUTES = new Set([
+  "/",
+  "/home",
+  "/editors",
+  "/how-it-works",
+  "/pricing",
+  "/contact",
+  "/donate",
+  "/privacy",
+  "/terms",
+  "/refunds",
+  "/sources",
+  "/dashboard",
+]);
+
+const PUBLIC_PREFIXES = ["/donate/", "/dashboard/", "/admin"];
+const PROTECTED_STUDIO_HASH_PREFIXES = ["#/editor", "#/projects", "#/settings"];
+
+/**
+ * Returns true when running inside an installed PWA standalone window
+ * (desktop or mobile). Regular browser tabs return false.
+ */
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (window.matchMedia?.("(display-mode: standalone)")?.matches) return true;
+    if (window.matchMedia?.("(display-mode: window-controls-overlay)")?.matches) return true;
+    if ((window.navigator as { standalone?: boolean }).standalone === true) return true;
+    if (typeof document !== "undefined" && document.referrer.startsWith("android-app://")) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Classifies whether a route is accessible without signing in.
+ * `/` and `/home` stay public for the landing/pricing/reset views,
+ * while Studio hash routes (`#/editor`, `#/projects`, `#/settings`) are gated.
+ */
+export function isPublicPath(pathname: string, hash = ""): boolean {
+  const cleanPath = (pathname || "/").split("?")[0] || "/";
+  const normalized = cleanPath.length > 1 && cleanPath.endsWith("/") ? cleanPath.slice(0, -1) : cleanPath;
+
+  if (normalized === "/" || normalized === "/home") {
+    const cleanHash = (hash || "").trim();
+    return !PROTECTED_STUDIO_HASH_PREFIXES.some((prefix) => cleanHash.startsWith(prefix));
+  }
+
+  if (PUBLIC_EXACT_ROUTES.has(normalized)) return true;
+  return PUBLIC_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
+const activeMediaSources = new Set<string>();
+
+/**
+ * Registers or clears an active audio/media playback source (including detached
+ * `new Audio()` players like Adhkar, Mushaf, and Hifz practice) so listening
+ * sessions are never counted as idle.
+ */
+export function setMediaPlaybackActive(sourceId: string, active: boolean): void {
+  if (active) {
+    activeMediaSources.add(sourceId);
+  } else {
+    activeMediaSources.delete(sourceId);
+  }
+}
+
+/**
+ * Returns true if any registered player, MediaSession, or DOM `<audio>`/`<video>`
+ * element is currently playing.
+ */
+export function isMediaPlaybackActive(): boolean {
+  if (activeMediaSources.size > 0) return true;
+  if (typeof navigator !== "undefined") {
+    try {
+      if (navigator.mediaSession?.playbackState === "playing") return true;
+    } catch {}
+  }
+  if (typeof document !== "undefined") {
+    try {
+      const els = document.querySelectorAll("audio, video");
+      for (let i = 0; i < els.length; i++) {
+        const media = els[i] as HTMLMediaElement;
+        if (!media.paused && !media.ended && media.readyState > 0) return true;
+      }
+    } catch {}
+  }
+  return false;
+}
+
+/**
+ * Determines whether a signed-in session should be automatically logged out
+ * due to web browser inactivity (>= 30 minutes).
+ * Installed PWAs and active audio/media playback never auto-logout on inactivity.
+ */
+export function shouldAutoLogoutForInactivity(params: {
+  isPwa: boolean;
+  lastActiveMs: number | null;
+  sessionIssuedAtMs?: number | null;
+  isMediaPlaying?: boolean;
+  nowMs?: number;
+}): boolean {
+  if (params.isPwa) return false;
+  if (params.isMediaPlaying) return false;
+  if (params.lastActiveMs === null || !Number.isFinite(params.lastActiveMs)) return false;
+
+  // If a newer server session was issued after the recorded lastActive timestamp
+  // (e.g. returning from a Google OAuth redirect), treat it as a fresh login.
+  if (
+    typeof params.sessionIssuedAtMs === "number" &&
+    Number.isFinite(params.sessionIssuedAtMs) &&
+    params.sessionIssuedAtMs > params.lastActiveMs
+  ) {
+    return false;
+  }
+
+  const now = typeof params.nowMs === "number" ? params.nowMs : Date.now();
+  return now - params.lastActiveMs >= WEB_INACTIVITY_TIMEOUT_MS;
+}
