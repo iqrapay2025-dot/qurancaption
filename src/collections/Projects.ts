@@ -1,5 +1,7 @@
 import type { Access, CollectionConfig } from 'payload'
 
+const isAdmin: Access = ({ req }) => req.user?.collection === 'admins'
+
 const ownerOnly: Access = ({ req }) =>
   req.user?.collection === 'users' ? { owner: { equals: req.user.id } } : false
 
@@ -7,10 +9,10 @@ export const Projects: CollectionConfig = {
   slug: 'projects',
   admin: { useAsTitle: 'name', defaultColumns: ['name', 'surah', 'updatedAt'] },
   access: {
-    create: ({ req }) => req.user?.collection === 'users',
+    create: isAdmin,
     read: ownerOnly,
-    update: ownerOnly,
-    delete: ownerOnly,
+    update: isAdmin,
+    delete: isAdmin,
   },
   hooks: {
     beforeChange: [

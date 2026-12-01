@@ -23,6 +23,7 @@ import {
   Mail,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { RamadanBanner } from "@/components/ramadan/RamadanBanner";
 import { ContinueCard } from "@/components/quran/ContinueCard";
 import { DailyAyahCard } from "@/components/DailyAyahCard";
 import { SocialLinks } from "@/components/SocialLinks";
@@ -391,6 +392,9 @@ export function TodayHub() {
             </div>
           </div>
         </section>
+
+        {/* Automatic Ramadan Seasonal Banner (30 days before through Eid) */}
+        <RamadanBanner />
 
         {/* Automatic Friday Sunnah Card (Surah Al-Kahf) */}
         {mounted && fridayMode && (

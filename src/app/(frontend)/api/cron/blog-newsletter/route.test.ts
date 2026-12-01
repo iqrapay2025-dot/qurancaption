@@ -380,7 +380,7 @@ describe("confirm & unsubscribe tokens and routes", () => {
       postReq({ email: "aisha@example.com", blogNewsletter: true, fridayReminder: true, source: "tour-modal" })
     );
     expect(res2.status).toBe(200);
-    expect((await res2.json()).status).toBe("active");
+    expect((await res2.json()).status).toBe("pending");
     expect(mockSendMail).toHaveBeenCalledTimes(2);
   });
 });

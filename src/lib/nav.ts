@@ -107,6 +107,7 @@ export const LEARN_CHILDREN: NavChild[] = [
 export const NAV_ITEMS: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Today", href: "/today" },
+  { label: "Ramadan", href: "/ramadan" },
   { label: "Quran", children: QURAN_CHILDREN },
   { label: "Adhkar", children: ADHKAR_CHILDREN },
   { label: "Learn", children: LEARN_CHILDREN },

@@ -8,6 +8,10 @@ export const rateLimited = (retryAfter: number, message = "Too many requests. Pl
   Response.json({ error: message }, { status: 429, headers: { ...noStore, "Retry-After": String(retryAfter) } });
 export const readJson = async (req: Request): Promise<unknown> => req.json().catch(() => null);
 export const clientIp = (req: Request): string => {
+  const vercelFwd = req.headers.get("x-vercel-forwarded-for");
+  if (vercelFwd) return vercelFwd.split(",")[0].trim() || "unknown";
+  const realIp = req.headers.get("x-real-ip");
+  if (realIp) return realIp.trim() || "unknown";
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0].trim() || "unknown";
   return "unknown";

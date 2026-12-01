@@ -109,6 +109,7 @@ describe("POST /api/app/auth/reset", () => {
         emailVerificationSource: "password_reset",
         emailToken: null,
         emailTokenExpires: null,
+        hasPassword: true,
       },
       overrideAccess: true,
       depth: 0,

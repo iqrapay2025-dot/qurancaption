@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { NAV_ITEMS, QURAN_CHILDREN, ADHKAR_CHILDREN, LEARN_CHILDREN, isActive } from "./nav";
 
 describe("NAV_ITEMS", () => {
-  it("has the expected link order: Home, Today, Quran, Adhkar, Learn, Pricing", () => {
+  it("has the expected link order: Home, Today, Ramadan, Quran, Adhkar, Learn, Pricing", () => {
     const labels = NAV_ITEMS.map((item) => item.label);
-    expect(labels).toEqual(["Home", "Today", "Quran", "Adhkar", "Learn", "Pricing"]);
+    expect(labels).toEqual(["Home", "Today", "Ramadan", "Quran", "Adhkar", "Learn", "Pricing"]);
   });
 
   it("Quran dropdown has the expected children: Read Quran, Mushaf View, Listen to Quran, Offline Downloads, Memorization Planner, Bookmarks", () => {
@@ -186,6 +186,11 @@ describe("isActive", () => {
   it("/today matches Today", () => {
     expect(isActive("/today", "/today")).toBe(true);
     expect(isActive("/quran", "/today")).toBe(false);
+  });
+
+  it("/ramadan matches Ramadan", () => {
+    expect(isActive("/ramadan", "/ramadan")).toBe(true);
+    expect(isActive("/today", "/ramadan")).toBe(false);
   });
 
   it("Adhkar matches /adhkar and subroutes", () => {

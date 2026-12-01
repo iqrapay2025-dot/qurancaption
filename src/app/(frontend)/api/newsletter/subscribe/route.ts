@@ -75,7 +75,7 @@ export async function POST(req: Request) {
         }
       | undefined;
 
-    const alreadyActive = doc?.status === "active" || isVerifiedOwner;
+    const alreadyActive = isVerifiedOwner;
 
     // Merge when omitted so subscribing from blog-index doesn't erase an existing Friday opt-in.
     const nextBlog = hasExplicitBlog
@@ -158,10 +158,14 @@ export async function POST(req: Request) {
         collection: "newsletter-subscribers" as any,
         id: doc.id,
         data: {
-          status: "pending",
+          status: doc.status === "active" ? "active" : "pending",
           source,
-          blogNewsletterEnabled: nextBlog,
-          fridayReminderEnabled: nextFriday,
+          ...(doc.status === "active"
+            ? {}
+            : {
+                blogNewsletterEnabled: nextBlog,
+                fridayReminderEnabled: nextFriday,
+              }),
           confirmTokenHash: tokenHash,
           confirmTokenExpires: expiresAtIso,
         },

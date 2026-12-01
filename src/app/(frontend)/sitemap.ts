@@ -5,6 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const baseRoutes = [
     { path: "", priority: 1.0 },
     { path: "/today", priority: 0.9 },
+    { path: "/ramadan", priority: 0.8 },
     { path: "/blog", priority: 0.7 },
     { path: "/quran", priority: 0.8 },
     { path: "/listen", priority: 0.8 },

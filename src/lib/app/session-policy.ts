@@ -83,6 +83,8 @@ export function isOfflineAccessiblePath(pathname: string): boolean {
   return (
     normalized === "/offline" ||
     normalized.startsWith("/offline/") ||
+    normalized === "/ramadan" ||
+    normalized.startsWith("/ramadan/") ||
     normalized === "/adhkar" ||
     normalized.startsWith("/adhkar/")
   );

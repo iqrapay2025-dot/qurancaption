@@ -67,7 +67,9 @@ export function getCategoryLabel(value?: string | null): string {
 export function sanitizeRelatedHref(href?: string | null): string | null {
   if (!href || typeof href !== "string") return null;
   const trimmed = href.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.includes("\\") || /[\x00-\x1f\x7f]/.test(trimmed)) {
+    return null;
+  }
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     return trimmed;
   }

@@ -60,6 +60,7 @@ function shouldCache(request) {
     pathname === "/offline/read" ||
     pathname === "/offline/mushaf" ||
     pathname === "/today" ||
+    pathname === "/ramadan" ||
     pathname === "/adhkar" ||
     pathname.startsWith("/adhkar/")
   ) {
@@ -73,7 +74,17 @@ function isPageNavigation(request) {
   if (!request) return false;
 
   const url = getUrl(request);
-  if (url.pathname.startsWith("/api/") || url.pathname === "/api" || url.pathname.startsWith("/_next/")) {
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/_next/") ||
+    url.pathname === "/admin" ||
+    url.pathname.startsWith("/admin/") ||
+    url.pathname === "/dashboard" ||
+    url.pathname.startsWith("/dashboard/") ||
+    url.pathname === "/billing" ||
+    url.pathname.startsWith("/billing/")
+  ) {
     return false;
   }
 

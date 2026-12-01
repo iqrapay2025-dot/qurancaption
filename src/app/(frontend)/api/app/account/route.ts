@@ -44,8 +44,10 @@ export async function PATCH(req: Request) {
   } else if (typeof b?.avatarUrl === "string") {
     const av = b.avatarUrl.trim();
     if (av) {
-      if (!av.startsWith("data:image/") && !av.startsWith("http://") && !av.startsWith("https://")) {
-        return fail("Avatar must be a valid image or image data URL.");
+      const isSafeRasterDataUrl = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[^\s<>"]+$/i.test(av);
+      const isHttpsUrl = /^https:\/\/[^\s<>"]+$/i.test(av);
+      if (!isSafeRasterDataUrl && !isHttpsUrl) {
+        return fail("Avatar must be a valid image (PNG, JPEG, WebP, GIF) or HTTPS URL.");
       }
       if (av.length > 500_000) {
         return fail("Avatar image is too large. Please select a smaller photo (under 500KB).");

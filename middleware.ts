@@ -6,7 +6,16 @@ import { rateLimit } from "./src/lib/app/rate-limit";
 // and the app rate endpoint in front of the route handlers. Uses Upstash Redis when
 // configured, with an in-memory fallback otherwise (see rate-limit.ts).
 export const config = {
-  matcher: ["/api/users/login", "/api/users/forgot-password", "/api/app/rate"],
+  matcher: [
+    "/api/users/login",
+    "/api/users/forgot-password",
+    "/api/users/reset-password",
+    "/api/admins/login",
+    "/api/admins/forgot-password",
+    "/api/admins/reset-password",
+    "/api/graphql",
+    "/api/app/rate",
+  ],
 };
 
 function tooManyRequests(retryAfter: number) {

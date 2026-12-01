@@ -38,6 +38,6 @@ export async function POST(req: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[billing] checkout failed:", msg);
-    return fail(`We couldn't start the checkout. ${msg}`.slice(0, 200), 502);
+    return fail("Could not start checkout right now. Please try again.", 502);
   }
 }

@@ -1,7 +1,9 @@
-import type { CollectionConfig } from 'payload'
+import type { Access, CollectionConfig } from 'payload'
 import { revalidatePath, revalidateTag } from 'next/cache'
 
 import { createFolderField, createTagField } from 'payload'
+
+const isAdmin: Access = ({ req }) => req.user?.collection === 'admins'
 
 function revalidateMediaDependents() {
   try {
@@ -16,6 +18,9 @@ export const Media: CollectionConfig = {
   slug: 'media',
   access: {
     read: () => true,
+    create: isAdmin,
+    update: isAdmin,
+    delete: isAdmin,
   },
   fields: [
     {
@@ -30,5 +35,7 @@ export const Media: CollectionConfig = {
     afterChange: [() => revalidateMediaDependents()],
     afterDelete: [() => revalidateMediaDependents()],
   },
-  upload: true,
+  upload: {
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+  },
 }

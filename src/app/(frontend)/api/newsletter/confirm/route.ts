@@ -75,7 +75,27 @@ export async function GET(req: Request) {
       );
     }
 
+    const expiresMs = doc.confirmTokenExpires ? Date.parse(doc.confirmTokenExpires) : NaN;
+    const isExpired = !Number.isFinite(expiresMs) || expiresMs < Date.now();
+    if (!doc.confirmTokenHash || isExpired || !verifyConfirmTokenHash(token, doc.confirmTokenHash)) {
+      return htmlPage(
+        "Confirmation Link Expired",
+        `<h1 style="margin:0 0 12px;font-size:20px;">Confirmation link invalid or expired</h1>
+         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5563;">Please re-enter your email on the <a href="/blog" style="color:#0c8a66;">Journal &amp; Guides</a> page to receive a fresh link.</p>`,
+        400
+      );
+    }
+
     if (doc.status === "active") {
+      await payload.update({
+        collection: "newsletter-subscribers" as any,
+        id: doc.id,
+        data: {
+          confirmTokenHash: null,
+          confirmTokenExpires: null,
+        },
+        overrideAccess: true,
+      });
       return htmlPage(
         "Already Confirmed",
         `<h1 style="margin:0 0 12px;font-size:20px;">You&apos;re subscribed</h1>
@@ -86,17 +106,6 @@ export async function GET(req: Request) {
            <a href="/today" style="color:#374151;text-decoration:none;">Open Today&apos;s Routine</a>
          </p>`,
         200
-      );
-    }
-
-    const expiresMs = doc.confirmTokenExpires ? Date.parse(doc.confirmTokenExpires) : NaN;
-    const isExpired = !Number.isFinite(expiresMs) || expiresMs < Date.now();
-    if (isExpired || !verifyConfirmTokenHash(token, doc.confirmTokenHash)) {
-      return htmlPage(
-        "Confirmation Link Expired",
-        `<h1 style="margin:0 0 12px;font-size:20px;">Confirmation link invalid or expired</h1>
-         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5563;">Please re-enter your email on the <a href="/blog" style="color:#0c8a66;">Journal &amp; Guides</a> page to receive a fresh link.</p>`,
-        400
       );
     }
 

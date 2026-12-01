@@ -199,7 +199,7 @@ describe("POST /api/app/auto-time success path", () => {
   });
 
   it("blocks free users at the monthly limit with 402", async () => {
-    usageDocs.push({ id: "u-1", user: "1", month: "2026-11", count: 3 });
+    usageDocs.push({ id: "u-1", user: "1", month: new Date().toISOString().slice(0, 7), count: 3 });
     vi.mocked(transcribeWords).mockResolvedValue(words);
     const r = await POST(formBody(fileInput("a.mp3", 1000), verses));
     expect(r.status).toBe(402);

@@ -55,10 +55,22 @@ const allowedOrigins = Array.from(
   ),
 )
 
+const payloadSecret = (() => {
+  const configured = process.env.PAYLOAD_SECRET?.trim()
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < 32) {
+      throw new Error('PAYLOAD_SECRET must be set (min 32 chars) in production')
+    }
+    return configured
+  }
+  return configured || 'aayah-studio-payload-secret-fallback-key-min-32-chars-long'
+})()
+
 export default buildConfig({
   serverURL: '',
   csrf: allowedOrigins,
-  secret: process.env.PAYLOAD_SECRET || 'aayah-studio-payload-secret-fallback-key-min-32-chars-long',
+  graphQL: { disable: true },
+  secret: payloadSecret,
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || process.env.POSTGRES_URL,

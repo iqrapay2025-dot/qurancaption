@@ -11,6 +11,7 @@ import AccountMenu from "./AccountMenu";
 import { useSession, type AppUser } from "@/lib/app/client";
 import type { AuthMode } from "./AuthDialog";
 import { NAV_ITEMS, isActive } from "@/lib/nav";
+import { loadRamadanSettings, shouldShowRamadanNav } from "@/lib/ramadan/dates";
 import { getActiveDonateUrl } from "@/lib/donate";
 import { ToursMenu } from "./tour/ToursMenu";
 import { InstallAppButton } from "./InstallAppButton";
@@ -97,6 +98,15 @@ export function SiteHeader({
   const pathname = usePathname();
   const themeHook = useTheme();
   const hasDonateUrl = !!getActiveDonateUrl();
+  const [showRamadanNav, setShowRamadanNav] = useState(true);
+
+  useEffect(() => {
+    setShowRamadanNav(shouldShowRamadanNav(new Date(), loadRamadanSettings().startOffsetDays));
+  }, []);
+
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    item.href === "/ramadan" ? showRamadanNav : true
+  );
 
   const dark = propDark !== undefined ? propDark : themeHook.dark;
   const toggleTheme = propToggle !== undefined ? propToggle : themeHook.toggle;
@@ -247,7 +257,7 @@ export function SiteHeader({
           aria-label="Main navigation"
           className="hidden items-center justify-center gap-5 xl:gap-8 text-sm font-medium lg:flex"
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             if (item.children) {
               const active = isActive(pathname, item.label);
               const isOpen = openDropdown === item.label;
@@ -535,7 +545,7 @@ export function SiteHeader({
               <PrayerTimesHeaderChip />
             </div>
 
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               if (item.children) {
                 const active = isActive(pathname, item.label);
                 const isOpen = !!mobileOpenSections[item.label];

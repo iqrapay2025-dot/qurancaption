@@ -1,5 +1,7 @@
 import type { Access, CollectionConfig } from 'payload'
 
+const isAdmin: Access = ({ req }) => req.user?.collection === 'admins'
+
 const isSelf: Access = ({ req }) =>
   req.user?.collection === 'users' ? { id: { equals: req.user.id } } : false
 
@@ -13,10 +15,10 @@ export const Users: CollectionConfig = {
   admin: { useAsTitle: 'email', defaultColumns: ['email', 'name', 'blogNewsletterEnabled', 'fridayReminderEnabled', 'createdAt'] },
   auth: { tokenExpiration: 60 * 60 * 24 * 365 },
   access: {
-    create: () => true,
+    create: isAdmin,
     read: selfOrAdminRead,
-    update: isSelf,
-    delete: isSelf,
+    update: isAdmin,
+    delete: isAdmin,
     admin: () => false,
   },
   fields: [

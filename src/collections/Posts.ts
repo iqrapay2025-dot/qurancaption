@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import {
   BLOG_CATEGORIES,
   estimateReadingTimeMinutes,
+  sanitizeRelatedHref,
   slugifyTitle,
 } from "../lib/blog/utils";
 
@@ -146,6 +147,12 @@ export const Posts: CollectionConfig = {
       name: "relatedLinkHref",
       type: "text",
       maxLength: 200,
+      validate: (val: string | null | undefined) => {
+        if (!val || !String(val).trim()) return true;
+        return sanitizeRelatedHref(val)
+          ? true
+          : "Enter a safe internal path (e.g. /quran/67) or https:// URL.";
+      },
       admin: {
         description: "Optional internal path (e.g. /quran/67 or /#/editor)",
       },
