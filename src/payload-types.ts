@@ -62,16 +62,16 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_29872B0C".
+ * via the `definition` "LexicalNodes_8112BFF7".
  */
-export type LexicalNodes_29872B0C =
+export type LexicalNodes_8112BFF7 =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_29872B0C>
+  | SerializedParagraphNode<LexicalNodes_8112BFF7>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_29872B0C>
+  | SerializedQuoteNode<LexicalNodes_8112BFF7>
   | SerializedRelationshipNode<
       | 'admins'
       | 'folders'
@@ -83,17 +83,18 @@ export type LexicalNodes_29872B0C =
       | 'usage-projects'
       | 'usage-auto-time'
       | 'posts'
+      | 'post-likes'
       | 'newsletter-subscribers'
       | 'payload-kv'
       | 'payload-locked-documents'
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_29872B0C, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_29872B0C, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_29872B0C>
-  | SerializedListItemNode<LexicalNodes_29872B0C>
-  | SerializedHeadingNode<LexicalNodes_29872B0C>;
+  | SerializedAutoLinkNode<LexicalNodes_8112BFF7, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_8112BFF7, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_8112BFF7>
+  | SerializedListItemNode<LexicalNodes_8112BFF7>
+  | SerializedHeadingNode<LexicalNodes_8112BFF7>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -125,6 +126,7 @@ export interface Config {
     'usage-projects': UsageProject;
     'usage-auto-time': UsageAutoTime;
     posts: Post;
+    'post-likes': PostLike;
     'newsletter-subscribers': NewsletterSubscriber;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -145,6 +147,7 @@ export interface Config {
     'usage-projects': UsageProjectsSelect<false> | UsageProjectsSelect<true>;
     'usage-auto-time': UsageAutoTimeSelect<false> | UsageAutoTimeSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
+    'post-likes': PostLikesSelect<false> | PostLikesSelect<true>;
     'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -653,7 +656,7 @@ export interface Post {
   publishedAt?: string | null;
   excerpt: string;
   coverImage?: (number | null) | Media;
-  content: LexicalRichText<LexicalNodes_29872B0C>;
+  content: LexicalRichText<LexicalNodes_8112BFF7>;
   authorName?: string | null;
   /**
    * Auto-estimated from article length if left blank
@@ -671,6 +674,37 @@ export interface Post {
    * Auto-stamped once emailed in the Monday weekly newsletter
    */
   newsletterSentAt?: string | null;
+  viewCount?: number | null;
+  likeCount?: number | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-likes".
+ */
+export interface PostLike {
+  id: number;
+  post: number | Post;
+  clientId: string;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -797,6 +831,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'posts';
         value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'post-likes';
+        value: number | PostLike;
       } | null)
     | ({
         relationTo: 'newsletter-subscribers';
@@ -1115,6 +1153,20 @@ export interface PostsSelect<T extends boolean = true> {
   relatedLinkLabel?: T;
   relatedLinkHref?: T;
   newsletterSentAt?: T;
+  viewCount?: T;
+  likeCount?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "post-likes_select".
+ */
+export interface PostLikesSelect<T extends boolean = true> {
+  post?: T;
+  clientId?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1236,6 +1288,7 @@ export interface CollectionQueryWidget {
       | 'usage-projects'
       | 'usage-auto-time'
       | 'posts'
+      | 'post-likes'
       | 'newsletter-subscribers';
     where?:
       | {
@@ -1271,6 +1324,7 @@ export interface ActivityWidget {
           | 'usage-projects'
           | 'usage-auto-time'
           | 'posts'
+          | 'post-likes'
           | 'newsletter-subscribers'
         )[]
       | null;

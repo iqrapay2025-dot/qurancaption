@@ -7,8 +7,11 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SocialLinks } from "@/components/SocialLinks";
 import { BlogRichText } from "@/components/blog/BlogRichText";
 import { NewsletterSubscribeCard } from "@/components/blog/NewsletterSubscribeCard";
+import { BlogEngagementBar } from "@/components/blog/BlogEngagementBar";
+import { BlogViewTracker } from "@/components/blog/BlogViewTracker";
 import { getPublishedPostBySlug, getPublishedPostSlugs } from "@/lib/blog/posts";
-import { getCategoryLabel } from "@/lib/blog/utils";
+import { buildBlogShareUrl, getCategoryLabel } from "@/lib/blog/utils";
+import { siteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 
@@ -37,7 +40,9 @@ export async function generateMetadata({
       title: post.title,
       description: post.excerpt,
       publishedTime: post.publishedAt ?? undefined,
-      images: post.coverImage ? [{ url: post.coverImage.url, alt: post.coverImage.alt }] : undefined,
+      images: post.coverImage
+        ? [{ url: post.coverImage.url, alt: post.coverImage.alt }]
+        : undefined,
     },
   };
 }
@@ -55,11 +60,7 @@ function formatArticleDate(iso?: string | null): string {
   }
 }
 
-export default async function BlogPostPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const post = await getPublishedPostBySlug(slug);
   if (!post) notFound();
@@ -71,6 +72,7 @@ export default async function BlogPostPage({
       <SiteHeader />
 
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-8 sm:py-12">
+        <BlogViewTracker slug={post.slug} />
         <div className="mb-6">
           <Link
             href="/blog"
@@ -92,7 +94,7 @@ export default async function BlogPostPage({
 
             <p className="text-base text-muted-foreground leading-relaxed">{post.excerpt}</p>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground border-y border-border/70 py-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-border/70 py-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <User size={13} aria-hidden="true" /> {post.authorName}
               </span>
@@ -104,6 +106,17 @@ export default async function BlogPostPage({
               <span className="inline-flex items-center gap-1.5">
                 <Clock size={13} aria-hidden="true" /> {post.readingTimeMinutes} min read
               </span>
+              <BlogEngagementBar
+                slug={post.slug}
+                title={post.title}
+                excerpt={post.excerpt}
+                shareUrl={buildBlogShareUrl(post.slug, siteUrl())}
+                viewCount={post.viewCount}
+                likeCount={post.likeCount}
+                likedByMe={post.likedByMe}
+                density="article"
+                refreshOnMount
+              />
             </div>
           </header>
 

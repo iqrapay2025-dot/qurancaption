@@ -16,6 +16,7 @@ import { UsageVerses } from './collections/UsageVerses'
 import { UsageProjects } from './collections/UsageProjects'
 import { UsageAutoTime } from './collections/UsageAutoTime'
 import { Posts } from './collections/Posts'
+import { PostLikes } from './collections/PostLikes'
 import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
 import { createPayloadEmailAdapter } from './lib/app/payload-email-adapter'
 
@@ -77,7 +78,21 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
   },
   i18n: { fallbackLanguage: 'en', supportedLanguages: { en: adminLanguage } },
-  collections: [Admins, Media, Folders, Tags, Users, Projects, BillingEvents, UsageVerses, UsageProjects, UsageAutoTime, Posts, NewsletterSubscribers],
+  collections: [
+    Admins,
+    Media,
+    Folders,
+    Tags,
+    Users,
+    Projects,
+    BillingEvents,
+    UsageVerses,
+    UsageProjects,
+    UsageAutoTime,
+    Posts,
+    PostLikes,
+    NewsletterSubscribers,
+  ],
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   localization: { locales: [{ code: 'en', label: 'English' }], fallback: true, defaultLocale: 'en' },
 storage: [

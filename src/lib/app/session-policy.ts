@@ -22,9 +22,10 @@ const PUBLIC_EXACT_ROUTES = new Set([
   "/refunds",
   "/sources",
   "/dashboard",
+  "/blog",
 ]);
 
-const PUBLIC_PREFIXES = ["/donate/", "/dashboard/", "/admin"];
+const PUBLIC_PREFIXES = ["/donate/", "/dashboard/", "/admin", "/blog/"];
 const PROTECTED_STUDIO_HASH_PREFIXES = ["#/projects", "#/settings"];
 
 /**

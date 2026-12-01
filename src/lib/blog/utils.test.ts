@@ -5,12 +5,14 @@ import {
   estimateReadingTimeMinutes,
   getCategoryLabel,
   sanitizeRelatedHref,
+  formatEngagementCount,
+  buildBlogShareUrl,
 } from "./utils";
 
 describe("blog utils", () => {
   it("slugifies article titles cleanly", () => {
     expect(slugifyTitle("How to Memorize Surah Al-Mulk (Step-by-Step)")).toBe(
-      "how-to-memorize-surah-al-mulk-step-by-step"
+      "how-to-memorize-surah-al-mulk-step-by-step",
     );
     expect(slugifyTitle("   Café & Qur'ān Tips!   ")).toBe("cafe-qur-an-tips");
     expect(slugifyTitle("")).toBe("");
@@ -37,7 +39,7 @@ describe("blog utils", () => {
       },
     };
     expect(extractPlainTextFromLexical(lexical)).toBe(
-      "Getting Started Open the Madani Mushaf before bed."
+      "Getting Started Open the Madani Mushaf before bed.",
     );
     expect(extractPlainTextFromLexical(null)).toBe("");
   });
@@ -57,11 +59,29 @@ describe("blog utils", () => {
     expect(sanitizeRelatedHref("/quran/67")).toBe("/quran/67");
     expect(sanitizeRelatedHref("/#/editor?surah=18")).toBe("/#/editor?surah=18");
     expect(sanitizeRelatedHref("https://aayahstudio.vercel.app/today")).toBe(
-      "https://aayahstudio.vercel.app/today"
+      "https://aayahstudio.vercel.app/today",
     );
     expect(sanitizeRelatedHref("javascript:alert(1)")).toBeNull();
     expect(sanitizeRelatedHref("//evil.example.com")).toBeNull();
     expect(sanitizeRelatedHref("http://insecure.example.com")).toBeNull();
     expect(sanitizeRelatedHref("   ")).toBeNull();
+  });
+
+  it("formats engagement counts compactly", () => {
+    expect(formatEngagementCount(15)).toBe("15");
+    expect(formatEngagementCount(999)).toBe("999");
+    expect(formatEngagementCount(1_200)).toBe("1.2K");
+    expect(formatEngagementCount(1_000_000)).toBe("1M");
+    expect(formatEngagementCount(-4)).toBe("0");
+    expect(formatEngagementCount(Number.NaN)).toBe("0");
+  });
+
+  it("builds encoded absolute article links and never returns localhost", () => {
+    expect(buildBlogShareUrl("surah-al-mulk", "https://journal.example/")).toBe(
+      "https://journal.example/blog/surah-al-mulk",
+    );
+    expect(buildBlogShareUrl("a/b", "http://localhost:3001")).toBe(
+      "https://aayahstudio.vercel.app/blog/a%2Fb",
+    );
   });
 });

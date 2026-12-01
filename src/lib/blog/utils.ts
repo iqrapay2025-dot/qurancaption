@@ -9,7 +9,11 @@ export const BLOG_CATEGORIES: {
   { value: "quran", label: "Quran Reflections", description: "Surah & ayah insights" },
   { value: "hifz", label: "Hifz & Memorization", description: "Retention methods & routines" },
   { value: "adhkar", label: "Adhkar & Sunnah", description: "Daily remembrance guides" },
-  { value: "studio", label: "Caption Studio Tips", description: "Editing & video export workflows" },
+  {
+    value: "studio",
+    label: "Caption Studio Tips",
+    description: "Editing & video export workflows",
+  },
 ];
 
 export function slugifyTitle(input: string): string {
@@ -71,4 +75,37 @@ export function sanitizeRelatedHref(href?: string | null): string | null {
     return trimmed;
   }
   return null;
+}
+
+export function formatEngagementCount(value: number): string {
+  const count = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  if (count < 1_000) return String(count);
+  const units = [
+    { value: 1_000_000_000, suffix: "B" },
+    { value: 1_000_000, suffix: "M" },
+    { value: 1_000, suffix: "K" },
+  ];
+  let unitIndex = units.findIndex((unit) => count >= unit.value);
+  let rounded = Math.round((count / units[unitIndex].value) * 10) / 10;
+  if (rounded >= 1_000 && unitIndex > 0) {
+    unitIndex -= 1;
+    rounded = Math.round((count / units[unitIndex].value) * 10) / 10;
+  }
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}${units[unitIndex].suffix}`;
+}
+
+export function buildBlogShareUrl(slug: string, baseUrl: string): string {
+  let origin = "https://aayahstudio.vercel.app";
+  try {
+    const parsed = new URL(baseUrl);
+    const local =
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1" ||
+      parsed.hostname.endsWith(".localhost");
+    if (parsed.protocol === "https:" && !local) origin = parsed.origin;
+  } catch {
+    // Keep the canonical production origin for an invalid base URL.
+  }
+  return `${origin}/blog/${encodeURIComponent(slug)}`;
 }

@@ -36,6 +36,11 @@ function normalizeCoverImage(raw: unknown, fallbackAlt: string): BlogCoverImage 
   };
 }
 
+function normalizeCount(value: unknown): number {
+  const count = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+}
+
 function normalizePostSummary(doc: any): BlogPostSummary {
   const title = typeof doc?.title === "string" ? doc.title : "Untitled Article";
   const slug = typeof doc?.slug === "string" ? doc.slug : String(doc?.id ?? "");
@@ -57,6 +62,9 @@ function normalizePostSummary(doc: any): BlogPostSummary {
     readingTimeMinutes: reading,
     publishedAt: typeof doc?.publishedAt === "string" ? doc.publishedAt : null,
     coverImage: normalizeCoverImage(doc?.coverImage, title),
+    viewCount: normalizeCount(doc?.viewCount),
+    likeCount: normalizeCount(doc?.likeCount),
+    likedByMe: false,
   };
 }
 

@@ -165,6 +165,22 @@ export const Posts: CollectionConfig = {
         description: "Auto-stamped once emailed in the Monday weekly newsletter",
       },
     },
+    {
+      name: "viewCount",
+      type: "number",
+      min: 0,
+      defaultValue: 0,
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true, position: "sidebar" },
+    },
+    {
+      name: "likeCount",
+      type: "number",
+      min: 0,
+      defaultValue: 0,
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true, position: "sidebar" },
+    },
   ],
   hooks: {
     beforeValidate: [

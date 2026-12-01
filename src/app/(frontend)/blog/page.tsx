@@ -6,6 +6,7 @@ import { BlogListClient } from "@/components/blog/BlogListClient";
 import { NewsletterSubscribeCard } from "@/components/blog/NewsletterSubscribeCard";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { getPublishedPosts } from "@/lib/blog/posts";
+import { siteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 
@@ -32,15 +33,14 @@ export default async function BlogIndexPage() {
             </div>
             <TourReplayButton tourId="blog" label="Take Tour" />
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-            Journal &amp; Guides
-          </h1>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Journal &amp; Guides</h1>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Practical guides on Quran memorization, daily adhkar, Surah reflections, and crafting calm, readable Quran videos.
+            Practical guides on Quran memorization, daily adhkar, Surah reflections, and crafting
+            calm, readable Quran videos.
           </p>
         </header>
 
-        <BlogListClient posts={posts} />
+        <BlogListClient posts={posts} baseUrl={siteUrl()} />
 
         <NewsletterSubscribeCard source="blog-index" />
       </main>

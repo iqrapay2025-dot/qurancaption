@@ -20,6 +20,19 @@ describe("Posts access & hooks", () => {
     }
   });
 
+  it("keeps engagement counters read-only to Payload users", () => {
+    const fields = Posts.fields as Array<{
+      name?: string;
+      access?: { create?: (args: any) => unknown; update?: (args: any) => unknown };
+    }>;
+    for (const name of ["viewCount", "likeCount"]) {
+      const field = fields.find((candidate) => candidate.name === name);
+      expect(field?.access?.create?.(admin)).toBe(false);
+      expect(field?.access?.update?.(admin)).toBe(false);
+      expect(field?.access?.update?.(anon)).toBe(false);
+    }
+  });
+
   it("auto-generates slug, publishedAt, and readingTimeMinutes on beforeValidate", async () => {
     const beforeValidate = Posts.hooks?.beforeValidate?.[0];
     expect(beforeValidate).toBeTypeOf("function");
@@ -29,7 +42,9 @@ describe("Posts access & hooks", () => {
       status: "published",
       content: {
         root: {
-          children: [{ type: "paragraph", children: [{ type: "text", text: "SubhanAllah wa bihamdihi" }] }],
+          children: [
+            { type: "paragraph", children: [{ type: "text", text: "SubhanAllah wa bihamdihi" }] },
+          ],
         },
       },
     };

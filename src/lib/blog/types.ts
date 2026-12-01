@@ -15,6 +15,9 @@ export interface BlogPostSummary {
   readingTimeMinutes: number;
   publishedAt: string | null;
   coverImage: BlogCoverImage | null;
+  viewCount: number;
+  likeCount: number;
+  likedByMe: boolean;
 }
 
 export interface BlogPostDetail extends BlogPostSummary {

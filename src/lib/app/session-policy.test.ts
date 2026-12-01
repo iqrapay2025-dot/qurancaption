@@ -27,6 +27,8 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/sources")).toBe(true);
     expect(isPublicPath("/dashboard")).toBe(true);
     expect(isPublicPath("/admin")).toBe(true);
+    expect(isPublicPath("/blog")).toBe(true);
+    expect(isPublicPath("/blog/getting-started")).toBe(true);
   });
 
   it("keeps new #/editor open for 1 free guest export while gating saved projects, projects list, and settings", () => {
@@ -50,8 +52,6 @@ describe("isPublicPath", () => {
       "/adhkar/morning",
       "/planner",
       "/planner/progress",
-      "/blog",
-      "/blog/getting-started",
       "/guide",
       "/ayah/2/255",
       "/offline",
