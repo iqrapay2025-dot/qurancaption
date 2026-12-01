@@ -9,6 +9,10 @@ describe("sitemap", () => {
 
     expect(urls).toContain(`${SITE.url}/quran`);
     expect(urls).toContain(`${SITE.url}/listen`);
+    expect(urls).toContain(`${SITE.url}/ramadan`);
+    expect(urls).toContain(`${SITE.url}/ramadan/khatam`);
+    expect(urls).toContain(`${SITE.url}/ramadan/tracker`);
+    expect(urls).toContain(`${SITE.url}/adhkar/ramadan`);
     expect(urls).toContain(`${SITE.url}/sources`);
     expect(urls).toContain(`${SITE.url}/donate`);
     expect(urls).not.toContain(`${SITE.url}/donate/thank-you`);

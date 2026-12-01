@@ -7,6 +7,7 @@ import afterSalahData from "../../../data/adhkar/after-salah.json";
 import sleepData from "../../../data/adhkar/sleep.json";
 import wakingData from "../../../data/adhkar/waking.json";
 import generalData from "../../../data/adhkar/general.json";
+import ramadanData from "../../../data/adhkar/ramadan.json";
 import allData from "../../../data/adhkar/adhkar.json";
 
 const categoryMap: Record<AdhkarCategory, AdhkarItem[]> = {
@@ -16,6 +17,7 @@ const categoryMap: Record<AdhkarCategory, AdhkarItem[]> = {
   sleep: sleepData as AdhkarItem[],
   waking: wakingData as AdhkarItem[],
   general: generalData as AdhkarItem[],
+  ramadan: ramadanData as AdhkarItem[],
 };
 
 const allAdhkarList = allData as AdhkarItem[];

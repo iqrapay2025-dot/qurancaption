@@ -58,11 +58,11 @@ describe("NAV_ITEMS", () => {
     expect(QURAN_CHILDREN).toEqual(quranItem?.children);
   });
 
-  it("Adhkar dropdown has the expected children: All Adhkar & Du'as, Morning Adhkar, Evening Adhkar, After Salah, Before Sleep", () => {
+  it("Adhkar dropdown has the expected children: All Adhkar & Du'as, Morning Adhkar, Evening Adhkar, After Salah, Before Sleep, Ramadan Du'as", () => {
     const adhkarItem = NAV_ITEMS.find((item) => item.label === "Adhkar");
     expect(adhkarItem).toBeDefined();
     expect(adhkarItem?.children).toBeDefined();
-    expect(adhkarItem?.children?.length).toBe(5);
+    expect(adhkarItem?.children?.length).toBe(6);
 
     expect(adhkarItem?.children?.[0]).toEqual({
       label: "All Adhkar & Du'as",
@@ -96,6 +96,13 @@ describe("NAV_ITEMS", () => {
       label: "Before Sleep",
       description: "Night protection and Sunnah adhkar",
       href: "/adhkar/sleep",
+      icon: "Moon",
+    });
+
+    expect(adhkarItem?.children?.[5]).toEqual({
+      label: "Ramadan Du'as",
+      description: "Iftar, Suhoor & Laylat al-Qadr supplications",
+      href: "/adhkar/ramadan",
       icon: "Moon",
     });
 

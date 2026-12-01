@@ -39,7 +39,7 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/", "#/settings")).toBe(false);
   });
 
-  it("gates all app and content pages", () => {
+  it("allows open exploration of worship, reading, listening, Ramadan, planner, offline, and guide pages", () => {
     for (const p of [
       "/today",
       "/quran",
@@ -50,14 +50,23 @@ describe("isPublicPath", () => {
       "/listen",
       "/adhkar",
       "/adhkar/morning",
+      "/adhkar/ramadan",
+      "/ramadan",
+      "/ramadan/khatam",
+      "/ramadan/tracker",
       "/planner",
       "/planner/progress",
       "/guide",
       "/ayah/2/255",
       "/offline",
       "/offline/read",
-      "/billing/return",
     ]) {
+      expect(isPublicPath(p), p).toBe(true);
+    }
+  });
+
+  it("gates billing, account settings, and cloud-saved projects", () => {
+    for (const p of ["/billing/return", "/billing/checkout"]) {
       expect(isPublicPath(p), p).toBe(false);
     }
   });

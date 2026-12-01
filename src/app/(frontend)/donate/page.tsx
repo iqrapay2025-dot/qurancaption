@@ -3,6 +3,8 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getActiveDonateUrl } from "@/lib/donate";
 import { Heart, Server, BookOpen, Layers } from "lucide-react";
+import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
+import { MakkahSanctuaryIllustration } from "@/components/illustrations/RedesignMedia";
 
 export const metadata: Metadata = {
   title: "Support Aayah Studio",
@@ -17,19 +19,29 @@ export default function DonatePage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl flex-1 px-5 py-10 sm:py-14 w-full">
-        <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-2">
-          <Heart size={14} className="fill-primary text-primary" />
-          <span>Support the Project</span>
+      <main className="mx-auto max-w-4xl flex-1 px-5 py-10 sm:py-14 w-full">
+        <div className="editorial-arrive grid items-center gap-6 rounded-2xl border border-[#263662] bg-[#0c1329] p-6 sm:p-8 text-white shadow-xl md:grid-cols-12">
+          <div className="space-y-3 md:col-span-7">
+            <EditorialEyebrow darkSurface>SADAQAH JARIYAH • OPEN WORSHIP</EditorialEyebrow>
+            <div className="flex items-center gap-2 text-[#4cd68a] text-xs font-semibold uppercase tracking-wider">
+              <Heart size={14} className="fill-[#4cd68a] text-[#4cd68a]" />
+              <span>Support the Project</span>
+            </div>
+
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-white">
+              Support Aayah Studio
+            </h1>
+
+            <p className="text-sm leading-relaxed text-[#9aa6c4] sm:text-base">
+              Reading and listening to the Quran are free for everyone, with no account needed. Aayah Studio is built for the global community, and your donations help keep it free, accessible, and ad-free for all.
+            </p>
+          </div>
+          <div className="md:col-span-5">
+            <div className="chamfer-frame overflow-hidden border border-[#2ebd6e]/40 h-48">
+              <MakkahSanctuaryIllustration className="h-full w-full" />
+            </div>
+          </div>
         </div>
-
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl text-foreground">
-          Support Aayah Studio
-        </h1>
-
-        <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Reading and listening to the Quran are free for everyone, with no account needed. Aayah Studio is built for the global community, and your donations help keep it free, accessible, and ad-free for all.
-        </p>
 
         {donateUrl ? (
           <>

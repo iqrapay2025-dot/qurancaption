@@ -20,6 +20,7 @@ export const CATEGORY_AUDIO_SIZE_ESTIMATES: Record<
   sleep: { bytes: 3850000, formatted: "3.7 MB", count: 8 },
   waking: { bytes: 785736, formatted: "0.8 MB", count: 3 },
   general: { bytes: 5600000, formatted: "5.4 MB", count: 37 },
+  ramadan: { bytes: 0, formatted: "0 MB", count: 0 },
 };
 
 /**

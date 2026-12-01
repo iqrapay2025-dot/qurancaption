@@ -4,7 +4,8 @@ export type AdhkarCategory =
   | "after-salah"
   | "sleep"
   | "waking"
-  | "general";
+  | "general"
+  | "ramadan";
 
 export interface AdhkarSource {
   book: string;
@@ -110,5 +111,15 @@ export const ADHKAR_CATEGORIES: AdhkarCategoryMeta[] = [
     icon: "BookOpen",
     color: "teal",
     suggestedTime: "Throughout the Day",
+  },
+  {
+    slug: "ramadan",
+    title: "Ramadan Du'as & Adhkar",
+    titleArabic: "أَدْعِيَةُ رَمَضَانَ",
+    description:
+      "Authentic supplications and Prophetic reminders for fasting, Iftar, Suhoor, and Laylat al-Qadr.",
+    icon: "Moon",
+    color: "gold",
+    suggestedTime: "Throughout Ramadan",
   },
 ];

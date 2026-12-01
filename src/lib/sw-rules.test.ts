@@ -52,6 +52,8 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://ayahstudio.com/offline/mushaf", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/today", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/ramadan", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/ramadan/khatam", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/ramadan/tracker", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/adhkar", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/adhkar/morning", method: "GET" })).toBe(true);
   });

@@ -62,6 +62,7 @@ export function publicUser(u: User) {
     avatarUrl?: string | null;
     fridayReminderEnabled?: boolean | null;
     blogNewsletterEnabled?: boolean | null;
+    ramadanDailyEnabled?: boolean | null;
     hasPassword?: boolean | null;
   };
   return {
@@ -72,6 +73,7 @@ export function publicUser(u: User) {
     emailVerified: raw.emailVerified ?? !!raw.emailVerifiedAt,
     fridayReminderEnabled: Boolean(raw.fridayReminderEnabled),
     blogNewsletterEnabled: Boolean(raw.blogNewsletterEnabled),
+    ramadanDailyEnabled: Boolean(raw.ramadanDailyEnabled),
     hasPassword: raw.hasPassword !== false,
   };
 }

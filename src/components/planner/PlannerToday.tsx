@@ -38,6 +38,8 @@ import {
   StrengthRating,
 } from "@/lib/planner/types";
 import { getPaceEstimate } from "@/lib/planner/pace";
+import { PlannerGrowthIllustration } from "@/components/illustrations/RedesignMedia";
+import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
 import { generateMushafUnits } from "@/lib/planner/mushaf-grid";
 import {
   generateToday,
@@ -201,25 +203,31 @@ export function PlannerToday() {
     return (
       <PlannerShell activeTab="today">
         <div className="flex-1 flex items-center justify-center py-6 sm:py-12">
-          <div className="w-full max-w-lg rounded-[28px] sm:rounded-[32px] bg-white dark:bg-[#15231e] p-6 sm:p-8 shadow-2xl border border-white/60 dark:border-white/10 text-center space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
-              <BookOpen size={32} />
+          <div className="editorial-arrive w-full max-w-lg overflow-hidden rounded-[28px] sm:rounded-[32px] bg-white dark:bg-[#15231e] shadow-2xl border border-border text-center">
+            <div className="h-44 w-full overflow-hidden">
+              <PlannerGrowthIllustration className="h-full w-full" />
             </div>
-            <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-foreground">
-                Hifz & Muraja'ah Planner
-              </h1>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Organize your daily Quran memorization into Sabaq (new lesson),
-                Sabqi (recent revision), and Manzil (cycle revision).
-              </p>
+            <div className="p-6 sm:p-8 space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto shadow-inner -mt-12 relative z-10 ring-4 ring-white dark:ring-[#15231e]">
+                <BookOpen size={28} />
+              </div>
+              <EditorialEyebrow className="justify-center">MEMORIZATION PLANNER</EditorialEyebrow>
+              <div className="space-y-2">
+                <h1 className="text-2xl font-bold text-foreground">
+                  Hifz &amp; Muraja&apos;ah Planner
+                </h1>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Organize your daily Quran memorization into Sabaq (new lesson),
+                  Sabqi (recent revision), and Manzil (cycle revision).
+                </p>
+              </div>
+              <Link
+                href="/planner/setup"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-primary hover:brightness-95 text-primary-foreground font-bold text-sm shadow-md transition-all"
+              >
+                Create Your Plan <ChevronRight size={16} />
+              </Link>
             </div>
-            <Link
-              href="/planner/setup"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0c8a66] hover:bg-[#097455] text-white font-bold text-sm shadow-md transition-all"
-            >
-              Create Your Plan <ChevronRight size={16} />
-            </Link>
           </div>
         </div>
       </PlannerShell>

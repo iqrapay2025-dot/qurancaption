@@ -78,6 +78,12 @@ export const NewsletterSubscribers: CollectionConfig = {
       index: true,
     },
     {
+      name: "ramadanDailyEnabled",
+      type: "checkbox",
+      defaultValue: false,
+      index: true,
+    },
+    {
       name: "confirmTokenHash",
       type: "text",
       access: neverAccessible,
@@ -107,6 +113,12 @@ export const NewsletterSubscribers: CollectionConfig = {
     },
     {
       name: "lastFridayReminderSentAt",
+      type: "date",
+      access: adminReadOnly,
+      admin: { readOnly: true },
+    },
+    {
+      name: "lastRamadanDailySentAt",
       type: "date",
       access: adminReadOnly,
       admin: { readOnly: true },

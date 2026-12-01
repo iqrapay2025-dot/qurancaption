@@ -212,7 +212,9 @@ function CategoryPageContent({
   const nextCat =
     currentIndex < ADHKAR_CATEGORIES.length - 1 ? ADHKAR_CATEGORIES[currentIndex + 1] : null;
 
-  const audioSizeEstimate = CATEGORY_AUDIO_SIZE_ESTIMATES[categorySlug]?.formatted;
+  const categoryAudioMeta = CATEGORY_AUDIO_SIZE_ESTIMATES[categorySlug];
+  const audioSizeEstimate =
+    categoryAudioMeta && categoryAudioMeta.count > 0 ? categoryAudioMeta.formatted : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">

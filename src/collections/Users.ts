@@ -55,6 +55,8 @@ export const Users: CollectionConfig = {
     { name: 'lastFridayReminderSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
     { name: 'blogNewsletterEnabled', type: 'checkbox', defaultValue: false, index: true },
     { name: 'lastBlogNewsletterSentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
+    { name: 'ramadanDailyEnabled', type: 'checkbox', defaultValue: false, index: true },
+    { name: 'lastRamadanDailySentAt', type: 'date', access: { create: () => false, update: () => false, read: adminRead } },
     {
       name: 'hasPassword',
       type: 'checkbox',

@@ -7,6 +7,8 @@ import { buildMistakeReportMailto } from "@/lib/mistake-report";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { SocialLinks } from "@/components/SocialLinks";
 import { getActiveDonateUrl } from "@/lib/donate";
+import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
+import { AudioRecitationIllustration } from "@/components/illustrations/RedesignMedia";
 
 export const metadata: Metadata = {
   title: "Listen to the Quran - Full Surah Recitations | Aayah Studio",
@@ -37,16 +39,24 @@ export default function ListenPage() {
         <div className="mx-auto max-w-6xl px-3 sm:px-6 py-6 sm:py-12 w-full max-w-full">
           <ContinueCard className="mb-6 sm:mb-8" />
           {/* Header Title & Subtitle */}
-          <div className="mb-6 sm:mb-8 text-center sm:text-left">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-4xl text-foreground">
-              Listen to the Quran
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Reading and listening are free. No account needed.
-            </p>
-            <p className="mt-1.5 sm:mt-2 text-xs sm:text-base text-muted-foreground">
-              Full-surah recitations by the reciter you choose. Pick a surah and press play.
-            </p>
+          <div className="editorial-arrive mb-6 sm:mb-8 grid items-center gap-6 rounded-2xl border border-[#263662] bg-[#0c1329] p-5 sm:p-7 text-white shadow-xl md:grid-cols-12">
+            <div className="space-y-2 md:col-span-7 text-center sm:text-left">
+              <EditorialEyebrow darkSurface>RECITATION PLAYER • OPEN ACCESS</EditorialEyebrow>
+              <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl text-white">
+                Listen to the Quran
+              </h1>
+              <p className="text-xs text-[#4cd68a] font-medium">
+                Reading and listening are free. No account needed.
+              </p>
+              <p className="text-xs sm:text-base text-[#9aa6c4]">
+                Full-surah recitations by the reciter you choose. Pick a surah and press play.
+              </p>
+            </div>
+            <div className="md:col-span-5">
+              <div className="overflow-hidden rounded-xl border border-[#263662] h-40 sm:h-44">
+                <AudioRecitationIllustration className="h-full w-full" />
+              </div>
+            </div>
           </div>
 
           {/* Client Player Component */}

@@ -1,8 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CalendarPlus, Moon } from "lucide-react";
+import { Bell, CalendarPlus, Download, Moon, Share2 } from "lucide-react";
 import type { RamadanState } from "@/lib/ramadan/dates";
+import { buildRamadanOgUrl } from "@/lib/ramadan/og-params";
+import {
+  loadRamadanReminderSettings,
+  saveRamadanReminderSettings,
+  type RamadanReminderSettings,
+} from "@/lib/ramadan/reminders";
+import { ShareRamadanModal } from "./ShareRamadanModal";
 
 function formatDateHeading(d: Date): string {
   try {
@@ -41,21 +48,71 @@ function buildRamadanIcs(startDate: Date, hijriYear: number): string {
     `DTEND;VALUE=DATE:${ny}${nm}${nd}`,
     `SUMMARY:Expected Start of Ramadan ${hijriYear} AH`,
     "DESCRIPTION:Expected first day of Ramadan (subject to local moon sighting). Open Aayah Studio at /ramadan for Suhoor\\, Iftar\\, and reading plans.",
+    "BEGIN:VALARM",
+    "TRIGGER:-P1D",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:Ramadan ${hijriYear} AH starts tomorrow evening (subject to moonsighting).`,
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
 }
 
-export function CountdownCard({ state }: { state: RamadanState }) {
+export function CountdownCard({
+  state,
+  onOpenReminders,
+}: {
+  state: RamadanState;
+  onOpenReminders?: () => void;
+}) {
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [reminderSettings, setReminderSettings] = useState<RamadanReminderSettings | null>(null);
 
   useEffect(() => {
     setMounted(true);
     setNow(new Date());
+    setReminderSettings(loadRamadanReminderSettings());
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  const handleToggleCountdownReminder = (key: "countdown7d" | "countdown3d" | "countdown1d") => {
+    const current = reminderSettings ?? loadRamadanReminderSettings();
+    const updated = saveRamadanReminderSettings({ [key]: !current[key] });
+    setReminderSettings(updated);
+  };
+
+  const handleDownloadPng = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    const ogUrl = buildRamadanOgUrl({
+      template: "countdown",
+      days: state.daysUntilRamadan,
+      theme: "dark",
+      size: "square",
+    });
+    try {
+      const res = await fetch(ogUrl);
+      if (!res.ok) throw new Error("Failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ramadan-countdown-${state.daysUntilRamadan}-days.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      window.open(ogUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const handleDownloadIcs = () => {
     const ics = buildRamadanIcs(state.expectedStartDate, state.hijriYear);
@@ -162,15 +219,91 @@ export function CountdownCard({ state }: { state: RamadanState }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownloadIcs}
-          className="inline-flex items-center justify-center gap-1.5 self-start shrink-0 rounded-lg border border-border bg-background hover:bg-muted px-3.5 py-2 text-xs font-semibold text-foreground transition-colors cursor-pointer"
-        >
-          <CalendarPlus size={14} className="text-primary" aria-hidden="true" />
-          <span>Add to calendar</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            aria-label="Share Ramadan countdown card"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] min-w-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+          >
+            <Share2 size={14} className="text-primary" aria-hidden="true" />
+            <span>Share</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadPng}
+            disabled={downloading}
+            aria-label="Download Ramadan countdown image"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] min-w-[44px] text-xs font-semibold text-foreground transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <Download size={14} className="text-primary" aria-hidden="true" />
+            <span>{downloading ? "Saving…" : "PNG"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRemindOpen((prev) => !prev)}
+            aria-expanded={remindOpen}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+          >
+            <Bell size={14} className="text-primary" aria-hidden="true" />
+            <span>Remind me</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadIcs}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+          >
+            <CalendarPlus size={14} className="text-primary" aria-hidden="true" />
+            <span>Add to calendar</span>
+          </button>
+        </div>
       </div>
+
+      {remindOpen && mounted && reminderSettings && (
+        <div className="rounded-xl border border-border bg-background/80 p-3.5 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-foreground">
+              Remind me before Ramadan (in-app while site is open)
+            </span>
+            {onOpenReminders && (
+              <button
+                type="button"
+                onClick={onOpenReminders}
+                className="text-primary font-semibold hover:underline cursor-pointer"
+              >
+                All &amp; Daily Email settings →
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {([
+              { key: "countdown7d" as const, label: "7 days before" },
+              { key: "countdown3d" as const, label: "3 days before" },
+              { key: "countdown1d" as const, label: "Night before Ramadan" },
+            ]).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => handleToggleCountdownReminder(opt.key)}
+                aria-pressed={reminderSettings[opt.key]}
+                className={`rounded-lg border px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+                  reminderSettings[opt.key]
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Calendar and countdown dates may shift by a day depending on local moon sighting.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-4 gap-2 sm:gap-3">
         {[
@@ -192,6 +325,13 @@ export function CountdownCard({ state }: { state: RamadanState }) {
           </div>
         ))}
       </div>
+
+      <ShareRamadanModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        initialTemplate="countdown"
+        initialDays={state.daysUntilRamadan}
+      />
     </section>
   );
 }

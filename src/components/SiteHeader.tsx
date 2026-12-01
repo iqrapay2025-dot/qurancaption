@@ -239,7 +239,7 @@ export function SiteHeader({
   };
 
   return (
-    <header className="border-b border-border bg-card sticky top-0 z-30">
+    <header className="border-b border-border/80 bg-card/90 backdrop-blur-md sticky top-0 z-30 transition-colors">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 md:h-18 gap-2 lg:gap-4">
         {/* Logo */}
         <div className="shrink-0">

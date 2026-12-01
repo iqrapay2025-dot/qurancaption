@@ -29,6 +29,7 @@ export async function PATCH(req: Request) {
     avatarUrl?: string | null;
     fridayReminderEnabled?: boolean;
     blogNewsletterEnabled?: boolean;
+    ramadanDailyEnabled?: boolean;
   } = {};
   if (typeof b?.name === "string") {
     data.name = b.name.trim().slice(0, 80);
@@ -38,6 +39,9 @@ export async function PATCH(req: Request) {
   }
   if (typeof b?.blogNewsletterEnabled === "boolean") {
     data.blogNewsletterEnabled = b.blogNewsletterEnabled;
+  }
+  if (typeof b?.ramadanDailyEnabled === "boolean") {
+    data.ramadanDailyEnabled = b.ramadanDailyEnabled;
   }
   if (b?.avatarUrl === null) {
     data.avatarUrl = null;
@@ -70,7 +74,9 @@ export async function PATCH(req: Request) {
     });
 
     if (
-      (data.fridayReminderEnabled !== undefined || data.blogNewsletterEnabled !== undefined) &&
+      (data.fridayReminderEnabled !== undefined ||
+        data.blogNewsletterEnabled !== undefined ||
+        data.ramadanDailyEnabled !== undefined) &&
       typeof user.email === "string" &&
       user.email &&
       typeof (payload as { find?: unknown }).find === "function"
@@ -89,11 +95,13 @@ export async function PATCH(req: Request) {
               id?: string | number;
               blogNewsletterEnabled?: boolean | null;
               fridayReminderEnabled?: boolean | null;
+              ramadanDailyEnabled?: boolean | null;
             }
           | undefined;
         const updatedFlags = updated as unknown as {
           blogNewsletterEnabled?: boolean | null;
           fridayReminderEnabled?: boolean | null;
+          ramadanDailyEnabled?: boolean | null;
         };
         const nextBlog =
           data.blogNewsletterEnabled !== undefined
@@ -103,7 +111,11 @@ export async function PATCH(req: Request) {
           data.fridayReminderEnabled !== undefined
             ? data.fridayReminderEnabled
             : Boolean(updatedFlags.fridayReminderEnabled ?? subDoc?.fridayReminderEnabled);
-        const anyActive = nextBlog || nextFriday;
+        const nextRamadan =
+          data.ramadanDailyEnabled !== undefined
+            ? data.ramadanDailyEnabled
+            : Boolean(updatedFlags.ramadanDailyEnabled ?? subDoc?.ramadanDailyEnabled);
+        const anyActive = nextBlog || nextFriday || nextRamadan;
 
         if (subDoc?.id !== undefined) {
           await payload.update({
@@ -112,6 +124,7 @@ export async function PATCH(req: Request) {
             data: {
               blogNewsletterEnabled: nextBlog,
               fridayReminderEnabled: nextFriday,
+              ramadanDailyEnabled: nextRamadan,
               status: anyActive ? "active" : "unsubscribed",
               ...(anyActive ? {} : { unsubscribedAt: new Date().toISOString() }),
             } as any,
@@ -126,6 +139,7 @@ export async function PATCH(req: Request) {
               source: "blog-index",
               blogNewsletterEnabled: nextBlog,
               fridayReminderEnabled: nextFriday,
+              ramadanDailyEnabled: nextRamadan,
               confirmedAt: new Date().toISOString(),
             } as any,
             overrideAccess: true,

@@ -13,6 +13,8 @@ export const CORE_OFFLINE_PAGES = [
   "/offline/mushaf",
   "/today",
   "/ramadan",
+  "/ramadan/khatam",
+  "/ramadan/tracker",
   "/quran",
   "/listen",
   "/adhkar",

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 export function Logo({ onClick, compact, iconOnly }: { onClick?: () => void; compact?: boolean; iconOnly?: boolean }) {
   return (
     <Wrapper onClick={onClick}>
-      <div className="relative shrink-0 flex items-center justify-center size-8 sm:size-9">
+      <div className="editorial-seal-spin relative shrink-0 flex items-center justify-center size-8 sm:size-9">
         <picture className="dark:hidden w-full h-full flex items-center justify-center">
           <source srcSet="/brand/ayah-badge-light-48.webp 1x, /brand/ayah-badge-light-96.webp 2x" type="image/webp" />
           <img
@@ -42,7 +42,7 @@ export function Logo({ onClick, compact, iconOnly }: { onClick?: () => void; com
 }
 
 function Wrapper({ onClick, children }: { onClick?: () => void; children: React.ReactNode }) {
-  const cls = "flex items-center gap-2.5 rounded-sm";
+  const cls = "editorial-wordmark-group flex items-center gap-2.5 rounded-sm";
   return onClick ? (
     <button onClick={onClick} className={cls} aria-label="Aayah Studio home">{children}</button>
   ) : (

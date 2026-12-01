@@ -12,6 +12,15 @@ export const AUTH_SYNC_STORAGE_KEY = "qcs-auth-sync-event";
 const PUBLIC_EXACT_ROUTES = new Set([
   "/",
   "/home",
+  "/today",
+  "/quran",
+  "/mushaf",
+  "/listen",
+  "/adhkar",
+  "/ramadan",
+  "/planner",
+  "/offline",
+  "/guide",
   "/editors",
   "/how-it-works",
   "/pricing",
@@ -25,7 +34,19 @@ const PUBLIC_EXACT_ROUTES = new Set([
   "/blog",
 ]);
 
-const PUBLIC_PREFIXES = ["/donate/", "/dashboard/", "/admin", "/blog/"];
+const PUBLIC_PREFIXES = [
+  "/quran/",
+  "/mushaf/",
+  "/adhkar/",
+  "/ramadan/",
+  "/planner/",
+  "/offline/",
+  "/ayah/",
+  "/donate/",
+  "/dashboard/",
+  "/admin",
+  "/blog/",
+];
 const PROTECTED_STUDIO_HASH_PREFIXES = ["#/projects", "#/settings"];
 
 /**

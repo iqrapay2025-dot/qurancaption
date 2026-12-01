@@ -39,6 +39,8 @@ import {
   downloadCompleteQuranText,
   downloadMushafRange,
 } from "@/lib/offline/downloader";
+import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
+import { OfflineVaultIllustration } from "@/components/illustrations/RedesignMedia";
 
 const EMPTY_STORAGE_SUMMARY: StorageUsageSummary = {
   totalBytes: 0,
@@ -260,11 +262,12 @@ export default function OfflinePage() {
         </div>
 
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
-          <div>
-            <div className="flex items-center flex-wrap gap-2 mb-2">
+        <div className="editorial-arrive grid items-center gap-6 rounded-2xl border border-[#263662] bg-[#0c1329] p-5 sm:p-7 text-white shadow-xl md:grid-cols-12">
+          <div className="md:col-span-7 space-y-3">
+            <EditorialEyebrow darkSurface>OFFLINE VAULT • ZERO-DATA MODE</EditorialEyebrow>
+            <div className="flex items-center flex-wrap gap-2">
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
-                isOnline ? "bg-primary/10 text-primary border border-primary/20" : "bg-amber-500/10 text-amber-500 border border-amber-500/20"
+                isOnline ? "bg-[#2ebd6e]/20 text-[#4cd68a] border border-[#2ebd6e]/30" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
               }`}>
                 {isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}
                 {isOnline ? "Online" : "Offline Mode"}
@@ -275,59 +278,63 @@ export default function OfflinePage() {
                     ? "Stored in browser IndexedDB on this device until you remove it"
                     : "Browser persistent storage keeps your downloads until you delete them"
                 }
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#141e3d] text-[#eef2fb] border border-[#263662] shrink-0"
               >
-                <ShieldCheck size={13} aria-hidden="true" />
+                <ShieldCheck size={13} className="text-[#4cd68a]" aria-hidden="true" />
                 <span>Saved permanently until you delete</span>
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               Offline Downloads &amp; Storage
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="text-sm text-[#9aa6c4]">
               {isOnline
                 ? "Download Surahs, audio recitations, Mushaf pages, and Adhkar to read and listen without internet."
                 : "You are currently offline. Access your downloaded Surahs, recitations, Mushaf pages, and Adhkar with 0 KB data usage."}
             </p>
+            <div className="flex items-center gap-2 flex-wrap pt-1">
+              {renderNavLink(
+                "/",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#263662] bg-[#141e3d] text-xs font-medium text-white hover:border-[#2ebd6e] transition-colors",
+                <>
+                  <Home size={14} className="text-[#4cd68a]" /> Home
+                </>,
+                "Return to Home"
+              )}
+              {renderNavLink(
+                isOnline ? "/quran" : "/offline/read",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#263662] bg-[#141e3d] text-xs font-medium text-white hover:border-[#2ebd6e] transition-colors",
+                <>
+                  <BookOpen size={14} /> Read
+                </>
+              )}
+              {renderNavLink(
+                isOnline ? "/mushaf/1" : "/offline/mushaf",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#263662] bg-[#141e3d] text-xs font-medium text-white hover:border-[#2ebd6e] transition-colors",
+                <>
+                  <BookOpen size={14} /> Mushaf
+                </>
+              )}
+              {renderNavLink(
+                "/listen",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#263662] bg-[#141e3d] text-xs font-medium text-white hover:border-[#2ebd6e] transition-colors",
+                <>
+                  <Volume2 size={14} /> Listen
+                </>
+              )}
+              {renderNavLink(
+                "/adhkar",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#263662] bg-[#141e3d] text-xs font-medium text-white hover:border-[#2ebd6e] transition-colors",
+                <>
+                  <DuaHandsIcon size={14} /> Adhkar
+                </>
+              )}
+            </div>
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {renderNavLink(
-              "/",
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted transition-colors",
-              <>
-                <Home size={14} className="text-primary" /> Home
-              </>,
-              "Return to Home"
-            )}
-            {renderNavLink(
-              isOnline ? "/quran" : "/offline/read",
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted transition-colors",
-              <>
-                <BookOpen size={14} /> Read
-              </>
-            )}
-            {renderNavLink(
-              isOnline ? "/mushaf/1" : "/offline/mushaf",
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted transition-colors",
-              <>
-                <BookOpen size={14} /> Mushaf
-              </>
-            )}
-            {renderNavLink(
-              "/listen",
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted transition-colors",
-              <>
-                <Volume2 size={14} /> Listen
-              </>
-            )}
-            {renderNavLink(
-              "/adhkar",
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted transition-colors",
-              <>
-                <DuaHandsIcon size={14} /> Adhkar
-              </>
-            )}
+          <div className="md:col-span-5">
+            <div className="overflow-hidden rounded-xl border border-[#263662] h-44 sm:h-48">
+              <OfflineVaultIllustration className="h-full w-full" />
+            </div>
           </div>
         </div>
 

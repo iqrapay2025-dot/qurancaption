@@ -2149,5 +2149,119 @@
     "audioUrl": "/audio/opendua/OD-218-1.mp3",
     "audioDuration": 8,
     "openduaId": "entry-000218"
+  },
+  {
+    "id": "ramadan-1",
+    "category": "ramadan",
+    "order": 1,
+    "title": "Upon Breaking the Fast (Iftar)",
+    "arabic": "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ",
+    "transliteration": "Dhahaba aẓ-ẓama'u wabtallatil-'urūq, wa thabatal-ajru in shā' Allāh.",
+    "translation_en": "Thirst has gone, the veins are moistened, and the reward is assured, if Allah wills.",
+    "repeat": 1,
+    "virtue": "Recited when breaking the fast upon eating or drinking.",
+    "source": {
+      "book": "Sunan Abi Dawud",
+      "hadith_reference": "Sunan Abi Dawud 2357; Hisn al-Muslim 176",
+      "sunnah_url": "https://sunnah.com/abudawud:2357",
+      "grading": "Hasan",
+      "narrator": "Ibn Umar"
+    },
+    "sourceDataset": "Hisn al-Muslim / Abu Dawud 2357"
+  },
+  {
+    "id": "ramadan-2",
+    "category": "ramadan",
+    "order": 2,
+    "title": "Supplication on Laylat al-Qadr",
+    "arabic": "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي",
+    "transliteration": "Allāhumma innaka 'afuwwun tuḥibbul-'afwa fa'fu 'annī.",
+    "translation_en": "O Allah, You are Pardoning and You love pardon, so pardon me.",
+    "repeat": 1,
+    "virtue": "Aisha (may Allah be pleased with her) asked the Prophet ﷺ what supplication to make if she recognized Laylat al-Qadr, and he taught her these words.",
+    "source": {
+      "book": "Jami' at-Tirmidhi",
+      "hadith_reference": "Jami' at-Tirmidhi 3513; Sunan Ibn Majah 3850",
+      "sunnah_url": "https://sunnah.com/tirmidhi:3513",
+      "grading": "Sahih",
+      "narrator": "Aisha bint Abi Bakr"
+    },
+    "sourceDataset": "Tirmidhi 3513 / Ibn Majah 3850"
+  },
+  {
+    "id": "ramadan-3",
+    "category": "ramadan",
+    "order": 3,
+    "title": "Prophetic Reminder: Blessing in Suhoor",
+    "arabic": "تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً",
+    "transliteration": "Tasaḥḥarū fa-inna fis-saḥūri barakah.",
+    "translation_en": "Take suhoor (the pre-dawn meal), for indeed in suhoor there is blessing.",
+    "repeat": 1,
+    "virtue": "Prophetic reminder not to neglect the pre-dawn meal before starting the fast.",
+    "source": {
+      "book": "Sahih al-Bukhari",
+      "hadith_reference": "Sahih al-Bukhari 1923; Sahih Muslim 1095",
+      "sunnah_url": "https://sunnah.com/bukhari:1923",
+      "grading": "Sahih",
+      "narrator": "Anas ibn Malik"
+    },
+    "sourceDataset": "Bukhari 1923 / Muslim 1095"
+  },
+  {
+    "id": "ramadan-4",
+    "category": "ramadan",
+    "order": 4,
+    "title": "When Provoked or Insulted While Fasting",
+    "arabic": "إِنِّي صَائِمٌ، إِنِّي صَائِمٌ",
+    "transliteration": "Innī ṣā'im, innī ṣā'im.",
+    "translation_en": "Indeed, I am fasting; indeed, I am fasting.",
+    "repeat": 1,
+    "virtue": "Fasting is a shield. If someone speaks foolishly or seeks to quarrel with the fasting person, let them say 'Indeed, I am fasting.'",
+    "source": {
+      "book": "Sahih al-Bukhari",
+      "hadith_reference": "Sahih al-Bukhari 1904; Sahih Muslim 1151",
+      "sunnah_url": "https://sunnah.com/bukhari:1904",
+      "grading": "Sahih",
+      "narrator": "Abu Hurairah"
+    },
+    "sourceDataset": "Bukhari 1904 / Muslim 1151"
+  },
+  {
+    "id": "ramadan-5",
+    "category": "ramadan",
+    "order": 5,
+    "title": "Supplication for One Who Provides Your Iftar",
+    "arabic": "أَفْطَرَ عِنْدَكُمُ الصَّائِمُونَ، وَأَكَلَ طَعَامَكُمُ الْأَبْرَارُ، وَصَلَّتْ عَلَيْكُمُ الْمَلَائِكَةُ",
+    "transliteration": "Afṭara 'indakumuṣ-ṣā'imūn, wa akala ṭa'āmakumul-abrār, wa ṣallat 'alaykumul-malā'ikah.",
+    "translation_en": "May the fasting people break their fast with you, may the righteous eat your food, and may the angels send blessings upon you.",
+    "repeat": 1,
+    "virtue": "Supplicated for the host or household after breaking fast with them.",
+    "source": {
+      "book": "Sunan Abi Dawud",
+      "hadith_reference": "Sunan Abi Dawud 3854; Hisn al-Muslim 181",
+      "sunnah_url": "https://sunnah.com/hisn:181",
+      "grading": "Sahih",
+      "narrator": "Anas ibn Malik"
+    },
+    "sourceDataset": "Hisn al-Muslim / Abu Dawud 3854"
+  },
+  {
+    "id": "ramadan-6",
+    "category": "ramadan",
+    "order": 6,
+    "title": "When Invited to a Meal While Fasting",
+    "arabic": "إِذَا دُعِيَ أَحَدُكُمْ فَلْيُجِبْ، فَإِنْ كَانَ صَائِمًا فَلْيُصَلِّ، وَإِنْ كَانَ مُفْطِرًا فَلْيَطْعَمْ",
+    "transliteration": "Idhā du'iya aḥadukum falyujib, fa-in kāna ṣā'iman falyuṣalli, wa in kāna mufṭiran falyaṭ'am.",
+    "translation_en": "When one of you is invited to a meal, let him respond; if he is fasting, let him supplicate for his host, and if he is not fasting, let him eat.",
+    "repeat": 1,
+    "virtue": "Scholars explain 'let him pray' (falyusalli) in this hadith means to supplicate for blessing and forgiveness for the host.",
+    "source": {
+      "book": "Sahih Muslim",
+      "hadith_reference": "Sahih Muslim 1431; Hisn al-Muslim 182",
+      "sunnah_url": "https://sunnah.com/muslim:1431",
+      "grading": "Sahih",
+      "narrator": "Abu Hurairah"
+    },
+    "sourceDataset": "Hisn al-Muslim / Muslim 1431"
   }
 ]

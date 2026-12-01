@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v11";
+const APP_CACHE = "ayah-studio-v13";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
 
@@ -33,6 +33,8 @@ const CORE_SHELL_URLS = [
   "/offline/mushaf",
   "/today",
   "/ramadan",
+  "/ramadan/khatam",
+  "/ramadan/tracker",
   "/adhkar",
   "/adhkar/morning",
   "/adhkar/evening",

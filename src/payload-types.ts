@@ -288,6 +288,8 @@ export interface User {
   lastFridayReminderSentAt?: string | null;
   blogNewsletterEnabled?: boolean | null;
   lastBlogNewsletterSentAt?: string | null;
+  ramadanDailyEnabled?: boolean | null;
+  lastRamadanDailySentAt?: string | null;
   hasPassword?: boolean | null;
   createdBy?:
     | ({
@@ -737,12 +739,14 @@ export interface NewsletterSubscriber {
   source?: ('blog-index' | 'blog-post' | 'tour-modal') | null;
   blogNewsletterEnabled?: boolean | null;
   fridayReminderEnabled?: boolean | null;
+  ramadanDailyEnabled?: boolean | null;
   confirmTokenHash?: string | null;
   confirmTokenExpires?: string | null;
   confirmedAt?: string | null;
   unsubscribedAt?: string | null;
   lastNewsletterSentAt?: string | null;
   lastFridayReminderSentAt?: string | null;
+  lastRamadanDailySentAt?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -1037,6 +1041,8 @@ export interface UsersSelect<T extends boolean = true> {
   lastFridayReminderSentAt?: T;
   blogNewsletterEnabled?: T;
   lastBlogNewsletterSentAt?: T;
+  ramadanDailyEnabled?: T;
+  lastRamadanDailySentAt?: T;
   hasPassword?: T;
   createdBy?: T;
   updatedBy?: T;
@@ -1182,12 +1188,14 @@ export interface NewsletterSubscribersSelect<T extends boolean = true> {
   source?: T;
   blogNewsletterEnabled?: T;
   fridayReminderEnabled?: T;
+  ramadanDailyEnabled?: T;
   confirmTokenHash?: T;
   confirmTokenExpires?: T;
   confirmedAt?: T;
   unsubscribedAt?: T;
   lastNewsletterSentAt?: T;
   lastFridayReminderSentAt?: T;
+  lastRamadanDailySentAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

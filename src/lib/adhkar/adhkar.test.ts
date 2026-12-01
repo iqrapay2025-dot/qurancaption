@@ -6,27 +6,30 @@ import afterSalahAdhkar from "../../../data/adhkar/after-salah.json";
 import sleepAdhkar from "../../../data/adhkar/sleep.json";
 import wakingAdhkar from "../../../data/adhkar/waking.json";
 import generalAdhkar from "../../../data/adhkar/general.json";
+import ramadanAdhkar from "../../../data/adhkar/ramadan.json";
 import type { AdhkarItem } from "@/lib/adhkar/types";
 
 describe("Adhkar Data Quality & Schema Integrity", () => {
-  it("loads 106 verified authentic adhkar", () => {
-    expect(allAdhkar.length).toBe(106);
+  it("loads 112 verified authentic adhkar", () => {
+    expect(allAdhkar.length).toBe(112);
   });
 
-  it("partitions correctly into all six categories", () => {
+  it("partitions correctly into all seven categories", () => {
     expect(morningAdhkar.length).toBe(19);
     expect(eveningAdhkar.length).toBe(19);
     expect(afterSalahAdhkar.length).toBe(13);
     expect(sleepAdhkar.length).toBe(8);
     expect(wakingAdhkar.length).toBe(3);
     expect(generalAdhkar.length).toBe(44);
+    expect(ramadanAdhkar.length).toBe(6);
     expect(
       morningAdhkar.length +
         eveningAdhkar.length +
         afterSalahAdhkar.length +
         sleepAdhkar.length +
         wakingAdhkar.length +
-        generalAdhkar.length
+        generalAdhkar.length +
+        ramadanAdhkar.length
     ).toBe(allAdhkar.length);
   });
 
@@ -40,7 +43,15 @@ describe("Adhkar Data Quality & Schema Integrity", () => {
       ids.add(item.id);
 
       // Valid category
-      expect(["morning", "evening", "after-salah", "sleep", "waking", "general"]).toContain(item.category);
+      expect([
+        "morning",
+        "evening",
+        "after-salah",
+        "sleep",
+        "waking",
+        "general",
+        "ramadan",
+      ]).toContain(item.category);
 
       // Order is positive number
       expect(typeof item.order).toBe("number");
@@ -100,5 +111,17 @@ describe("Adhkar Data Quality & Schema Integrity", () => {
     expect(getSuggestedCategory(16).category).toBe("evening");
     expect(getSuggestedCategory(22).category).toBe("sleep");
     expect(getSuggestedCategory(5).category).toBe("waking");
+  });
+
+  it("every Ramadan item includes Arabic with tashkeel, English translation, book, reference, and grading", () => {
+    for (const item of ramadanAdhkar as AdhkarItem[]) {
+      expect(item.category).toBe("ramadan");
+      expect(item.arabic.trim().length).toBeGreaterThan(0);
+      expect(/[\u064B-\u065F]/.test(item.arabic)).toBe(true);
+      expect(item.translation_en.trim().length).toBeGreaterThan(0);
+      expect(item.source.book.trim().length).toBeGreaterThan(0);
+      expect(item.source.hadith_reference.trim().length).toBeGreaterThan(0);
+      expect((item.source.grading ?? "").trim().length).toBeGreaterThan(0);
+    }
   });
 });

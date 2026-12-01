@@ -28,6 +28,8 @@ import { ContinueCard } from "@/components/quran/ContinueCard";
 import { DailyAyahCard } from "@/components/DailyAyahCard";
 import { SocialLinks } from "@/components/SocialLinks";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
+import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
+import { REDESIGN_PHOTOS } from "@/components/illustrations/RedesignMedia";
 import { useSession, appFetch, type AppUser } from "@/lib/app/client";
 import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
 import { buildEditorLink } from "@/lib/editor-link";
@@ -287,39 +289,46 @@ export function TodayHub() {
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-5 sm:space-y-6">
         {/* Top Greeting & 7-Day Streak Card */}
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-7 shadow-xs">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 sm:gap-6">
+        <section className="editorial-arrive relative overflow-hidden rounded-2xl border border-[#263662] bg-[#0c1329] p-4 sm:p-7 text-white shadow-xl">
+          <img
+            src={REDESIGN_PHOTOS.madinahDawn}
+            alt="Masjid an-Nabawi Green Dome in Madinah at sunrise"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c1329]/95 via-[#0c1329]/82 to-[#0c1329]/55" />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 sm:gap-6">
             <div className="space-y-2 min-w-0">
+              <EditorialEyebrow darkSurface>DAILY WORSHIP SANCTUARY</EditorialEyebrow>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl sm:rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary max-w-full">
+                <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl sm:rounded-full bg-[#2ebd6e]/20 px-3 py-1 text-xs font-semibold text-[#4cd68a] max-w-full">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <CalendarCheck size={13} aria-hidden="true" />
                     <span>Daily Routine</span>
                   </span>
                   {mounted && formattedDate && (
-                    <span className="text-muted-foreground font-normal">· {formattedDate}</span>
+                    <span className="text-[#9aa6c4] font-normal">· {formattedDate}</span>
                   )}
                 </div>
                 <TourReplayButton tourId="today" label="Take Tour" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 {mounted ? `${timeWindow.greeting}, welcome back` : "Your daily check-in"}
               </h1>
-              <p className="text-sm text-muted-foreground max-w-xl">
+              <p className="text-sm text-[#9aa6c4] max-w-xl">
                 One calm place for your daily Ayah, Quran reading, time-of-day Adhkar, and Hifz revision.
               </p>
 
               {/* Daily habit bar */}
               <div className="pt-2 max-w-md space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="text-muted-foreground">Today&apos;s check-in</span>
-                  <span className="text-foreground font-semibold">
+                  <span className="text-[#9aa6c4]">Today&apos;s check-in</span>
+                  <span className="text-white font-semibold">
                     {mounted ? `${completedHabitsCount} of 4 completed` : "Loading…"}
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                    className="h-full rounded-full bg-[#2ebd6e] transition-all duration-300"
                     style={{ width: `${mounted ? habitPct : 0}%` }}
                   />
                 </div>
@@ -329,7 +338,7 @@ export function TodayHub() {
             {/* 7-Day Consistency Streak */}
             <div
               data-tour="today-streak"
-              className="rounded-xl border border-border/80 bg-background/70 p-3.5 sm:p-5 w-full lg:w-auto lg:min-w-[260px] lg:shrink-0 space-y-3"
+              className="rounded-xl border border-[#263662] bg-[#141e3d]/88 backdrop-blur-sm p-3.5 sm:p-5 w-full lg:w-auto lg:min-w-[260px] lg:shrink-0 space-y-3 text-[#eef2fb]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                 <div className="flex items-center gap-2 min-w-0">

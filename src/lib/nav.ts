@@ -81,6 +81,12 @@ export const ADHKAR_CHILDREN: NavChild[] = [
     href: "/adhkar/sleep",
     icon: "Moon",
   },
+  {
+    label: "Ramadan Du'as",
+    description: "Iftar, Suhoor & Laylat al-Qadr supplications",
+    href: "/adhkar/ramadan",
+    icon: "Moon",
+  },
 ];
 
 export const LEARN_CHILDREN: NavChild[] = [

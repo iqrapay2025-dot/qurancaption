@@ -53,6 +53,7 @@ import { DevTimeTravelTool } from "@/components/adhkar/DevTimeTravelTool";
 import { useAdhkarAudio } from "@/lib/adhkar/audio-context";
 import { cachePagesForOffline } from "@/lib/offline/precache-pages";
 import { ReportAudioModal } from "@/components/adhkar/ReportAudioModal";
+import { TimeOfDayBanner } from "@/components/illustrations/RedesignMedia";
 import {
   loadPrayerSettings,
   savePrayerSettings,
@@ -446,7 +447,7 @@ function AdhkarHubContent() {
                 Adhkar Categories
               </h2>
               <span className="text-xs text-muted-foreground">
-                6 Categories · 106 Total Adhkar
+                {ADHKAR_CATEGORIES.length} Categories · {getAllAdhkar().length} Total Adhkar
               </span>
             </div>
 
@@ -460,12 +461,25 @@ function AdhkarHubContent() {
                   <Link
                     key={cat.slug}
                     href={`/adhkar/${cat.slug}`}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-5 sm:p-6 transition-all duration-200 shadow-xs hover:border-primary/50 hover:shadow-md ${
+                    className={`editorial-track-card group relative flex flex-col justify-between overflow-hidden rounded-2xl border transition-all duration-200 shadow-xs hover:border-primary/50 hover:shadow-md ${
                       isComplete
                         ? "border-primary/40 bg-primary/[0.03]"
                         : "border-border bg-card hover:bg-card/90"
                     }`}
                   >
+                    <TimeOfDayBanner
+                      variant={
+                        cat.slug === "morning" ||
+                        cat.slug === "evening" ||
+                        cat.slug === "after-salah" ||
+                        cat.slug === "sleep" ||
+                        cat.slug === "ramadan"
+                          ? cat.slug
+                          : "morning"
+                      }
+                      className="h-28 w-full"
+                    />
+                    <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                     <div>
                       {/* Top icon and counts */}
                       <div className="flex items-center justify-between mb-3">
@@ -510,6 +524,7 @@ function AdhkarHubContent() {
                           style={{ width: `${prog.percentage}%` }}
                         />
                       </div>
+                    </div>
                     </div>
                   </Link>
                 );
