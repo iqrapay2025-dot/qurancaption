@@ -4,7 +4,26 @@ import { useState, useRef, useEffect, KeyboardEvent } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { Menu, X, ChevronDown, BookOpen, Headphones, Compass, Bookmark, HelpCircle, UserRound, HardDrive, Sunrise, Sunset, Clock, Moon, Hand, Calendar } from "lucide-react";
+import {
+  ArrowRight,
+  Menu,
+  X,
+  ChevronDown,
+  BookOpen,
+  Headphones,
+  Compass,
+  Bookmark,
+  Heart,
+  HelpCircle,
+  UserRound,
+  HardDrive,
+  Sunrise,
+  Sunset,
+  Clock,
+  Moon,
+  Calendar,
+} from "lucide-react";
+import { REDESIGN_PHOTOS } from "./illustrations/RedesignMedia";
 import { DuaHandsIcon } from "./icons/DuaHandsIcon";
 import { Logo, ThemeToggle, useTheme } from "./shared";
 import AccountMenu from "./AccountMenu";
@@ -12,7 +31,6 @@ import { useSession, type AppUser } from "@/lib/app/client";
 import type { AuthMode } from "./AuthDialog";
 import { NAV_ITEMS, isActive } from "@/lib/nav";
 import { loadRamadanSettings, shouldShowRamadanNav } from "@/lib/ramadan/dates";
-import { getActiveDonateUrl } from "@/lib/donate";
 import { ToursMenu } from "./tour/ToursMenu";
 import { InstallAppButton } from "./InstallAppButton";
 import { PrayerTimesHeaderChip } from "./prayer-times/PrayerTimesHeaderChip";
@@ -97,7 +115,6 @@ export function SiteHeader({
 
   const pathname = usePathname();
   const themeHook = useTheme();
-  const hasDonateUrl = !!getActiveDonateUrl();
   const [showRamadanNav, setShowRamadanNav] = useState(true);
 
   useEffect(() => {
@@ -110,6 +127,13 @@ export function SiteHeader({
 
   const dark = propDark !== undefined ? propDark : themeHook.dark;
   const toggleTheme = propToggle !== undefined ? propToggle : themeHook.toggle;
+
+  const pillClass = (active: boolean) =>
+    `relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 xl:px-3.5 py-1.5 text-[12px] xl:text-[13px] font-semibold tracking-tight transition-all focus-visible:outline-2 focus-visible:outline-ring ${
+      active
+        ? "bg-[#14183a] text-white shadow-xs dark:bg-[#2ebd6e] dark:text-[#0c1329]"
+        : "text-foreground/85 hover:bg-card hover:text-primary"
+    }`;
 
   const closeMobileMenu = () => {
     setMobileMenuOpen(false);
@@ -239,8 +263,8 @@ export function SiteHeader({
   };
 
   return (
-    <header className="border-b border-border/80 bg-card/90 backdrop-blur-md sticky top-0 z-30 transition-colors">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 md:h-18 gap-2 lg:gap-4">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/88 backdrop-blur-xl transition-colors">
+      <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <div className="shrink-0">
           <Link
@@ -251,16 +275,23 @@ export function SiteHeader({
           </Link>
         </div>
 
-        {/* Desktop Navigation */}
+        {/* Desktop Floating Pill Navigation */}
         <nav
           ref={navContainerRef}
           aria-label="Main navigation"
-          className="hidden items-center justify-center gap-5 xl:gap-8 text-sm font-medium lg:flex"
+          className="hidden lg:flex items-center gap-0.5 rounded-full border border-border bg-muted/85 p-1 shadow-2xs shrink-0"
         >
           {visibleNavItems.map((item) => {
             if (item.children) {
               const active = isActive(pathname, item.label);
               const isOpen = openDropdown === item.label;
+              const isQuranMenu = item.label === "Quran";
+              const isAdhkarMenu = item.label === "Adhkar";
+              const megaWidth = isQuranMenu
+                ? "w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 left-1/2"
+                : isAdhkarMenu
+                  ? "w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 left-1/2"
+                  : "w-72 left-0";
 
               return (
                 <div
@@ -279,13 +310,11 @@ export function SiteHeader({
                     onClick={() =>
                       setOpenDropdown((prev) => (prev === item.label ? null : item.label))
                     }
-                    className={`inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-ring rounded-sm ${
-                      active ? "text-primary font-semibold" : "text-foreground/80"
-                    }`}
+                    className={pillClass(active || isOpen)}
                   >
                     <span>{item.label}</span>
                     <ChevronDown
-                      size={14}
+                      size={13}
                       className={`transition-transform duration-200 ${
                         isOpen ? "rotate-180" : ""
                       }`}
@@ -297,121 +326,210 @@ export function SiteHeader({
                     <div
                       role="menu"
                       aria-label={`${item.label} navigation`}
-                      className="absolute top-full left-0 mt-2 w-72 rounded-sm border border-border bg-card p-1.5 shadow-lg z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+                      className={`surface-elevated absolute top-full mt-2.5 overflow-hidden rounded-3xl z-50 animate-in fade-in slide-in-from-top-1 duration-150 ${megaWidth}`}
                     >
-                      {item.children.map((child, idx) => {
-                        const childActive = isActive(pathname, child.href);
-
-                        return (
+                      {isQuranMenu || isAdhkarMenu ? (
+                        <div className="grid grid-cols-12">
                           <Link
-                            key={child.href}
-                            data-tour={child.href === "/listen" ? "nav-listen" : child.href === "/quran/bookmarks" ? "nav-bookmarks" : undefined}
-                            ref={(el) => {
-                              if (!itemRefs.current[item.label]) {
-                                itemRefs.current[item.label] = [];
-                              }
-                              itemRefs.current[item.label][idx] = el;
-                            }}
-                            href={child.href}
-                            role="menuitem"
-                            aria-current={childActive ? "page" : undefined}
+                            href={isQuranMenu ? "/mushaf" : "/adhkar/morning"}
                             onClick={() => setOpenDropdown(null)}
-                            className={`flex items-start gap-3 rounded-sm p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                              childActive
-                                ? "bg-muted text-primary font-semibold"
-                                : "hover:bg-muted text-foreground"
+                            className={`group relative flex flex-col justify-end overflow-hidden bg-[#0c1329] p-4 text-left text-white ${
+                              isQuranMenu ? "col-span-4" : "col-span-5"
                             }`}
                           >
-                            <span className="mt-0.5 text-muted-foreground shrink-0">
-                              {renderNavIcon(child.icon)}
-                            </span>
-                            <div className="flex flex-col">
-                              <span className="text-xs lg:text-sm font-medium leading-none">
-                                {child.label}
+                            <img
+                              src={
+                                isQuranMenu
+                                  ? REDESIGN_PHOTOS.mushafRehal
+                                  : REDESIGN_PHOTOS.courtyardMorning
+                              }
+                              alt={
+                                isQuranMenu
+                                  ? "Open Quran Mushaf on carved wooden rehal"
+                                  : "Morning sunlit mosque courtyard"
+                              }
+                              loading="lazy"
+                              decoding="async"
+                              className="absolute inset-0 h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-[#0c1329] via-[#0c1329]/45 to-transparent" />
+                            <div className="relative z-10 space-y-1">
+                              <span className="font-mono-meta text-[9px] font-bold uppercase tracking-widest text-[#4cd68a]">
+                                {isQuranMenu ? "604 PAGES" : "HISN AL-MUSLIM"}
                               </span>
-                              <span className="text-[11px] text-muted-foreground mt-1 font-normal">
-                                {child.description}
+                              <p className="text-sm font-extrabold leading-tight text-white">
+                                {isQuranMenu ? "Madani Mushaf Spread" : "Morning & Evening Adhkar"}
+                              </p>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#eef2fb]">
+                                Open now <ArrowRight className="h-3 w-3" aria-hidden="true" />
                               </span>
                             </div>
                           </Link>
-                        );
-                      })}
-                      {item.label === "Learn" && (
-                        <>
-                          <div className="border-t border-border/60 mt-1.5 pt-1.5 px-2 pb-1">
-                            <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block mb-1">
-                              Guide Topics
-                            </span>
-                            <div className="grid grid-cols-2 gap-1 text-[11px]">
-                              <Link
-                                href="/guide#today"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Daily Routine
-                              </Link>
-                              <Link
-                                href="/guide#read"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Read Quran
-                              </Link>
-                              <Link
-                                href="/guide#mushaf"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Mushaf View
-                              </Link>
-                              <Link
-                                href="/guide#planner"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Hifz Planner
-                              </Link>
-                              <Link
-                                href="/guide#listen"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Listen Guide
-                              </Link>
-                              <Link
-                                href="/guide#adhkar"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Daily Adhkar
-                              </Link>
-                              <Link
-                                href="/guide#blog"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Journal &amp; Guides
-                              </Link>
-                              <Link
-                                href="/guide#editor"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Caption Editor
-                              </Link>
-                              <Link
-                                href="/guide#troubleshooting"
-                                onClick={() => setOpenDropdown(null)}
-                                className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                              >
-                                Troubleshooting
-                              </Link>
-                            </div>
+
+                          <div
+                            className={`p-2.5 ${
+                              isQuranMenu ? "col-span-8 grid grid-cols-2 gap-1" : "col-span-7 space-y-0.5"
+                            }`}
+                          >
+                            {item.children.map((child, idx) => {
+                              const childActive = isActive(pathname, child.href);
+                              return (
+                                <Link
+                                  key={child.href}
+                                  data-tour={
+                                    child.href === "/listen"
+                                      ? "nav-listen"
+                                      : child.href === "/quran/bookmarks"
+                                        ? "nav-bookmarks"
+                                        : undefined
+                                  }
+                                  ref={(el) => {
+                                    if (!itemRefs.current[item.label]) {
+                                      itemRefs.current[item.label] = [];
+                                    }
+                                    itemRefs.current[item.label][idx] = el;
+                                  }}
+                                  href={child.href}
+                                  role="menuitem"
+                                  aria-current={childActive ? "page" : undefined}
+                                  onClick={() => setOpenDropdown(null)}
+                                  className={`flex items-start gap-2.5 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                                    childActive
+                                      ? "bg-muted text-primary font-semibold"
+                                      : "hover:bg-muted text-foreground"
+                                  }`}
+                                >
+                                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--brand-primary)_14%,transparent)] text-primary">
+                                    {renderNavIcon(child.icon)}
+                                  </span>
+                                  <div className="min-w-0 flex flex-col">
+                                    <span className="text-xs font-bold leading-snug">
+                                      {child.label}
+                                    </span>
+                                    <span className="text-[11px] text-muted-foreground mt-0.5 font-normal line-clamp-1">
+                                      {child.description}
+                                    </span>
+                                  </div>
+                                </Link>
+                              );
+                            })}
                           </div>
-                          <div className="border-t border-border/60 mt-1 pt-1">
-                            <ToursMenu buttonVariant="nav" onSelectTour={() => setOpenDropdown(null)} />
-                          </div>
-                        </>
+                        </div>
+                      ) : (
+                        <div className="p-2">
+                          {item.children.map((child, idx) => {
+                            const childActive = isActive(pathname, child.href);
+                            return (
+                              <Link
+                                key={child.href}
+                                ref={(el) => {
+                                  if (!itemRefs.current[item.label]) {
+                                    itemRefs.current[item.label] = [];
+                                  }
+                                  itemRefs.current[item.label][idx] = el;
+                                }}
+                                href={child.href}
+                                role="menuitem"
+                                aria-current={childActive ? "page" : undefined}
+                                onClick={() => setOpenDropdown(null)}
+                                className={`flex items-start gap-3 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                                  childActive
+                                    ? "bg-muted text-primary font-semibold"
+                                    : "hover:bg-muted text-foreground"
+                                }`}
+                              >
+                                <span className="mt-0.5 text-primary shrink-0">
+                                  {renderNavIcon(child.icon)}
+                                </span>
+                                <div className="flex flex-col">
+                                  <span className="text-xs lg:text-sm font-semibold leading-none">
+                                    {child.label}
+                                  </span>
+                                  <span className="text-[11px] text-muted-foreground mt-1 font-normal">
+                                    {child.description}
+                                  </span>
+                                </div>
+                              </Link>
+                            );
+                          })}
+                          {item.label === "Learn" && (
+                            <>
+                              <div className="border-t border-border/60 mt-1.5 pt-1.5 px-2 pb-1">
+                                <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block mb-1">
+                                  Guide Topics
+                                </span>
+                                <div className="grid grid-cols-2 gap-1 text-[11px]">
+                                  <Link
+                                    href="/guide#today"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Daily Routine
+                                  </Link>
+                                  <Link
+                                    href="/guide#read"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Read Quran
+                                  </Link>
+                                  <Link
+                                    href="/guide#mushaf"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Mushaf View
+                                  </Link>
+                                  <Link
+                                    href="/guide#planner"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Hifz Planner
+                                  </Link>
+                                  <Link
+                                    href="/guide#listen"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Listen Guide
+                                  </Link>
+                                  <Link
+                                    href="/guide#adhkar"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Daily Adhkar
+                                  </Link>
+                                  <Link
+                                    href="/guide#blog"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Journal &amp; Guides
+                                  </Link>
+                                  <Link
+                                    href="/guide#editor"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Caption Editor
+                                  </Link>
+                                  <Link
+                                    href="/guide#troubleshooting"
+                                    onClick={() => setOpenDropdown(null)}
+                                    className="rounded px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                  >
+                                    Troubleshooting
+                                  </Link>
+                                </div>
+                              </div>
+                              <div className="border-t border-border/60 mt-1 pt-1">
+                                <ToursMenu buttonVariant="nav" onSelectTour={() => setOpenDropdown(null)} />
+                              </div>
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -426,9 +544,7 @@ export function SiteHeader({
                   key={item.label}
                   type="button"
                   onClick={handlePricing}
-                  className={`whitespace-nowrap transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-ring rounded-sm ${
-                    active ? "text-primary font-semibold" : "text-foreground/80"
-                  }`}
+                  className={pillClass(active)}
                   aria-current={active ? "page" : undefined}
                 >
                   {item.label}
@@ -440,29 +556,32 @@ export function SiteHeader({
               <Link
                 key={item.label}
                 href={item.href || "/"}
-                className={`whitespace-nowrap transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-ring rounded-sm ${
-                  active ? "text-primary font-semibold" : "text-foreground/80"
-                }`}
+                className={pillClass(active)}
                 aria-current={active ? "page" : undefined}
               >
+                {item.href === "/ramadan" && (
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2ebd6e] opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2ebd6e]" />
+                  </span>
+                )}
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        {/* Action Controls & Theme Toggle */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
-          {hasDonateUrl && (
-            <Link
-              href="/donate"
-              className="hidden xl:inline-flex items-center justify-center whitespace-nowrap shrink-0 rounded-sm bg-primary text-primary-foreground px-3 py-1.5 text-xs lg:text-sm font-semibold shadow-xs hover:opacity-90 focus-visible:outline-2 focus-visible:outline-ring transition-opacity"
-            >
-              Donate
-            </Link>
-          )}
+        {/* Action Controls, Donate & Theme Toggle */}
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 min-w-0">
+          <Link
+            href="/donate"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-primary/30 bg-primary/10 text-primary px-2.5 xl:px-3.5 py-1.5 text-xs font-bold hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring transition-colors"
+          >
+            <Heart size={13} aria-hidden="true" />
+            <span>Donate</span>
+          </Link>
 
-          <div className="hidden sm:block shrink-0">
+          <div className="hidden sm:block lg:hidden xl:block shrink-0">
             <PrayerTimesHeaderChip />
           </div>
 
@@ -475,11 +594,10 @@ export function SiteHeader({
             />
           </div>
 
-          {/* Auth buttons / Account menu (Visible on all screens) */}
-          <div data-tour="header-auth" className="flex items-center gap-1.5 sm:gap-2">
+          {/* Auth buttons / Account menu */}
+          <div data-tour="header-auth" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!activeUser ? (
               <>
-                {/* Mobile User Icon Button */}
                 <button
                   type="button"
                   onClick={handleLogin}
@@ -489,11 +607,10 @@ export function SiteHeader({
                   <UserRound size={17} aria-hidden="true" />
                 </button>
 
-                {/* Desktop Log in / Sign up */}
                 <button
                   type="button"
                   onClick={handleLogin}
-                  className="hidden whitespace-nowrap shrink-0 text-xs lg:text-sm font-semibold hover:text-gold sm:block focus-visible:outline-2 focus-visible:outline-ring rounded-sm px-1.5 lg:px-2 py-1"
+                  className="hidden whitespace-nowrap shrink-0 text-xs font-semibold hover:text-primary sm:block focus-visible:outline-2 focus-visible:outline-ring rounded-full px-2.5 py-1.5"
                 >
                   Log in
                 </button>
@@ -501,7 +618,7 @@ export function SiteHeader({
                 <button
                   type="button"
                   onClick={handleSignup}
-                  className="hidden whitespace-nowrap shrink-0 rounded-sm border border-foreground/80 px-2.5 lg:px-3.5 py-1 lg:py-1.5 text-xs lg:text-sm font-semibold hover:bg-foreground hover:text-background sm:inline-flex focus-visible:outline-2 focus-visible:outline-ring"
+                  className="hidden whitespace-nowrap shrink-0 rounded-full bg-foreground text-background px-3 py-1.5 text-xs font-bold hover:opacity-90 sm:inline-flex focus-visible:outline-2 focus-visible:outline-ring transition-opacity"
                 >
                   Sign up
                 </button>
@@ -524,7 +641,7 @@ export function SiteHeader({
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
-            className="grid size-9 place-items-center rounded-sm border border-border hover:bg-muted lg:hidden focus-visible:outline-2 focus-visible:outline-ring"
+            className="grid size-9 place-items-center rounded-full border border-border hover:bg-muted lg:hidden shrink-0 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
@@ -710,16 +827,17 @@ export function SiteHeader({
               );
             })}
 
-            {hasDonateUrl && (
-              <Link
-                href="/donate"
-                onClick={closeMobileMenu}
-                className="my-1 rounded-sm bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 flex items-center justify-between"
-              >
-                <span>Donate</span>
-                <span className="text-xs font-normal opacity-90">Support Aayah Studio →</span>
-              </Link>
-            )}
+            <Link
+              href="/donate"
+              onClick={closeMobileMenu}
+              className="my-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:opacity-90 flex items-center justify-between"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Heart size={15} aria-hidden="true" />
+                Donate
+              </span>
+              <span className="text-xs font-normal opacity-90">Support Aayah Studio →</span>
+            </Link>
 
             <div className="border-t border-border/50 py-2 space-y-1">
               <ToursMenu buttonVariant="button" label="Interactive Tours" className="w-full" onSelectTour={closeMobileMenu} />
