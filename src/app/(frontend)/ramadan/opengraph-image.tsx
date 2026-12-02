@@ -20,10 +20,11 @@ function loadFontFile(filename: string): ArrayBuffer | null {
   return null;
 }
 
-function loadAlmaraiFonts(): { regular: ArrayBuffer | null; bold: ArrayBuffer | null } {
+function loadFigtreeFonts() {
   return {
-    regular: loadFontFile("Almarai-Regular.ttf"),
-    bold: loadFontFile("Almarai-Bold.ttf"),
+    regular: loadFontFile("Figtree-Regular.ttf"),
+    bold: loadFontFile("Figtree-Bold.ttf"),
+    extraBold: loadFontFile("Figtree-ExtraBold.ttf"),
   };
 }
 
@@ -39,8 +40,8 @@ function loadDarkBadge(): string {
 
 export default async function RamadanOpenGraphImage() {
   const state = getRamadanState(new Date(), 0);
-  const { regular: almaraiRegular, bold: almaraiBold } = loadAlmaraiFonts();
-  const hasAlmarai = Boolean(almaraiRegular || almaraiBold);
+  const { regular: figtreeRegular, bold: figtreeBold, extraBold: figtreeExtraBold } = loadFigtreeFonts();
+  const hasFigtree = Boolean(figtreeRegular || figtreeBold || figtreeExtraBold);
   const badge = loadDarkBadge();
 
   const isUpcoming = state.phase === "before";
@@ -58,7 +59,9 @@ export default async function RamadanOpenGraphImage() {
     : state.phase === "during"
       ? "Ramadan Mubarak"
       : "Ramadan Hub";
-  const arabic = isUpcoming ? "اللَّهُمَّ بَلِّغْنَا رَمَضَانَ" : "رَمَضَانُ مُبَارَكٌ";
+  const transliteration = isUpcoming
+    ? "Allahumma ballighna Ramadan — O Allah, let us reach Ramadan"
+    : "Ramadan Mubarak 'Alaykum";
 
   return new ImageResponse(
     (
@@ -72,7 +75,9 @@ export default async function RamadanOpenGraphImage() {
           padding: "48px 60px",
           background: "linear-gradient(145deg, #141e3d 0%, #0c1329 55%, #070d1d 100%)",
           color: "#eef2fb",
-          fontFamily: hasAlmarai ? "Almarai" : "system-ui, sans-serif",
+          fontFamily: hasFigtree
+            ? "Figtree"
+            : "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -110,16 +115,17 @@ export default async function RamadanOpenGraphImage() {
             alignItems: "center",
             justifyContent: "center",
             textAlign: "center",
-            gap: 12,
+            gap: 14,
           }}
         >
           {bigMetric ? (
             <div
               style={{
                 display: "flex",
-                fontSize: 112,
-                fontWeight: 900,
+                fontSize: 118,
+                fontWeight: 800,
                 lineHeight: 0.95,
+                letterSpacing: "-0.04em",
                 color: "#4cd68a",
               }}
             >
@@ -127,30 +133,23 @@ export default async function RamadanOpenGraphImage() {
             </div>
           ) : null}
 
-          <div style={{ display: "flex", fontSize: 44, fontWeight: 800 }}>{headline}</div>
+          <div style={{ display: "flex", fontSize: 44, fontWeight: 800, letterSpacing: "-0.02em" }}>
+            {headline}
+          </div>
 
           <div
             style={{
               display: "flex",
-              flexDirection: "row-reverse",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              alignItems: "center",
-              width: "100%",
-              columnGap: 14,
-              rowGap: 8,
-              fontFamily: hasAlmarai ? "Almarai" : "serif",
-              fontSize: 56,
+              padding: "12px 24px",
+              borderRadius: 16,
+              background: "rgba(76, 214, 138, 0.10)",
+              border: "1px solid rgba(76, 214, 138, 0.28)",
+              fontSize: 24,
               fontWeight: 700,
               color: "#eef2fb",
             }}
           >
-            {arabic
-              .split(/\s+/)
-              .filter(Boolean)
-              .map((word, idx) => (
-                <span key={`${idx}-${word}`}>{word}</span>
-              ))}
+            {transliteration}
           </div>
         </div>
 
@@ -174,8 +173,9 @@ export default async function RamadanOpenGraphImage() {
       width: 1200,
       height: 630,
       fonts: [
-        ...(almaraiRegular ? [{ name: "Almarai", data: almaraiRegular, style: "normal" as const, weight: 400 as const }] : []),
-        ...(almaraiBold ? [{ name: "Almarai", data: almaraiBold, style: "normal" as const, weight: 700 as const }] : []),
+        ...(figtreeRegular ? [{ name: "Figtree", data: figtreeRegular, style: "normal" as const, weight: 400 as const }] : []),
+        ...(figtreeBold ? [{ name: "Figtree", data: figtreeBold, style: "normal" as const, weight: 700 as const }] : []),
+        ...(figtreeExtraBold ? [{ name: "Figtree", data: figtreeExtraBold, style: "normal" as const, weight: 800 as const }] : []),
       ],
     },
   );

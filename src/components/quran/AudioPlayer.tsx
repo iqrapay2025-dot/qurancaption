@@ -123,6 +123,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   const currentReciterRef = useRef<number>(reciterId);
   currentReciterRef.current = reciterId;
 
+  const loadedVerseKeyRef = useRef<string | null>(null);
+
   // Scroll ayah into view helper
   const scrollToAyah = useCallback((ayahNum: number) => {
     if (typeof window === "undefined") return;
@@ -265,9 +267,14 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       setCurrentAyah(ayahNum);
       setErrorMsg(null);
 
-      if (audio.src !== file.audioUrl) {
+      let targetHref = file.audioUrl;
+      try {
+        targetHref = new URL(file.audioUrl, window.location.href).href;
+      } catch {}
+      if (audio.src !== targetHref) {
         audio.src = file.audioUrl;
       }
+      loadedVerseKeyRef.current = verseKey;
 
       if (startPlaying) {
         try {
@@ -278,9 +285,23 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
           preloadNext(data.files, verseKey);
         } catch (err: any) {
           if (err?.name === "AbortError") return;
-          // Auto-recovery attempt: reload stream and retry once on stale socket/network drop
+          // Auto-recovery attempt: reload stream and restore position once metadata arrives
           try {
+            const savedPos = audio.currentTime || 0;
             audio.load();
+            if (savedPos > 0) {
+              await new Promise<void>((resolve) => {
+                const timer = setTimeout(resolve, 1200);
+                const onMeta = () => {
+                  clearTimeout(timer);
+                  try {
+                    audio.currentTime = savedPos;
+                  } catch {}
+                  resolve();
+                };
+                audio.addEventListener("loadedmetadata", onMeta, { once: true });
+              });
+            }
             await audio.play();
             setIsPlaying(true);
             onActiveAyahChange(ayahNum);
@@ -413,7 +434,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     }
   };
 
-  // Play/Pause button
+  // Play/Pause button (continuous playback across ayahs & exact resume when paused mid-ayah)
   const togglePlayPause = async () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -421,9 +442,28 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     if (isPlaying) {
       audio.pause();
       setIsPlaying(false);
-      onActiveAyahChange(null);
     } else {
-      playAyah(currentAyah, true);
+      if (playbackScopeRef.current === "single") {
+        setPlaybackScope("continuous");
+        playbackScopeRef.current = "continuous";
+      }
+      const verseKey = `${chapter.id}:${currentAyah}`;
+      if (
+        audio.src &&
+        loadedVerseKeyRef.current === verseKey &&
+        !audio.ended &&
+        audio.currentTime > 0
+      ) {
+        try {
+          await audio.play();
+          setIsPlaying(true);
+          onActiveAyahChange(currentAyah);
+          return;
+        } catch (err: any) {
+          if (err?.name === "AbortError") return;
+        }
+      }
+      playAyah(currentAyah, true, "continuous");
     }
   };
 

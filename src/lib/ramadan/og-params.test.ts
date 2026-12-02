@@ -69,13 +69,13 @@ describe("ramadan og params validation", () => {
 
     const countdownLow = parseRamadanOgParams({ template: "countdown", days: "-5" });
     expect(countdownLow.days).toBe(0);
-    const countdownHigh = parseRamadanOgParams({ template: "countdown", days: "250" });
-    expect(countdownHigh.days).toBe(60);
+    const countdownHigh = parseRamadanOgParams({ template: "countdown", days: "500" });
+    expect(countdownHigh.days).toBe(365);
 
-    const countdown42 = parseRamadanOgParams({ template: "countdown", days: "42" });
-    expect(countdown42.days).toBe(42);
-    expect(buildRamadanShareText(countdown42, "https://aayahstudio.com/ramadan")).toContain(
-      "42 days until Ramadan. Prepare with Aayah Studio",
+    const countdown68 = parseRamadanOgParams({ template: "countdown", days: "68" });
+    expect(countdown68.days).toBe(68);
+    expect(buildRamadanShareText(countdown68, "https://aayahstudio.com/ramadan")).toContain(
+      "68 days until Ramadan. Prepare with Aayah Studio",
     );
   });
 });

@@ -103,7 +103,7 @@ export function ContinueCard({ className = "" }: { className?: string }) {
 
         {listening && (
           <Link
-            href={`/listen?surah=${listening.surah}&reciter=${listening.reciterId}&t=${Math.floor(listening.time)}`}
+            href={`/listen?surah=${listening.surah}&reciter=${listening.reciterId}&t=${Math.floor(listening.time)}&autoplay=true`}
             className="flex-1 flex items-center justify-between gap-3 rounded-md border border-border/70 bg-card/60 p-3 hover:border-gold hover:shadow-xs transition-all group"
           >
             <div className="flex items-center gap-3 min-w-0">

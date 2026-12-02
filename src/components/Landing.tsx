@@ -48,6 +48,9 @@ import {
   REDESIGN_PHOTOS,
   RamadanLanternsIllustration,
 } from "./illustrations/RedesignMedia";
+import {
+  HomeRamadanTopStrip,
+} from "./ramadan/HomeRamadanAnnouncement";
 
 type Props = {
   onStart: () => void;
@@ -185,7 +188,7 @@ export default function Landing({
       cta: "Open Ramadan Hub",
       href: "/ramadan",
       icon: Calendar,
-      art: <RamadanLanternsIllustration className="h-[340px] w-full rounded-2xl" />,
+      art: <RamadanLanternsIllustration className="h-85 w-full rounded-2xl" />,
     },
     quran: {
       label: "Quran & Mushaf",
@@ -197,7 +200,7 @@ export default function Landing({
       cta: "Open Quran Index",
       href: "/quran",
       icon: BookOpen,
-      art: <MushafRehalIllustration className="h-[340px] w-full rounded-2xl" />,
+      art: <MushafRehalIllustration className="h-85 w-full rounded-2xl" />,
     },
     khatam: {
       label: "Khatam & Tracker",
@@ -215,7 +218,7 @@ export default function Landing({
           alt="Carved stone archway overlooking minarets at sunset"
           loading="lazy"
           decoding="async"
-          className="h-[340px] w-full rounded-2xl object-cover"
+          className="h-85 w-full rounded-2xl object-cover"
         />
       ),
     },
@@ -235,7 +238,7 @@ export default function Landing({
           alt="Studio recitation microphone and Mushaf"
           loading="lazy"
           decoding="async"
-          className="h-[340px] w-full rounded-2xl object-cover"
+          className="h-85 w-full rounded-2xl object-cover"
         />
       ),
     },
@@ -249,7 +252,7 @@ export default function Landing({
       cta: "Open Caption Studio",
       href: "/#/editor",
       icon: Clapperboard,
-      art: <CaptionStudioMockIllustration className="h-[340px] w-full rounded-2xl" />,
+      art: <CaptionStudioMockIllustration className="h-85 w-full rounded-2xl" />,
     },
   };
 
@@ -270,6 +273,8 @@ export default function Landing({
         toggleTheme={toggleTheme}
       />
 
+      <HomeRamadanTopStrip />
+
       {/* 1. MONUMENTAL EDITORIAL DARK HERO */}
       <section id="top" className="scroll-mt-20 relative overflow-hidden bg-[#0c1329] text-white">
         <div
@@ -280,15 +285,15 @@ export default function Landing({
           }}
         />
 
-        <div className="relative z-10 mx-auto grid max-w-[1320px] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:pt-18 lg:pb-20">
+        <div className="relative z-10 mx-auto grid max-w-330 items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:pt-18 lg:pb-20">
           {/* Left Editorial Copy */}
           <div className="editorial-arrive space-y-6 lg:col-span-6">
-            <div className="flex flex-wrap items-center gap-3">
+            {/* <div className="flex flex-wrap items-center gap-3">
               <EditorialEyebrow darkSurface>AAYAH STUDIO • QURAN &amp; CREATOR SANCTUARY</EditorialEyebrow>
               <span className="font-mono-meta rounded-full border border-[#263662] bg-[#141e3d] px-2.5 py-0.5 text-[10px] font-semibold text-[#9aa6c4]">
                 OPEN ACCESS
               </span>
-            </div>
+            </div> */}
 
             <h1 className="text-4xl font-extrabold tracking-[-0.04em] leading-[1.04] text-white sm:text-6xl lg:text-[68px]">
               Read the Quran.
@@ -343,15 +348,15 @@ export default function Landing({
 
           {/* Right Chamfered Architectural Frame */}
           <div className="relative lg:col-span-6 lg:pl-4">
-            <figure className="relative isolate mx-auto max-w-[540px]">
+            <figure className="relative isolate mx-auto max-w-135">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-3.5 -bottom-3.5 top-4 left-4 -z-10 border border-[#2ebd6e]/80"
               />
 
               <div className="chamfer-frame relative overflow-hidden bg-[#141e3d] shadow-2xl">
-                <MakkahSanctuaryIllustration priority className="block h-[400px] sm:h-[440px] w-full" />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c1329]/85 via-transparent to-[#0c1329]/15" />
+                <MakkahSanctuaryIllustration priority className="block h-100 sm:h-110 w-full" />
+                <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0c1329]/85 via-transparent to-[#0c1329]/15" />
 
                 {/* Floating Synced Caption Preview Card */}
                 <div className="absolute right-4 bottom-4 left-4 rounded-2xl border border-[#2ebd6e]/40 bg-[#0c1329]/90 p-4 text-white backdrop-blur-md shadow-xl sm:right-5 sm:bottom-5 sm:left-5">
@@ -403,7 +408,7 @@ export default function Landing({
       </section>
 
       {/* LIVE DAILY HUB STRIP, CONTINUE READING & DAILY AYAH */}
-      <div className="mx-auto max-w-[1280px] px-4 pt-8 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 space-y-6">
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5 text-sm">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
@@ -431,7 +436,7 @@ export default function Landing({
 
       {/* 2. EDITORIAL MISSION BRIEF + PHOTO DIPTYCH + 4-STAGE JOURNEY */}
       <section id="read" className="cv-auto scroll-mt-20 border-b border-border bg-background py-16 lg:py-22">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="space-y-5 lg:col-span-7">
               <EditorialEyebrow>THE PLATFORM BRIEF</EditorialEyebrow>
@@ -535,7 +540,7 @@ export default function Landing({
               ].map((step) => (
                 <li key={step.num} className="group flex flex-col justify-between space-y-3">
                   <div>
-                    <span className="font-mono-meta block text-5xl font-extrabold tracking-[-0.05em] text-foreground group-hover:text-primary transition-colors">
+                    <span className="font-mono-meta block text-5xl font-extrabold tracking-tighter text-foreground group-hover:text-primary transition-colors">
                       {step.num}
                     </span>
                     <p className="font-mono-meta mt-4 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
@@ -569,7 +574,7 @@ export default function Landing({
 
       {/* 3. FIVE TOP-BORDERED EDITORIAL TRACKS */}
       <section className="cv-auto bg-background py-16 lg:py-20">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10 grid gap-6 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7 space-y-3">
               <EditorialEyebrow>FIVE CORE TRACKS</EditorialEyebrow>
@@ -609,7 +614,7 @@ export default function Landing({
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0c1329]/60 via-transparent to-transparent" />
+                      <div className="absolute inset-0 bg-linear-to-t from-[#0c1329]/60 via-transparent to-transparent" />
                       <div className="absolute bottom-2 left-3">
                         <SealBadge size="sm" tone="emerald" className="h-8 w-8">
                           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -618,7 +623,7 @@ export default function Landing({
                     </div>
                     <div className="p-4 pb-2">
                       <p
-                        className={`font-mono-meta text-[10px] font-bold uppercase tracking-[0.1em] ${
+                        className={`font-mono-meta text-[10px] font-bold uppercase tracking-widest ${
                           track.darkCard ? "text-[#4cd68a]" : "text-primary"
                         }`}
                       >
@@ -667,7 +672,7 @@ export default function Landing({
 
       {/* 4. INTERACTIVE PLATFORM ATLAS */}
       <section className="cv-auto border-y border-border bg-muted/60 py-16 lg:py-22">
-        <div className="mx-auto max-w-[1280px] space-y-8 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-6">
               <EditorialEyebrow>INTERACTIVE PLATFORM ATLAS</EditorialEyebrow>
@@ -716,7 +721,7 @@ export default function Landing({
             <div className="lg:col-span-6">
               <div className="relative overflow-hidden rounded-3xl border border-border bg-[#0c1329] shadow-2xl">
                 {currentAtlas.art}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0c1329]/85 to-transparent p-5 text-white">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-[#0c1329]/85 to-transparent p-5 text-white">
                   <span className="font-mono-meta text-[10px] font-bold uppercase tracking-widest text-[#4cd68a]">
                     {currentAtlas.label}
                   </span>
@@ -765,7 +770,7 @@ export default function Landing({
 
       {/* 5. DARK NAVY CAPTION STUDIO & CREATOR LENSES */}
       <section id="editors" className="cv-auto scroll-mt-20 bg-[#0c1329] py-18 text-white">
-        <div className="mx-auto max-w-[1280px] space-y-12 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 lg:px-8">
           <div className="grid items-end gap-8 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-6">
               <EditorialEyebrow darkSurface>CAPTION STUDIO WORKSPACE</EditorialEyebrow>
@@ -803,7 +808,7 @@ export default function Landing({
                   className="pointer-events-none absolute -right-3 -bottom-3 top-3 left-3 -z-10 border border-[#2ebd6e]/60"
                 />
                 <div className="chamfer-frame overflow-hidden shadow-2xl">
-                  <CaptionStudioMockIllustration className="h-[360px] w-full" />
+                  <CaptionStudioMockIllustration className="h-90 w-full" />
                 </div>
               </div>
               <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -872,7 +877,7 @@ export default function Landing({
       </section>
 
       {/* 6. PRICING & SUPPORT SECTION */}
-      <section id="pricing" className="cv-auto scroll-mt-20 mx-auto max-w-[1100px] px-4 py-16 sm:px-6 lg:px-8 md:py-22 space-y-12">
+      <section id="pricing" className="cv-auto scroll-mt-20 mx-auto max-w-275 px-4 py-16 sm:px-6 lg:px-8 md:py-22 space-y-12">
         <div className="text-center space-y-3">
           <EditorialEyebrow className="justify-center">TRANSPARENT PLANS</EditorialEyebrow>
           <h2 className="text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
@@ -946,7 +951,7 @@ export default function Landing({
 
         {/* Journal + Support Dual Editorial Banner */}
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="relative overflow-hidden rounded-3xl border border-border bg-[#0c1329] p-7 text-white flex flex-col justify-between shadow-xl min-h-[220px]">
+          <div className="relative overflow-hidden rounded-3xl border border-border bg-[#0c1329] p-7 text-white flex flex-col justify-between shadow-xl min-h-55">
             <img
               src={REDESIGN_PHOTOS.mushafRehal}
               alt="Open Quran Mushaf on carved rehal"
@@ -954,7 +959,7 @@ export default function Landing({
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover opacity-30"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0c1329]/95 via-[#0c1329]/80 to-[#0c1329]/45" />
+            <div className="absolute inset-0 bg-linear-to-r from-[#0c1329]/95 via-[#0c1329]/80 to-[#0c1329]/45" />
             <div className="relative z-10">
               <span className="font-mono-meta rounded-full bg-[#2ebd6e]/20 px-3 py-1 text-[11px] font-bold text-[#4cd68a]">
                 JOURNAL &amp; GUIDES
@@ -976,7 +981,7 @@ export default function Landing({
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-3xl border-t-[3px] border-[#2ebd6e] bg-[#14183a] p-7 text-white flex flex-col justify-between shadow-xl min-h-[220px]">
+          <div className="relative overflow-hidden rounded-3xl border-t-[3px] border-[#2ebd6e] bg-[#14183a] p-7 text-white flex flex-col justify-between shadow-xl min-h-55">
             <img
               src={REDESIGN_PHOTOS.makkahHero}
               alt="Masjid al-Haram illuminated at twilight"
@@ -984,7 +989,7 @@ export default function Landing({
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover opacity-30"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0c1329]/95 via-[#0c1329]/80 to-[#0c1329]/45" />
+            <div className="absolute inset-0 bg-linear-to-r from-[#0c1329]/95 via-[#0c1329]/80 to-[#0c1329]/45" />
             <div className="relative z-10">
               <span className="font-mono-meta inline-flex items-center gap-1.5 rounded-full bg-[#2ebd6e]/20 px-3 py-1 text-[11px] font-bold text-[#4cd68a]">
                 <Heart className="h-3 w-3" aria-hidden="true" /> OPEN WORSHIP INFRASTRUCTURE

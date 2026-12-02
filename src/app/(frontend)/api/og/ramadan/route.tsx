@@ -15,8 +15,9 @@ import {
 export const runtime = "nodejs";
 export const revalidate = 86400;
 
-let cachedAlmaraiRegular: ArrayBuffer | null | undefined;
-let cachedAlmaraiBold: ArrayBuffer | null | undefined;
+let cachedFigtreeRegular: ArrayBuffer | null | undefined;
+let cachedFigtreeBold: ArrayBuffer | null | undefined;
+let cachedFigtreeExtraBold: ArrayBuffer | null | undefined;
 const cachedBadges: Partial<Record<"dark" | "light", string>> = {};
 
 function loadFontFile(filename: string): ArrayBuffer | null {
@@ -30,14 +31,21 @@ function loadFontFile(filename: string): ArrayBuffer | null {
   return null;
 }
 
-function loadAlmaraiFonts(): { regular: ArrayBuffer | null; bold: ArrayBuffer | null } {
-  if (cachedAlmaraiRegular === undefined) {
-    cachedAlmaraiRegular = loadFontFile("Almarai-Regular.ttf");
+function loadFigtreeFonts() {
+  if (cachedFigtreeRegular === undefined) {
+    cachedFigtreeRegular = loadFontFile("Figtree-Regular.ttf");
   }
-  if (cachedAlmaraiBold === undefined) {
-    cachedAlmaraiBold = loadFontFile("Almarai-Bold.ttf");
+  if (cachedFigtreeBold === undefined) {
+    cachedFigtreeBold = loadFontFile("Figtree-Bold.ttf");
   }
-  return { regular: cachedAlmaraiRegular, bold: cachedAlmaraiBold };
+  if (cachedFigtreeExtraBold === undefined) {
+    cachedFigtreeExtraBold = loadFontFile("Figtree-ExtraBold.ttf");
+  }
+  return {
+    regular: cachedFigtreeRegular,
+    bold: cachedFigtreeBold,
+    extraBold: cachedFigtreeExtraBold,
+  };
 }
 
 function loadBadge(variant: "dark" | "light"): string {
@@ -82,8 +90,9 @@ function getThemePalette(theme: RamadanOgTheme) {
         accent: "#178f4a",
         pillBg: "rgba(23, 143, 74, 0.10)",
         pillBorder: "rgba(23, 143, 74, 0.28)",
+        quoteBg: "rgba(23, 143, 74, 0.06)",
         frameBorder: "rgba(26, 37, 71, 0.14)",
-        cardBg: "rgba(255, 255, 255, 0.78)",
+        cardBg: "rgba(255, 255, 255, 0.86)",
         badgeVariant: "light" as const,
       };
     case "green":
@@ -94,8 +103,9 @@ function getThemePalette(theme: RamadanOgTheme) {
         accent: "#a7f3d0",
         pillBg: "rgba(255, 255, 255, 0.14)",
         pillBorder: "rgba(255, 255, 255, 0.30)",
+        quoteBg: "rgba(255, 255, 255, 0.09)",
         frameBorder: "rgba(255, 255, 255, 0.24)",
-        cardBg: "rgba(10, 48, 25, 0.35)",
+        cardBg: "rgba(10, 48, 25, 0.38)",
         badgeVariant: "dark" as const,
       };
     case "dark":
@@ -107,8 +117,9 @@ function getThemePalette(theme: RamadanOgTheme) {
         accent: "#4cd68a",
         pillBg: "rgba(76, 214, 138, 0.14)",
         pillBorder: "rgba(76, 214, 138, 0.32)",
+        quoteBg: "rgba(76, 214, 138, 0.08)",
         frameBorder: "rgba(76, 214, 138, 0.24)",
-        cardBg: "rgba(20, 30, 61, 0.65)",
+        cardBg: "rgba(20, 30, 61, 0.72)",
         badgeVariant: "dark" as const,
       };
   }
@@ -133,13 +144,12 @@ export async function GET(request: NextRequest) {
   const isStory = params.size === "story";
   const palette = getThemePalette(params.theme);
   const badgeDataUrl = loadBadge(palette.badgeVariant);
-  const { regular: almaraiRegular, bold: almaraiBold } = loadAlmaraiFonts();
-  const hasAlmarai = Boolean(almaraiRegular || almaraiBold);
+  const { regular: figtreeRegular, bold: figtreeBold, extraBold: figtreeExtraBold } = loadFigtreeFonts();
+  const hasFigtree = Boolean(figtreeRegular || figtreeBold || figtreeExtraBold);
 
-  // Prepare content by template
   const rState = getRamadanState(new Date(), 0);
   let kicker = "RAMADAN KAREEM";
-  let arabicLine = "رَمَضَانُ مُبَارَكٌ";
+  let transliterationLine = "Ramadan Mubarak";
   let headline = "Ramadan Mubarak";
   let subline = "May Allah accept your fasting, prayers, and sincere du'as.";
   let sourceLine = "";
@@ -147,12 +157,10 @@ export async function GET(request: NextRequest) {
 
   if (params.template === "countdown") {
     countdownNumber = params.days;
-    // Note: "Allahumma ballighna Ramadan" is a traditional invocation reported among the salaf
-    // (rather than an authenticated marfu' hadith); verify presentation notes if desired.
     kicker = params.name
       ? `RAMADAN ${rState.hijriYear} AH · FROM ${params.name.toUpperCase()}`
       : `COUNTDOWN TO RAMADAN ${rState.hijriYear} AH`;
-    arabicLine = "اللَّهُمَّ بَلِّغْنَا رَمَضَانَ";
+    transliterationLine = "Allahumma ballighna Ramadan";
     headline =
       params.days === 0
         ? "Ramadan Mubarak"
@@ -165,23 +173,24 @@ export async function GET(request: NextRequest) {
       year: "numeric",
     });
     subline = `Expected around ${expectedLabel} · Exact start depends on moon sighting.`;
-    sourceLine = "Allahumma ballighna Ramadan (O Allah, let us reach Ramadan)";
+    sourceLine = "O Allah, let us reach Ramadan";
   } else if (params.template === "greeting") {
     kicker = params.name ? `WARM WISHES FROM ${params.name.toUpperCase()}` : "RAMADAN MUBARAK";
-    arabicLine = "رَمَضَانُ مُبَارَكٌ عَلَيْكُمْ";
+    transliterationLine = "Ramadan Mubarak 'Alaykum";
     headline = params.name ? `Ramadan Mubarak from ${params.name}` : "Ramadan Mubarak";
     subline =
       "A blessed month of Qur'an, remembrance, and quiet mercy. Track your reading and prayers calmly with Aayah Studio.";
   } else if (params.template === "ayah") {
     kicker = "QUR'AN · SURAH AL-BAQARAH 2:183";
-    arabicLine = "يَا أَيُّهَا الَّذِينَ آمَنُوا كُتِبَ عَلَيْكُمُ الصِّيَامُ كَمَا كُتِبَ عَلَى الَّذِينَ مِن قَبْلِكُمْ لَعَلَّكُمْ تَتَّقُونَ";
+    transliterationLine =
+      "Ya ayyuhalladhina amanu kutiba 'alaykumus-siyamu kama kutiba 'alalladhina min qablikum la'allakum tattaqun.";
     headline = "Decreed Upon You Is Fasting";
     subline =
       '"O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous."';
     sourceLine = "Surah Al-Baqarah · 2:183";
   } else if (params.template === "day") {
     kicker = "DAILY RAMADAN REFLECTION";
-    arabicLine = "شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ";
+    transliterationLine = "Shahru Ramadanal-ladhi unzila fihil-Qur'an";
     headline = `Ramadan Day ${params.day} of 30`;
     subline = params.name
       ? `${params.name}'s daily Ramadan check-in — Suhoor, Iftar, Khatam, and Adhkar.`
@@ -190,14 +199,17 @@ export async function GET(request: NextRequest) {
   } else if (params.template === "dua") {
     const dhikr = getDhikrById(params.id) ?? getDhikrById("ramadan-1");
     kicker = "AUTHENTIC RAMADAN DU'A";
-    arabicLine = dhikr?.arabic ?? "ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ";
+    transliterationLine =
+      dhikr?.transliteration ??
+      "Dhahabaz-zama'u wabtallatil-'uruqu wa thabatal-ajru in sha' Allah";
     headline = dhikr?.title ?? "Upon Breaking the Fast";
     subline = dhikr ? `"${dhikr.translation_en}"` : "";
     sourceLine = dhikr ? `${dhikr.source.book} (${dhikr.source.hadith_reference})` : "";
   } else if (params.template === "laylat") {
     const laylat = getDhikrById("ramadan-2");
     kicker = "LAST 10 NIGHTS · LAYLAT AL-QADR";
-    arabicLine = laylat?.arabic ?? "اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي";
+    transliterationLine =
+      laylat?.transliteration ?? "Allahumma innaka 'afuwwun tuhibbul-'afwa fa'fu 'anni";
     headline = "Seek Laylat al-Qadr in the Last 10 Nights";
     subline = laylat
       ? `"${laylat.translation_en}"`
@@ -207,18 +219,18 @@ export async function GET(request: NextRequest) {
       : "Jami' at-Tirmidhi 3513 (Sahih)";
   }
 
-  const arabicSize =
-    arabicLine.length > 90
+  const translitSize =
+    transliterationLine.length > 90
       ? isStory
-        ? 58
-        : 48
-      : arabicLine.length > 55
+        ? 30
+        : 25
+      : transliterationLine.length > 55
         ? isStory
-          ? 68
-          : 58
+          ? 34
+          : 28
         : isStory
-          ? 84
-          : 72;
+          ? 40
+          : 34;
 
   const response = new ImageResponse(
     (
@@ -233,7 +245,9 @@ export async function GET(request: NextRequest) {
           background: palette.bg,
           color: palette.fg,
           position: "relative",
-          fontFamily: hasAlmarai ? "Almarai" : "system-ui, sans-serif",
+          fontFamily: hasFigtree
+            ? "Figtree"
+            : "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         }}
       >
         {/* Outer Subtle Border Frame */}
@@ -324,7 +338,7 @@ export async function GET(request: NextRequest) {
             borderRadius: 28,
             background: palette.cardBg,
             border: `1px solid ${palette.frameBorder}`,
-            gap: isStory ? 28 : 20,
+            gap: isStory ? 26 : 18,
           }}
         >
           <div
@@ -343,8 +357,8 @@ export async function GET(request: NextRequest) {
             <div
               style={{
                 display: "flex",
-                fontSize: isStory ? 180 : 148,
-                fontWeight: 900,
+                fontSize: isStory ? 184 : 152,
+                fontWeight: 800,
                 lineHeight: 0.95,
                 letterSpacing: "-0.04em",
                 color: palette.accent,
@@ -357,49 +371,47 @@ export async function GET(request: NextRequest) {
           <div
             style={{
               display: "flex",
-              flexDirection: "row-reverse",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              alignItems: "center",
-              width: "100%",
-              columnGap: Math.round(arabicSize * 0.22),
-              rowGap: Math.round(arabicSize * 0.14),
-              fontFamily: hasAlmarai ? "Almarai" : "serif",
-              fontSize: arabicSize,
-              fontWeight: 700,
-              lineHeight: 1.45,
-              color: palette.fg,
-              padding: "6px 12px",
-            }}
-          >
-            {arabicLine
-              .split(/\s+/)
-              .filter(Boolean)
-              .map((word, idx) => (
-                <span key={`${idx}-${word}`}>{word}</span>
-              ))}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              fontSize: isStory ? 44 : 36,
+              fontSize: isStory ? 46 : 38,
               fontWeight: 800,
-              lineHeight: 1.18,
-              letterSpacing: "-0.02em",
+              lineHeight: 1.15,
+              letterSpacing: "-0.025em",
               maxWidth: "92%",
+              justifyContent: "center",
             }}
           >
             {headline}
+          </div>
+
+          {/* Framed Transliteration Callout */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              textAlign: "center",
+              padding: isStory ? "22px 30px" : "18px 26px",
+              borderRadius: 20,
+              background: palette.quoteBg,
+              border: `1px solid ${palette.pillBorder}`,
+              fontSize: translitSize,
+              fontWeight: 700,
+              lineHeight: 1.4,
+              letterSpacing: "-0.015em",
+              color: palette.fg,
+              maxWidth: "92%",
+            }}
+          >
+            {transliterationLine}
           </div>
 
           <div
             style={{
               display: "flex",
               fontSize: isStory ? 24 : 21,
+              fontWeight: 400,
               lineHeight: 1.5,
               color: palette.muted,
               maxWidth: "88%",
+              justifyContent: "center",
             }}
           >
             {subline}
@@ -414,7 +426,7 @@ export async function GET(request: NextRequest) {
                 background: palette.pillBg,
                 color: palette.accent,
                 fontSize: 16,
-                fontWeight: 600,
+                fontWeight: 700,
                 marginTop: 4,
               }}
             >
@@ -453,25 +465,14 @@ export async function GET(request: NextRequest) {
       width: dims.width,
       height: dims.height,
       fonts: [
-        ...(almaraiRegular
-          ? [
-              {
-                name: "Almarai",
-                data: almaraiRegular,
-                style: "normal" as const,
-                weight: 400 as const,
-              },
-            ]
+        ...(figtreeRegular
+          ? [{ name: "Figtree", data: figtreeRegular, style: "normal" as const, weight: 400 as const }]
           : []),
-        ...(almaraiBold
-          ? [
-              {
-                name: "Almarai",
-                data: almaraiBold,
-                style: "normal" as const,
-                weight: 700 as const,
-              },
-            ]
+        ...(figtreeBold
+          ? [{ name: "Figtree", data: figtreeBold, style: "normal" as const, weight: 700 as const }]
+          : []),
+        ...(figtreeExtraBold
+          ? [{ name: "Figtree", data: figtreeExtraBold, style: "normal" as const, weight: 800 as const }]
           : []),
       ],
     },

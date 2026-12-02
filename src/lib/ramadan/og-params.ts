@@ -93,9 +93,9 @@ export function parseRamadanOgParams(
 
   const rawDays = readParam(input, "days");
   const parsedDays = rawDays !== null && rawDays.trim() !== "" ? Number(rawDays) : NaN;
-  const defaultDays = Math.max(0, Math.min(60, getRamadanState(new Date(), 0).daysUntilRamadan));
+  const defaultDays = Math.max(0, Math.min(365, getRamadanState(new Date(), 0).daysUntilRamadan));
   const days = Number.isFinite(parsedDays)
-    ? Math.max(0, Math.min(60, Math.round(parsedDays)))
+    ? Math.max(0, Math.min(365, Math.round(parsedDays)))
     : defaultDays;
 
   const validDuaIds = getValidRamadanDuaIds();

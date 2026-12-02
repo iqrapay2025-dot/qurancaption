@@ -130,7 +130,11 @@ export interface GlobalAudioContextValue {
   setRepeatMode: (mode: RepeatMode) => void;
   cycleRepeat: () => void;
   setSleepTimer: (minutes: number | null) => void;
-  loadSurah: (surahNum: number, reciterId?: number, options?: { autoplay?: boolean }) => void;
+  loadSurah: (
+    surahNum: number,
+    reciterId?: number,
+    options?: { autoplay?: boolean; initialTime?: number; preserveIfSame?: boolean }
+  ) => void;
   selectReciter: (newReciterId: number) => void;
   retry: () => void;
   stop: () => void;
@@ -178,9 +182,47 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   const currentTimeRef = useRef<number>(0);
   const lastTimeUpdateRef = useRef<number>(0);
   const shouldAutoPlayRef = useRef<boolean>(false);
+  const pendingSeekRef = useRef<number | null>(null);
   const sleepTimerIdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   isPlayingRef.current = isPlaying;
+
+  const surahRef = useRef<number>(surah);
+  surahRef.current = surah;
+  const reciterIdRef = useRef<number>(reciterId);
+  reciterIdRef.current = reciterId;
+  const audioUrlRef = useRef<string | null>(audioUrl);
+  audioUrlRef.current = audioUrl;
+
+  const applyPendingSeek = useCallback((audio: HTMLAudioElement) => {
+    const target = pendingSeekRef.current;
+    if (target === null || !Number.isFinite(target) || target <= 0) {
+      pendingSeekRef.current = null;
+      return;
+    }
+    if (audio.readyState < 1) return;
+    const clamped =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? Math.min(target, Math.max(0, audio.duration - 0.25))
+        : target;
+    try {
+      audio.currentTime = clamped;
+      currentTimeRef.current = clamped;
+      setCurrentTime(clamped);
+    } catch {}
+    pendingSeekRef.current = null;
+  }, []);
+
+  const reloadAndRestore = useCallback(
+    (audio: HTMLAudioElement, savedPos: number, autoplayAfter: boolean) => {
+      pendingSeekRef.current = savedPos > 0 ? savedPos : null;
+      shouldAutoPlayRef.current = autoplayAfter;
+      try {
+        audio.load();
+      } catch {}
+    },
+    []
+  );
 
   useEffect(() => {
     setMediaPlaybackActive("global-audio", isPlaying);
@@ -329,6 +371,8 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       setVolumeState(finalVol);
 
       if (parsed.currentTime > 0) {
+        currentTimeRef.current = parsed.currentTime;
+        pendingSeekRef.current = parsed.currentTime;
         setCurrentTime(parsed.currentTime);
       }
     } catch {}
@@ -337,7 +381,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   // Fetch audio url whenever surah or reciter changes
   const fetchAudio = useCallback(async (surahNum: number, reciterNum: number) => {
     const targetKey = `${surahNum}_${reciterNum}`;
-    if (loadedKeyRef.current === targetKey && audioUrl) {
+    if (loadedKeyRef.current === targetKey && audioUrlRef.current) {
       setLoading(false);
       return;
     }
@@ -420,7 +464,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     } finally {
       setLoading(false);
     }
-  }, [audioUrl]);
+  }, []);
 
   useEffect(() => {
     fetchAudio(surah, reciterId);
@@ -445,13 +489,24 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE)
     ) {
       needsReloadRef.current = false;
-      const savedPos = currentTimeRef.current || 0;
-      try {
-        audio.load();
-        if (savedPos > 0) {
-          audio.currentTime = savedPos;
-        }
-      } catch {}
+      const savedPos = audio.currentTime || currentTimeRef.current || 0;
+      reloadAndRestore(audio, savedPos, true);
+      return;
+    }
+
+    // Apply any queued seek position once metadata is available, or restore paused position if reset to 0
+    if (audio.readyState >= 1) {
+      if (pendingSeekRef.current !== null) {
+        applyPendingSeek(audio);
+      } else if (audio.currentTime < 0.5 && currentTimeRef.current > 1) {
+        const clamped =
+          Number.isFinite(audio.duration) && audio.duration > 0
+            ? Math.min(currentTimeRef.current, Math.max(0, audio.duration - 0.25))
+            : currentTimeRef.current;
+        try {
+          audio.currentTime = clamped;
+        } catch {}
+      }
     }
 
     // For local blob URLs: ensure browser has parsed headers before play() to prevent race conditions
@@ -467,6 +522,9 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         audio.addEventListener("loadedmetadata", onRdy, { once: true });
         audio.addEventListener("canplay", onRdy, { once: true });
       });
+      if (pendingSeekRef.current !== null) {
+        applyPendingSeek(audio);
+      }
     }
 
     try {
@@ -481,21 +539,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         return;
       }
 
-      // If playback failed due to a stale socket on remote streams, attempt one transparent reload & play
+      // If playback failed due to a stale socket on remote streams, reload cleanly and restore position once metadata arrives
       if (!isBlobUrl) {
-        try {
-          const savedPos = currentTimeRef.current || 0;
-          audio.load();
-          if (savedPos > 0) {
-            audio.currentTime = savedPos;
-          }
-          notifyAudioPlaybackStarted("global");
-          await audio.play();
-          setIsPlaying(true);
-          setHasEverPlayed(true);
-          setError(null);
-          return;
-        } catch {}
+        const savedPos = audio.currentTime || currentTimeRef.current || 0;
+        reloadAndRestore(audio, savedPos, true);
+        return;
       }
 
       // If still buffering, attach a one-time canplay listener
@@ -503,6 +551,9 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         const onCanPlayOnce = async () => {
           audio.removeEventListener("canplay", onCanPlayOnce);
           try {
+            if (pendingSeekRef.current !== null) {
+              applyPendingSeek(audio);
+            }
             notifyAudioPlaybackStarted("global");
             await audio.play();
             setIsPlaying(true);
@@ -518,15 +569,39 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         setError("Audio playback error occurred.");
       }
     }
-  }, []);
+  }, [applyPendingSeek, reloadAndRestore]);
 
   const pause = useCallback(() => {
     const audio = audioRef.current;
+    let timeToSave = currentTimeRef.current;
     if (audio) {
+      if (Number.isFinite(audio.currentTime) && audio.currentTime > 0 && pendingSeekRef.current === null) {
+        timeToSave = audio.currentTime;
+        currentTimeRef.current = timeToSave;
+        setCurrentTime(timeToSave);
+      }
       audio.pause();
     }
     setIsPlaying(false);
-  }, []);
+    try {
+      const json = serializeAudioState({
+        surah: surahRef.current,
+        reciterId: reciterIdRef.current,
+        currentTime: timeToSave,
+        speed,
+        repeatMode,
+        volume,
+      });
+      localStorage.setItem(GLOBAL_AUDIO_STORAGE_KEY, json);
+      const chap = chapters.find((c) => c.id === surahRef.current);
+      saveContinueListening({
+        surah: surahRef.current,
+        surahName: chap?.nameSimple || `Surah ${surahRef.current}`,
+        reciterId: reciterIdRef.current,
+        time: timeToSave,
+      });
+    } catch {}
+  }, [speed, repeatMode, volume, chapters]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
@@ -538,10 +613,15 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
 
   const seek = useCallback((seconds: number) => {
     const audio = audioRef.current;
-    if (audio && Number.isFinite(seconds)) {
-      audio.currentTime = seconds;
-      currentTimeRef.current = seconds;
-      setCurrentTime(seconds);
+    if (!Number.isFinite(seconds)) return;
+    const clamped = Math.max(0, seconds);
+    currentTimeRef.current = clamped;
+    setCurrentTime(clamped);
+    if (audio && audio.readyState >= 1) {
+      pendingSeekRef.current = null;
+      audio.currentTime = clamped;
+    } else {
+      pendingSeekRef.current = clamped;
     }
   }, []);
 
@@ -632,26 +712,57 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   }, [surah, repeatMode, isPlaying]);
 
   const loadSurah = useCallback(
-    (surahNum: number, newReciterId?: number, options?: { autoplay?: boolean }) => {
+    (
+      surahNum: number,
+      newReciterId?: number,
+      options?: { autoplay?: boolean; initialTime?: number; preserveIfSame?: boolean }
+    ) => {
       if (surahNum < 1 || surahNum > 114) return;
+      const mappedReciter =
+        newReciterId && newReciterId > 0 ? mapLegacyReciterId(newReciterId) : undefined;
+      const targetReciter = mappedReciter ?? reciterIdRef.current;
+      const sameTrack =
+        surahNum === surahRef.current && targetReciter === reciterIdRef.current;
+
+      if (options?.preserveIfSame && sameTrack) {
+        if (
+          !isPlayingRef.current &&
+          options.initialTime !== undefined &&
+          Number.isFinite(options.initialTime) &&
+          options.initialTime > 0
+        ) {
+          seek(options.initialTime);
+        }
+        if (options.autoplay && !isPlayingRef.current) {
+          play();
+        }
+        return;
+      }
+
       if (options?.autoplay) {
         shouldAutoPlayRef.current = true;
       }
       setSurah(surahNum);
-      if (newReciterId && newReciterId > 0) {
-        const mapped = mapLegacyReciterId(newReciterId);
-        setReciterId(mapped);
+      if (mappedReciter) {
+        setReciterId(mappedReciter);
         try {
-          localStorage.setItem(LEGACY_STORAGE_KEYS.reciter, String(mapped));
+          localStorage.setItem(LEGACY_STORAGE_KEYS.reciter, String(mappedReciter));
         } catch {}
       }
-      currentTimeRef.current = 0;
-      setCurrentTime(0);
+      const nextTime =
+        options?.initialTime !== undefined &&
+        Number.isFinite(options.initialTime) &&
+        options.initialTime > 0
+          ? options.initialTime
+          : 0;
+      pendingSeekRef.current = nextTime > 0 ? nextTime : null;
+      currentTimeRef.current = nextTime;
+      setCurrentTime(nextTime);
       try {
         localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(surahNum));
       } catch {}
     },
-    []
+    [play, seek]
   );
 
   const selectReciter = useCallback((newReciterId: number) => {
@@ -730,6 +841,8 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   // Audio Event Handlers
   const handleTimeUpdate = () => {
     if (audioRef.current) {
+      // Do not clobber a pending resume position while metadata/seek is still applying
+      if (pendingSeekRef.current !== null) return;
       const nowTime = audioRef.current.currentTime;
       currentTimeRef.current = nowTime;
       const now = performance.now();
@@ -746,10 +859,14 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       setDuration(audioRef.current.duration || 0);
       audioRef.current.playbackRate = speed;
       audioRef.current.volume = isMuted ? 0 : volume;
+      applyPendingSeek(audioRef.current);
     }
   };
 
   const handleCanPlay = () => {
+    if (audioRef.current) {
+      applyPendingSeek(audioRef.current);
+    }
     if (shouldAutoPlayRef.current) {
       shouldAutoPlayRef.current = false;
       play();
@@ -989,27 +1106,14 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     if (autoRetryCountRef.current < 2) {
       autoRetryCountRef.current += 1;
       const savedPos = audio.currentTime || currentTimeRef.current || 0;
-      try {
-        audio.load();
-        if (savedPos > 0) {
-          audio.currentTime = savedPos;
-        }
-        audio
-          .play()
-          .then(() => {
-            setIsPlaying(true);
-            setError(null);
-            autoRetryCountRef.current = 0;
-          })
-          .catch(() => {});
-        return;
-      } catch {}
+      reloadAndRestore(audio, savedPos, true);
+      return;
     }
 
     // 4. True unrecoverable error after retries
     setError("Audio playback error occurred.");
     setIsPlaying(false);
-  }, [audioUrl]);
+  }, [audioUrl, reloadAndRestore]);
 
   return (
     <GlobalAudioContext.Provider value={value}>

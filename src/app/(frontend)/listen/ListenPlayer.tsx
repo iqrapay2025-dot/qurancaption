@@ -139,17 +139,24 @@ export function ListenPlayer() {
     isInitializedRef.current = true;
 
     const searchParams = new URLSearchParams(window.location.search);
-    if (searchParams.has("surah") || searchParams.has("reciter")) {
+    if (searchParams.has("surah") || searchParams.has("reciter") || searchParams.has("t")) {
       const validReciterIds = availableReciters.length > 0 ? new Set(availableReciters.map((r) => r.id)) : undefined;
       const parsed = parseListenQuery(searchParams, validReciterIds);
-      const mappedReciter = mapLegacyReciterId(parsed.reciter);
+      const explicitReciter = searchParams.has("reciter")
+        ? mapLegacyReciterId(parsed.reciter)
+        : undefined;
       const shouldAuto = searchParams.get("autoplay") === "true";
-
-      loadSurah(parsed.surah, mappedReciter, { autoplay: shouldAuto });
-
       const initialT = parseFloat(searchParams.get("t") || "0");
-      if (!isNaN(initialT) && initialT > 0) {
-        seek(initialT);
+      const targetTime = !isNaN(initialT) && initialT > 0 ? initialT : undefined;
+
+      if (searchParams.has("surah") || searchParams.has("reciter")) {
+        loadSurah(parsed.surah, explicitReciter, {
+          autoplay: shouldAuto,
+          initialTime: targetTime,
+          preserveIfSame: true,
+        });
+      } else if (targetTime !== undefined) {
+        seek(targetTime);
       }
     }
   }, [availableReciters, loadSurah, seek]);
