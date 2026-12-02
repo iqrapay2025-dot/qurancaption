@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  Award,
   BookOpen,
   Check,
   ChevronLeft,
@@ -14,12 +15,19 @@ import {
   Headphones,
   RotateCcw,
   SlidersHorizontal,
+  TrendingUp,
   Upload,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SocialLinks } from "@/components/SocialLinks";
 import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
 import { REDESIGN_PHOTOS } from "@/components/illustrations/RedesignMedia";
+import {
+  CoachGuidanceBanner,
+  DonutBreakdownCard,
+  PaceTrendChartCard,
+  type TrendPoint,
+} from "@/components/dashboard/AnalyticsPrimitives";
 import { getRamadanState, loadRamadanSettings, type RamadanState } from "@/lib/ramadan/dates";
 import {
   buildKhatamSchedule,
@@ -237,11 +245,27 @@ export function KhatamPlanner() {
 
   const activeIndex = activeDay ? schedule.findIndex((d) => d.day === activeDay.day) : -1;
 
+  const khatamTrendPoints: TrendPoint[] = useMemo(
+    () =>
+      schedule.map((item) => {
+        const donePages = item.completed
+          ? item.pageCount
+          : (item.chunks?.filter((c) => c.completed).reduce((s, c) => s + c.pageCount, 0) ?? 0);
+        return {
+          label: `Ramadan Day ${item.day}`,
+          shortLabel: `D${item.day}`,
+          value: donePages,
+          target: item.pageCount,
+        };
+      }),
+    [schedule],
+  );
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SiteHeader />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Top bar */}
         <header className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -575,80 +599,79 @@ export function KhatamPlanner() {
         {/* Active Plan Workspace */}
         {mounted && plan && stats && activeDay && (
           <div className="space-y-6">
-            {/* Progress & Pace Card */}
-            <section className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-gold">
-                      {plan.khatams} {plan.khatams === 1 ? "Khatam" : "Khatams"} ·{" "}
-                      {plan.style === "per-prayer" ? "5 Prayers / Day" : "Daily Block"} · Target Day{" "}
-                      {plan.targetEndDay}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        stats.status === "behind"
-                          ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                          : stats.status === "ahead"
-                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                            : "bg-primary/10 text-primary"
-                      }`}
-                    >
-                      {stats.status === "behind"
-                        ? `${Math.abs(stats.deltaPages)}p behind`
-                        : stats.status === "ahead"
-                          ? `${stats.deltaPages}p ahead`
-                          : "On track"}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-foreground">
-                      {stats.percentComplete}%
-                    </span>
-                    <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                      {stats.pagesCompleted.toLocaleString()} / {stats.totalPages.toLocaleString()} pages read
-                    </span>
-                  </div>
-                </div>
+            {stats.status === "behind" && stats.pagesRemaining > 0 && (
+              <CoachGuidanceBanner
+                tone="amber"
+                title="Catch-Up Guidance"
+                description={`You are ${Math.abs(stats.deltaPages)} pages behind pace. Read ${stats.catchUpPagesPerDay} pages/day over the remaining ${stats.remainingDaysFromToday} ${stats.remainingDaysFromToday === 1 ? "day" : "days"} to finish smoothly on Day ${plan.targetEndDay}.`}
+                actions={
+                  <Link
+                    href={`/mushaf/${activeDay.mushafStartPage}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 text-white px-3.5 py-2 text-xs font-bold hover:opacity-95 transition-opacity"
+                  >
+                    <BookOpen size={13} aria-hidden="true" />
+                    <span>Open p. {activeDay.mushafStartPage}</span>
+                  </Link>
+                }
+              />
+            )}
 
-                <div className="flex items-center gap-4 text-xs">
-                  <div className="rounded-lg border border-border/80 bg-background/60 px-3 py-2">
-                    <div className="text-[11px] text-muted-foreground">Days Done</div>
-                    <div className="font-mono font-bold tabular-nums text-sm text-foreground mt-0.5">
-                      {stats.daysCompleted} / {stats.totalDays}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-border/80 bg-background/60 px-3 py-2">
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                      <Flame size={12} className="text-gold" aria-hidden="true" />
-                      Streak
-                    </div>
-                    <div className="font-mono font-bold tabular-nums text-sm text-foreground mt-0.5">
-                      {stats.streakDays} {stats.streakDays === 1 ? "day" : "days"}
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {/* Analytics Row: Donut Completion + Daily Reading Trend */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <DonutBreakdownCard
+                title={`${plan.khatams} ${plan.khatams === 1 ? "Khatam" : "Khatams"} · ${
+                  plan.style === "per-prayer" ? "5 Prayers / Day" : "Daily Block"
+                }`}
+                subtitle={`Target finish Day ${plan.targetEndDay} · ${
+                  stats.status === "behind"
+                    ? `${Math.abs(stats.deltaPages)}p behind pace`
+                    : stats.status === "ahead"
+                      ? `+${stats.deltaPages}p ahead of pace`
+                      : "On track"
+                }`}
+                centerValue={`${stats.percentComplete}%`}
+                centerLabel={`${stats.pagesCompleted.toLocaleString()} / ${stats.totalPages.toLocaleString()}p`}
+                segments={[
+                  {
+                    id: "done",
+                    label: "Pages Read",
+                    value: stats.pagesCompleted,
+                    displayValue: `${stats.pagesCompleted.toLocaleString()}p`,
+                    dotClass: "bg-primary",
+                    strokeClass: "text-primary",
+                    icon: BookOpen,
+                  },
+                  {
+                    id: "rem",
+                    label: "Remaining Pages",
+                    value: stats.pagesRemaining,
+                    displayValue: `${stats.pagesRemaining.toLocaleString()}p`,
+                    dotClass: "bg-[#1a2547] dark:bg-slate-400",
+                    strokeClass: "text-[#1a2547] dark:text-slate-500",
+                    icon: Award,
+                  },
+                  {
+                    id: "streak",
+                    label: "Current Streak",
+                    value: 0,
+                    displayValue: `${stats.streakDays}d (${stats.daysCompleted}/${stats.totalDays} days)`,
+                    dotClass: "bg-amber-500",
+                    strokeClass: "text-amber-500",
+                    icon: Flame,
+                  },
+                ]}
+                className="lg:col-span-5"
+              />
 
-              <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full transition-all duration-500"
-                  style={{ width: `${stats.percentComplete}%` }}
-                />
-              </div>
-
-              {stats.status === "behind" && stats.pagesRemaining > 0 && (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-foreground">
-                  <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <p className="leading-relaxed">
-                    Catch-up pace: read <strong className="font-mono tabular-nums">{stats.catchUpPagesPerDay} pages/day</strong>{" "}
-                    over the remaining {stats.remainingDaysFromToday}{" "}
-                    {stats.remainingDaysFromToday === 1 ? "day" : "days"} to finish on Day {plan.targetEndDay}. Your
-                    completed history remains intact.
-                  </p>
-                </div>
-              )}
-            </section>
+              <PaceTrendChartCard
+                title="Daily Completion vs Scheduled Goal"
+                subtitle="Emerald curve tracks completed pages; dashed line marks daily scheduled pages."
+                points={khatamTrendPoints}
+                unitLabel="pages"
+                emptyHint="Check off daily reading days or prayer chunks below to plot your progress curve against your schedule."
+                className="lg:col-span-7"
+              />
+            </div>
 
             {/* Focused Day Card */}
             <section

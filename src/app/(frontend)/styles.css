@@ -201,6 +201,10 @@
   font-family: 'UthmanicHafs', 'Amiri Quran', 'Scheherazade New', serif !important;
 }
 
+.font-amiri {
+  font-family: 'Amiri', 'Amiri Quran', 'Scheherazade New', serif;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -673,4 +677,34 @@ html[data-splash="seen"] .ql-loader { display: none; }
 .cv-auto {
   content-visibility: auto;
   contain-intrinsic-size: 1px 640px;
+}
+
+@media print {
+  .tafsir-no-print {
+    display: none !important;
+  }
+
+  .tafsir-print-dialog {
+    position: static !important;
+    inset: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  .tafsir-print-body {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .tafsir-print-body blockquote,
+  .tafsir-print-body h3,
+  .tafsir-print-body h4 {
+    break-inside: avoid;
+  }
 }

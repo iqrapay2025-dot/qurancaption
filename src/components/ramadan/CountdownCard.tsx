@@ -61,9 +61,11 @@ function buildRamadanIcs(startDate: Date, hijriYear: number): string {
 export function CountdownCard({
   state,
   onOpenReminders,
+  compact = false,
 }: {
   state: RamadanState;
   onOpenReminders?: () => void;
+  compact?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
@@ -198,9 +200,11 @@ export function CountdownCard({
   return (
     <section
       aria-labelledby="ramadan-countdown-heading"
-      className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5"
+      className={`rounded-2xl border border-border bg-card shadow-xs space-y-4 ${
+        compact ? "p-4 sm:p-5" : "p-5 sm:p-6 space-y-5"
+      }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className={compact ? "space-y-3" : "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4"}>
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-gold">
             <Moon size={13} aria-hidden="true" />
@@ -208,23 +212,27 @@ export function CountdownCard({
           </div>
           <h2
             id="ramadan-countdown-heading"
-            className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+            className={`font-display font-bold tracking-tight text-foreground ${
+              compact ? "text-lg sm:text-xl" : "text-2xl sm:text-3xl"
+            }`}
           >
             {state.daysUntilRamadan === 1
               ? "Ramadan begins tomorrow"
               : `${state.daysUntilRamadan} days to Ramadan`}
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Expected around <strong className="text-foreground">{formatDateHeading(state.expectedStartDate)}</strong>. Exact start depends on the moon sighting.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className={compact ? "grid grid-cols-2 gap-2" : "flex flex-wrap items-center gap-2 shrink-0"}>
           <button
             type="button"
             onClick={() => setShareOpen(true)}
             aria-label="Share Ramadan countdown card"
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] min-w-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 text-xs font-semibold text-foreground transition-colors cursor-pointer ${
+              compact ? "min-h-[38px]" : "min-h-[44px] min-w-[44px]"
+            }`}
           >
             <Share2 size={14} className="text-primary" aria-hidden="true" />
             <span>Share</span>
@@ -235,7 +243,9 @@ export function CountdownCard({
             onClick={handleDownloadPng}
             disabled={downloading}
             aria-label="Download Ramadan countdown image"
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] min-w-[44px] text-xs font-semibold text-foreground transition-colors disabled:opacity-60 cursor-pointer"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 text-xs font-semibold text-foreground transition-colors disabled:opacity-60 cursor-pointer ${
+              compact ? "min-h-[38px]" : "min-h-[44px] min-w-[44px]"
+            }`}
           >
             <Download size={14} className="text-primary" aria-hidden="true" />
             <span>{downloading ? "Saving…" : "PNG"}</span>
@@ -245,7 +255,9 @@ export function CountdownCard({
             type="button"
             onClick={() => setRemindOpen((prev) => !prev)}
             aria-expanded={remindOpen}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 text-xs font-semibold text-foreground transition-colors cursor-pointer ${
+              compact ? "min-h-[38px]" : "min-h-[44px]"
+            }`}
           >
             <Bell size={14} className="text-primary" aria-hidden="true" />
             <span>Remind me</span>
@@ -254,10 +266,12 @@ export function CountdownCard({
           <button
             type="button"
             onClick={handleDownloadIcs}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 min-h-[44px] text-xs font-semibold text-foreground transition-colors cursor-pointer"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background hover:bg-muted px-3 text-xs font-semibold text-foreground transition-colors cursor-pointer ${
+              compact ? "min-h-[38px]" : "min-h-[44px]"
+            }`}
           >
             <CalendarPlus size={14} className="text-primary" aria-hidden="true" />
-            <span>Add to calendar</span>
+            <span>{compact ? "Calendar .ics" : "Add to calendar"}</span>
           </button>
         </div>
       </div>

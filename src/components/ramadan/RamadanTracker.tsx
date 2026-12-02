@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   BookOpen,
+  CalendarCheck,
   Check,
   Download,
   Flame,
@@ -19,6 +20,12 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SocialLinks } from "@/components/SocialLinks";
 import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
 import { REDESIGN_PHOTOS } from "@/components/illustrations/RedesignMedia";
+import {
+  ActivityHeatmapCard,
+  KpiQuadCard,
+  type HeatmapCell,
+  type KpiQuadItem,
+} from "@/components/dashboard/AnalyticsPrimitives";
 import { getRamadanState, loadRamadanSettings, type RamadanState } from "@/lib/ramadan/dates";
 import {
   adjustQada,
@@ -150,11 +157,88 @@ export function RamadanTracker() {
 
   const selectedNightLog = store.lastTenNights[String(selectedDay)];
 
+  const trackerKpiItems: KpiQuadItem[] = useMemo(
+    () => [
+      {
+        label: "Fasts Completed",
+        value: mounted ? stats.fastsCompleted : 0,
+        subValue: "/ 30",
+        delta: mounted
+          ? stats.excusedDays > 0
+            ? `${stats.excusedDays} excused`
+            : "Private device log"
+          : "Loading…",
+        tone: stats.fastsCompleted > 0 ? "positive" : "neutral",
+        icon: Moon,
+      },
+      {
+        label: "Current Streak",
+        value: mounted ? `${stats.currentStreak}d` : "0d",
+        delta: mounted ? `Best: ${stats.bestStreak} days` : "Best: 0d",
+        tone: stats.currentStreak > 0 ? "positive" : "neutral",
+        icon: Flame,
+      },
+      {
+        label: "Quran Pages",
+        value: mounted ? stats.totalPagesRead.toLocaleString() : 0,
+        subValue: "pages",
+        delta: mounted
+          ? `${Math.min(100, Math.round((stats.totalPagesRead / 604) * 100))}% of Mushaf`
+          : "0% of Mushaf",
+        tone: stats.totalPagesRead > 0 ? "positive" : "neutral",
+        icon: BookOpen,
+      },
+      {
+        label: "Qada Owed",
+        value: mounted ? stats.qadaOwed : 0,
+        delta: stats.qadaOwed === 0 ? "All caught up" : "Track make-up fasts",
+        tone: stats.qadaOwed > 0 ? "attention" : "positive",
+        icon: CalendarCheck,
+      },
+    ],
+    [mounted, stats],
+  );
+
+  const trackerHeatmapCells: HeatmapCell[] = useMemo(
+    () =>
+      ALL_DAYS.map((day) => {
+        const entry = store.days[String(day)];
+        const habits =
+          (entry?.suhoor ? 1 : 0) +
+          (entry?.taraweeh ? 1 : 0) +
+          (entry?.sadaqah ? 1 : 0) +
+          (entry?.adhkarDone ? 1 : 0);
+        let score = habits + ((entry?.pagesRead ?? 0) > 0 ? 1 : 0);
+        if (entry?.fasted === "yes") score += 2;
+        else if (entry?.fasted === "excused") score += 1;
+
+        const level: 0 | 1 | 2 | 3 | 4 =
+          score === 0 ? 0 : score === 1 ? 1 : score <= 3 ? 2 : score <= 5 ? 3 : 4;
+        const fastLabel =
+          entry?.fasted === "yes"
+            ? "Fasted"
+            : entry?.fasted === "excused"
+              ? "Excused"
+              : entry?.fasted === "no"
+                ? "Missed"
+                : "Not logged";
+        return {
+          id: day,
+          label: String(day),
+          level,
+          detail: `Day ${day} · ${fastLabel} · ${entry?.pagesRead ?? 0}p · ${habits}/4 habits`,
+          isToday: currentRamadanDay === day,
+          isSpecial: day >= 21 && day % 2 === 1,
+        };
+      }),
+    [store.days, currentRamadanDay],
+  );
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SiteHeader />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {/* Top bar */}
         <header className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -230,81 +314,63 @@ export function RamadanTracker() {
           </div>
         )}
 
-        {/* Stats Row */}
-        <section aria-label="Ramadan summary statistics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="text-[11px] text-muted-foreground">Fasts Completed</div>
-            <div className="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-              {mounted ? stats.fastsCompleted : 0}
-            </div>
-          </div>
+        {/* Analytics Summary + 30-Day Interactive Heatmap */}
+        <section
+          aria-label="Ramadan summary analytics"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+        >
+          <div className="lg:col-span-5 flex flex-col gap-3">
+            <KpiQuadCard title="Worship Summary" items={trackerKpiItems} className="flex-1" />
 
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-              <Flame size={12} className="text-gold" aria-hidden="true" />
-              Current Streak
-            </div>
-            <div className="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-              {mounted ? stats.currentStreak : 0}d
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="text-[11px] text-muted-foreground">Best Streak</div>
-            <div className="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-              {mounted ? stats.bestStreak : 0}d
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="text-[11px] text-muted-foreground">Pages Read</div>
-            <div className="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-              {mounted ? stats.totalPagesRead.toLocaleString() : 0}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
-            <div className="text-[11px] text-muted-foreground">Excused Days</div>
-            <div className="font-mono text-xl font-bold tabular-nums text-foreground mt-1">
-              {mounted ? stats.excusedDays : 0}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs flex flex-col justify-between">
-            <div className="text-[11px] text-muted-foreground">Qada Days Owed</div>
-            <div className="flex items-center justify-between gap-2 mt-1">
-              <span className="font-mono text-xl font-bold tabular-nums text-foreground">
-                {mounted ? stats.qadaOwed : 0}
-              </span>
-              <div className="flex items-center gap-1">
+            <div className="rounded-2xl border border-border bg-card px-4 py-3 shadow-xs flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-foreground">Qada Counter Adjustment</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {mounted ? `${stats.qadaOwed} fast(s) owed across missed & excused days` : "Loading…"}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleAdjustQada(-1)}
                   disabled={!mounted || stats.qadaOwed <= 0}
                   aria-label="Decrease qada days owed"
-                  className="grid size-7 place-items-center rounded-md border border-border bg-background hover:bg-muted disabled:opacity-40 cursor-pointer"
+                  className="grid size-8 place-items-center rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-40 cursor-pointer"
                 >
-                  <Minus size={12} aria-hidden="true" />
+                  <Minus size={13} aria-hidden="true" />
                 </button>
+                <span className="font-mono text-sm font-bold tabular-nums w-7 text-center">
+                  {mounted ? stats.qadaOwed : 0}
+                </span>
                 <button
                   type="button"
                   onClick={() => handleAdjustQada(1)}
                   disabled={!mounted}
                   aria-label="Increase qada days owed"
-                  className="grid size-7 place-items-center rounded-md border border-border bg-background hover:bg-muted cursor-pointer"
+                  className="grid size-8 place-items-center rounded-lg border border-border bg-background hover:bg-muted cursor-pointer"
                 >
-                  <Plus size={12} aria-hidden="true" />
+                  <Plus size={13} aria-hidden="true" />
                 </button>
               </div>
             </div>
           </div>
+
+          <ActivityHeatmapCard
+            title="30 Days of Ramadan"
+            subtitle="Tap any day below to edit fasting, worship habits, Quran pages, and private journal."
+            cells={trackerHeatmapCells}
+            columns={10}
+            selectedId={selectedDay}
+            onSelectCell={(id) => setSelectedDay(Number(id))}
+            className="lg:col-span-7"
+          />
         </section>
 
-        {/* 30-Day Calendar Grid */}
-        <section aria-labelledby="tracker-grid-heading" className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
+        {/* 30-Day Quick Status Selector */}
+        <section aria-labelledby="tracker-grid-heading" className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="tracker-grid-heading" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              30 Days of Ramadan (Tap a day to log)
+              Quick Fasting Status Grid (Tap a day to edit)
             </h2>
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1">

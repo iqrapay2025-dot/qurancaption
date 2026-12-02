@@ -25,7 +25,15 @@ function readLocalSnapshot<T>(relPath: string): T | null {
 
 export class ApiError extends Error {
   constructor(
-    public code: "not_configured" | "auth_failed" | "network_error" | "rate_limited" | "bad_request" | "upstream" | "malformed",
+    public code:
+      | "not_configured"
+      | "auth_failed"
+      | "network_error"
+      | "rate_limited"
+      | "bad_request"
+      | "edition_disabled"
+      | "upstream"
+      | "malformed",
     message: string,
     public status: number,
     public retryAfter?: number,

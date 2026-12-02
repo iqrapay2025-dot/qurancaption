@@ -43,6 +43,7 @@ export function Reader({ chapter, initialVerses }: Props) {
   const { settings, updateSettings, resetSettings } = useQuranSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeAyahTafsir, setActiveAyahTafsir] = useState<number | null>(null);
+  const [initialTafsirSlug, setInitialTafsirSlug] = useState<string | null>(null);
   const [copiedAyah, setCopiedAyah] = useState<number | null>(null);
   const [highlightedAyah, setHighlightedAyah] = useState<number | null>(null);
   const [playingAyah, setPlayingAyah] = useState<number | null>(null);
@@ -147,8 +148,17 @@ export function Reader({ chapter, initialVerses }: Props) {
   const surahMeta = getSurahMeta(chapter.id);
   const mushafPage = surahMeta ? surahMeta.start_page : 1;
 
-  // Handle URL hash scrolling and highlighting on mount or hashchange
+  // Handle URL hash scrolling/highlighting and ?tafsir=<slug> deep linking on mount
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tafsirParam = params.get("tafsir")?.trim();
+    if (tafsirParam) {
+      setInitialTafsirSlug(tafsirParam);
+      const hashMatch = window.location.hash.match(/^#ayah-(\d+)$/);
+      const targetAyah = hashMatch ? Math.min(chapter.versesCount, Math.max(1, Number(hashMatch[1]))) : 1;
+      setActiveAyahTafsir(targetAyah);
+    }
+
     const handleHash = () => {
       const hash = window.location.hash;
       const match = hash.match(/^#ayah-(\d+)$/);
@@ -167,7 +177,7 @@ export function Reader({ chapter, initialVerses }: Props) {
     handleHash();
     window.addEventListener("hashchange", handleHash);
     return () => window.removeEventListener("hashchange", handleHash);
-  }, []);
+  }, [chapter.versesCount]);
 
   // Track most visible ayah on screen and save continue reading position at most once a second
   useEffect(() => {
@@ -550,9 +560,11 @@ export function Reader({ chapter, initialVerses }: Props) {
       {/* Tafsir Drawer */}
       <TafsirDrawer
         surah={chapter.id}
+        surahName={chapter.nameSimple}
         ayah={activeAyahTafsir ?? 1}
         totalVerses={chapter.versesCount}
         arabicText={activeVerse?.arabic}
+        initialTafsirSlug={initialTafsirSlug}
         isOpen={activeAyahTafsir !== null}
         onClose={handleCloseTafsir}
         onNavigateAyah={(newAyah) => setActiveAyahTafsir(newAyah)}

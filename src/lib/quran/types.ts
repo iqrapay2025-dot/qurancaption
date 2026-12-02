@@ -13,8 +13,46 @@ export type ApiVerse = { key: string; n: number; arabic: string; translations: R
 export type AyahFile = { verseKey: string; audioUrl: string };
 // UmmahAPI returns no verse timestamps: continuous audio needs manual timing; ayah files are timed by their own length.
 export type SurahAudio = { reciterId: number; surah: number; audioUrl: string; files: AyahFile[] };
-export type TafsirInfo = { id: string; name: string; language: string; author?: string };
-export type TafsirEntry = { tafsir: string; surah: number; ayah: number; language: string; paragraphs: string[] };
+import type { TafsirBlock, TafsirFootnote } from "@/lib/tafsir/format";
+import type { TafsirLicenseStatus, TafsirMethod } from "@/lib/tafsir/editions";
+
+export type TafsirInfo = {
+  id: string;
+  slug?: string;
+  name: string;
+  nativeName?: string;
+  language: string;
+  dir?: "ltr" | "rtl";
+  langCode?: "en" | "ar";
+  author?: string;
+  eraHijri?: string;
+  method?: TafsirMethod;
+  note?: string;
+  cautionNote?: string;
+  sourceUrl?: string;
+  sourceName?: string;
+  licenseStatus?: TafsirLicenseStatus;
+  version?: string;
+};
+
+export type TafsirEntry = {
+  tafsir: string;
+  slug?: string;
+  version?: string;
+  surah: number;
+  ayah: number;
+  language: string;
+  dir?: "ltr" | "rtl";
+  range?: { start: number; end: number };
+  primaryAyah?: number;
+  isCoveredByOtherAyah?: boolean;
+  paragraphs: string[];
+  blocks?: TafsirBlock[];
+  footnotes?: TafsirFootnote[];
+  plainText?: string;
+  edition?: TafsirInfo;
+  disclaimer?: string;
+};
 export type ApiErr = { code: string; message: string; retryAfter?: number };
 
 export const TRANSLITERATION_ID = "transliteration";

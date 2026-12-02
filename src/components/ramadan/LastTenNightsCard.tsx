@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Moon, Share2, Sparkles } from "lucide-react";
+import { Check, Moon, Share2 } from "lucide-react";
 import { getDhikrById } from "@/lib/adhkar/data";
 import { cleanTimeStr, getTodayPrayerTimes, loadPrayerSettings } from "@/lib/prayer-times/client";
 import { ShareRamadanModal } from "./ShareRamadanModal";
@@ -132,7 +132,7 @@ export function LastTenNightsCard({ dayOfRamadan }: { dayOfRamadan: number | nul
         <div className="rounded-xl border border-border bg-background/70 p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold uppercase tracking-wider text-gold inline-flex items-center gap-1.5">
-              <Sparkles size={13} aria-hidden="true" />
+              <Moon size={13} aria-hidden="true" />
               Du&apos;a for Laylat al-Qadr
             </span>
             <span className="text-[11px] text-muted-foreground">

@@ -24,3 +24,9 @@ logs/
 
 nul
 .vercel
+
+# Private tafsir downloads (never commit tafsir text)
+.cache/tafsir/
+data/tafsir/raw/
+data/tafsir/*.json
+data/tafsir/*.json.gz

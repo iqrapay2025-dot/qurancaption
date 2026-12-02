@@ -18,9 +18,11 @@ import {
 export function TodayChecklistCard({
   dayOfRamadan,
   expectedStartDate,
+  onStoreChange,
 }: {
   dayOfRamadan: number | null;
   expectedStartDate: Date;
+  onStoreChange?: (next: RamadanTrackerStore) => void;
 }) {
   const [mounted, setMounted] = useState(false);
   const [store, setStore] = useState<RamadanTrackerStore | null>(null);
@@ -89,7 +91,9 @@ export function TodayChecklistCard({
           adhkarDone: isAdhkarDoneOnDate(dateKey),
           ...patch,
         };
-    setStore(upsertDayLog(dayOfRamadan, payload, store));
+    const next = upsertDayLog(dayOfRamadan, payload, store);
+    setStore(next);
+    onStoreChange?.(next);
   };
 
   return (
