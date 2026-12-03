@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getVerses, getChapters } from "@/lib/quran/server";
+import { getVerses, getChapters, type Chapter } from "@/lib/quran/server";
 import { parseSurahParam } from "@/lib/quran/reader";
 import { DEFAULT_TR1 } from "@/lib/quran/types";
 import { QuranShell } from "@/components/quran/QuranShell";
@@ -72,13 +72,25 @@ export default async function SurahReaderPage({ params }: Props) {
     notFound();
   }
 
-  const { chapters } = await getChapters();
-  const chapter = chapters.find((c) => c.id === surahId);
+  let chapter: Chapter | undefined;
+  try {
+    const { chapters } = await getChapters();
+    chapter = chapters.find((c) => c.id === surahId);
+  } catch {
+    chapter = undefined;
+  }
   if (!chapter) {
     notFound();
   }
 
-  const { verses } = await getVerses(surahId, 1, chapter.versesCount, [DEFAULT_TR1]);
+  let verses: Awaited<ReturnType<typeof getVerses>>["verses"] = [];
+  try {
+    const result = await getVerses(surahId, 1, chapter.versesCount, [DEFAULT_TR1]);
+    verses = result.verses;
+  } catch {
+    // The bundled Quran snapshot or an upstream request may be unavailable during build.
+    // Keep the route buildable and let the client retry offline/cache data.
+  }
 
   return (
     <QuranShell>
