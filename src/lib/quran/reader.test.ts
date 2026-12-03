@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseSurahParam, adjacentSurahs, showSeparateBismillah } from "./reader";
+import { parseSurahParam, parseAyahHash, adjacentSurahs, showSeparateBismillah } from "./reader";
 
 describe("parseSurahParam", () => {
   it("accepts valid values from 1 to 114", () => {
@@ -55,5 +55,28 @@ describe("showSeparateBismillah", () => {
 
   it("returns true for other surahs like 112", () => {
     expect(showSeparateBismillah(112)).toBe(true);
+  });
+});
+
+describe("parseAyahHash", () => {
+  it("parses valid #ayah-N hashes within maxVerses", () => {
+    expect(parseAyahHash("#ayah-1", 111)).toBe(1);
+    expect(parseAyahHash("#ayah-86", 111)).toBe(86);
+    expect(parseAyahHash("ayah-86", 111)).toBe(86);
+    expect(parseAyahHash("#ayah-286", 286)).toBe(286);
+  });
+
+  it("returns null for out-of-range ayah numbers", () => {
+    expect(parseAyahHash("#ayah-0", 111)).toBeNull();
+    expect(parseAyahHash("#ayah-01", 111)).toBeNull();
+    expect(parseAyahHash("#ayah-999", 111)).toBeNull();
+    expect(parseAyahHash("#ayah-8", 7)).toBeNull();
+  });
+
+  it("returns null for malformed hashes", () => {
+    expect(parseAyahHash("", 111)).toBeNull();
+    expect(parseAyahHash("#foo", 111)).toBeNull();
+    expect(parseAyahHash("#ayah-abc", 111)).toBeNull();
+    expect(parseAyahHash("#ayah-", 111)).toBeNull();
   });
 });

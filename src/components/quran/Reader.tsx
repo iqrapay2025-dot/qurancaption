@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Settings, Video, CheckSquare, ArrowRight, Pl
 import { DuaHandsIcon } from "@/components/icons/DuaHandsIcon";
 import type { Chapter, ApiVerse } from "@/lib/quran/server";
 import { DEFAULT_TR1, TRANSLITERATION_ID } from "@/lib/quran/types";
-import { adjacentSurahs, showSeparateBismillah, BISMILLAH_ARABIC } from "@/lib/quran/reader";
+import { adjacentSurahs, showSeparateBismillah, parseAyahHash, BISMILLAH_ARABIC } from "@/lib/quran/reader";
 import { getSurahMeta } from "@/lib/mushaf/data";
 import { useQuranSettings } from "@/lib/quran/useQuranSettings";
 import { AudioPlayer, type AudioPlayerHandle } from "./AudioPlayer";
@@ -41,7 +41,7 @@ type Props = {
 };
 
 export function Reader({ chapter, initialVerses }: Props) {
-  const { settings, updateSettings, resetSettings } = useQuranSettings();
+  const { settings, updateSettings, resetSettings, isMounted } = useQuranSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeAyahTafsir, setActiveAyahTafsir] = useState<number | null>(null);
   const [initialTafsirSlug, setInitialTafsirSlug] = useState<string | null>(null);
@@ -64,6 +64,23 @@ export function Reader({ chapter, initialVerses }: Props) {
   });
   const tafsirButtonRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const playerRef = useRef<AudioPlayerHandle>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingHashAyahRef = useRef<number | null>(null);
+  const userScrolledRef = useRef(false);
+
+  const scrollToHashAyah = useCallback((ayahNum: number, behavior: ScrollBehavior) => {
+    const el = document.getElementById(`ayah-${ayahNum}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior, block: "center" });
+    setHighlightedAyah(ayahNum);
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedAyah(null);
+      highlightTimerRef.current = null;
+    }, 3500);
+  }, []);
 
   const handleReciterChange = useCallback((id: number, name: string) => {
     setActiveReciter((prev) => (prev.id === id && prev.name === name ? prev : { id, name }));
@@ -147,36 +164,119 @@ export function Reader({ chapter, initialVerses }: Props) {
   const surahMeta = getSurahMeta(chapter.id);
   const mushafPage = surahMeta ? surahMeta.start_page : 1;
 
-  // Handle URL hash scrolling/highlighting and ?tafsir=<slug> deep linking on mount
+  // Handle URL hash scrolling/highlighting and ?tafsir=<slug> deep linking
   useEffect(() => {
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let fontRaf = 0;
+
+    const markUserScrolled = () => {
+      if (pendingHashAyahRef.current !== null) {
+        userScrolledRef.current = true;
+        pendingHashAyahRef.current = null;
+      }
+    };
+
+    const handleUserKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "PageDown" ||
+        e.key === "PageUp" ||
+        e.key === "Home" ||
+        e.key === "End" ||
+        e.key === " "
+      ) {
+        markUserScrolled();
+      }
+    };
+
+    window.addEventListener("wheel", markUserScrolled, { passive: true });
+    window.addEventListener("touchstart", markUserScrolled, { passive: true });
+    window.addEventListener("pointerdown", markUserScrolled, { passive: true });
+    window.addEventListener("keydown", handleUserKeyDown);
+
+    const parsedHashAyah = parseAyahHash(window.location.hash, chapter.versesCount);
     const params = new URLSearchParams(window.location.search);
     const tafsirParam = params.get("tafsir")?.trim();
     if (tafsirParam) {
       setInitialTafsirSlug(tafsirParam);
-      const hashMatch = window.location.hash.match(/^#ayah-(\d+)$/);
-      const targetAyah = hashMatch ? Math.min(chapter.versesCount, Math.max(1, Number(hashMatch[1]))) : 1;
-      setActiveAyahTafsir(targetAyah);
+      setActiveAyahTafsir(parsedHashAyah ?? 1);
     }
 
-    const handleHash = () => {
-      const hash = window.location.hash;
-      const match = hash.match(/^#ayah-(\d+)$/);
-      if (match) {
-        const ayahNum = Number(match[1]);
-        const el = document.getElementById(`ayah-${ayahNum}`);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          setHighlightedAyah(ayahNum);
-          const t = setTimeout(() => setHighlightedAyah(null), 2000);
-          return () => clearTimeout(t);
-        }
+    pendingHashAyahRef.current = parsedHashAyah;
+    userScrolledRef.current = false;
+
+    if (parsedHashAyah !== null) {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          if (!cancelled && !userScrolledRef.current && pendingHashAyahRef.current === parsedHashAyah) {
+            scrollToHashAyah(parsedHashAyah, "instant");
+          }
+        });
+      });
+
+      if (typeof document !== "undefined" && document.fonts?.ready) {
+        document.fonts.ready
+          .then(() => {
+            if (cancelled || userScrolledRef.current || pendingHashAyahRef.current !== parsedHashAyah) {
+              return;
+            }
+            fontRaf = requestAnimationFrame(() => {
+              if (!cancelled && !userScrolledRef.current && pendingHashAyahRef.current === parsedHashAyah) {
+                scrollToHashAyah(parsedHashAyah, "instant");
+              }
+            });
+          })
+          .catch(() => {});
       }
+    }
+
+    const handleHashChange = () => {
+      const nextAyah = parseAyahHash(window.location.hash, chapter.versesCount);
+      if (nextAyah === null) return;
+      userScrolledRef.current = false;
+      pendingHashAyahRef.current = nextAyah;
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scrollToHashAyah(nextAyah, prefersReduced ? "instant" : "smooth");
     };
 
-    handleHash();
-    window.addEventListener("hashchange", handleHash);
-    return () => window.removeEventListener("hashchange", handleHash);
-  }, [chapter.versesCount]);
+    window.addEventListener("hashchange", handleHashChange);
+
+    return () => {
+      cancelled = true;
+      if (raf1) cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      if (fontRaf) cancelAnimationFrame(fontRaf);
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+      window.removeEventListener("wheel", markUserScrolled);
+      window.removeEventListener("touchstart", markUserScrolled);
+      window.removeEventListener("pointerdown", markUserScrolled);
+      window.removeEventListener("keydown", handleUserKeyDown);
+      window.removeEventListener("hashchange", handleHashChange);
+    };
+  }, [chapter.id, chapter.versesCount, scrollToHashAyah]);
+
+  // Re-center the deep-linked ayah after saved settings hydrate or async verses arrive
+  useEffect(() => {
+    const targetAyah = pendingHashAyahRef.current;
+    if (targetAyah === null || userScrolledRef.current) return;
+    if (!verses.some((v) => v.n === targetAyah)) return;
+
+    const raf = requestAnimationFrame(() => {
+      if (!userScrolledRef.current && pendingHashAyahRef.current === targetAyah) {
+        scrollToHashAyah(targetAyah, "instant");
+      }
+    });
+
+    return () => cancelAnimationFrame(raf);
+  }, [chapter.id, isMounted, verses, scrollToHashAyah]);
 
   // Track most visible ayah on screen and save continue reading position at most once a second
   useEffect(() => {

@@ -45,3 +45,18 @@ export function showSeparateBismillah(surah: number): boolean {
 }
 
 export const BISMILLAH_ARABIC = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
+
+/**
+ * Parses an `#ayah-N` (or `ayah-N`) URL hash against the surah's verse count.
+ * Returns null if missing, malformed, below 1, or above maxVerses.
+ */
+export function parseAyahHash(hash: string, maxVerses: number): number | null {
+  if (!hash || typeof hash !== "string" || !Number.isInteger(maxVerses) || maxVerses < 1) {
+    return null;
+  }
+  const match = hash.trim().match(/^#?ayah-([1-9]\d*)$/);
+  if (!match) return null;
+  const ayah = Number(match[1]);
+  if (!Number.isInteger(ayah) || ayah < 1 || ayah > maxVerses) return null;
+  return ayah;
+}

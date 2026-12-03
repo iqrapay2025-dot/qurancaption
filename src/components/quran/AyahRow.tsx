@@ -63,8 +63,7 @@ export const AyahRow = React.memo(function AyahRow({
     <div
       id={`ayah-${v.n}`}
       data-ayah-num={v.n}
-      style={{ contentVisibility: "auto", containIntrinsicSize: "1px 220px" }}
-      className={`group rounded-2xl border p-4 sm:p-6 transition-all duration-500 ${
+      className={`scroll-mt-24 group rounded-2xl border p-4 sm:p-6 transition-all duration-500 ${
         isHighlighted
           ? "border-gold bg-gold/10 ring-2 ring-gold/40 shadow-md"
           : isSelected
