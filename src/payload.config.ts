@@ -66,6 +66,13 @@ const payloadSecret = (() => {
   return configured || 'aayah-studio-payload-secret-fallback-key-min-32-chars-long'
 })()
 
+const databaseUrl =
+  process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || process.env.POSTGRES_URL
+const databaseConnectionString = databaseUrl?.replace(
+  /([?&]sslmode=)(?:prefer|require|verify-ca)(?=(&|#|$))/i,
+  (_match, prefix: string) => `${prefix}verify-full`,
+)
+
 export default buildConfig({
   serverURL: '',
   csrf: allowedOrigins,
@@ -74,7 +81,7 @@ export default buildConfig({
   db: postgresAdapter({
     push: false,
     pool: {
-      connectionString: process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || process.env.POSTGRES_URL,
+      connectionString: databaseConnectionString,
       max: Number(process.env.PG_POOL_MAX) || 10,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 5000,
