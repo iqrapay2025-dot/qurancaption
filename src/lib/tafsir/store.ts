@@ -116,8 +116,8 @@ function readBundleFromDir(
 
   for (const filePath of candidates) {
     try {
-      if (!fs.existsSync(filePath)) continue;
-      const bytes = fs.readFileSync(filePath);
+      if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) continue;
+      const bytes = fs.readFileSync(/*turbopackIgnore: true*/ filePath);
       const parsed = parseJsonOrGzip(bytes, filePath.endsWith(".gz"));
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         const obj = parsed as { ayahs?: unknown; verses?: unknown; emptyAyahs?: unknown };

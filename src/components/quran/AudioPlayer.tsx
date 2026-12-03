@@ -894,7 +894,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
                   setTimeout(() => reciterSearchInputRef.current?.focus(), 50);
                 }
               }}
-              className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-ring max-w-[140px] sm:max-w-[220px] truncate cursor-pointer"
+              className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-ring max-w-35 sm:max-w-55 truncate cursor-pointer"
             >
               <span className="truncate">
                 {currentReciter?.name || "Choose reciter"}

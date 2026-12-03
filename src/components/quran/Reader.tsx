@@ -297,7 +297,7 @@ export function Reader({ chapter, initialVerses }: Props) {
           {prev ? (
             <Link
               href={`/quran/${prev.id}`}
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors truncate max-w-[120px] sm:max-w-none"
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors truncate max-w-30 sm:max-w-none"
             >
               <ChevronLeft size={16} className="shrink-0" /> <span className="truncate">{prev.nameSimple}</span>
             </Link>
@@ -354,7 +354,7 @@ export function Reader({ chapter, initialVerses }: Props) {
           {next ? (
             <Link
               href={`/quran/${next.id}`}
-              className="inline-flex items-center gap-1 hover:text-foreground transition-colors truncate max-w-[120px] sm:max-w-none"
+              className="inline-flex items-center gap-1 hover:text-foreground transition-colors truncate max-w-30 sm:max-w-none"
             >
               <span className="truncate">{next.nameSimple}</span> <ChevronRight size={16} className="shrink-0" />
             </Link>
