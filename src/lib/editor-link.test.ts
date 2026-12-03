@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildEditorLink,
   parseEditorHash,
+  groupAyahsToRanges,
   getSurahVerseCount,
   SURAH_VERSE_COUNTS,
 } from "./editor-link";
@@ -65,5 +66,43 @@ describe("Editor Link Builder and Parser (Prompt 4)", () => {
     expect(getSurahVerseCount(114)).toBe(6);
     expect(getSurahVerseCount(0)).toBe(0);
     expect(getSurahVerseCount(115)).toBe(0);
+  });
+
+  it("supports reciter, audioMode, and non-contiguous multi-ayah selections", () => {
+    expect(groupAyahsToRanges(2, [257, 255, 256, 286, 255])).toEqual([
+      { surah: 2, from: 255, to: 257 },
+      { surah: 2, from: 286, to: 286 },
+    ]);
+
+    const contiguousLink = buildEditorLink({
+      surah: 2,
+      ayahs: [255, 256, 257],
+      reciter: 7,
+      audioMode: "ayah",
+    });
+    expect(contiguousLink).toBe("/#/editor?surah=2&from=255&to=257&reciter=7&audioMode=ayah");
+
+    const splitLink = buildEditorLink({
+      surah: 2,
+      ayahs: [255, 285, 286],
+      reciter: 1,
+      audioMode: "ayah",
+    });
+    expect(splitLink).toBe("/#/editor?surah=2&from=255&to=255&ayahs=255%2C285%2C286&reciter=1&audioMode=ayah");
+
+    const parsed = parseEditorHash(splitLink);
+    expect(parsed.valid).toBe(true);
+    expect(parsed.surah).toBe(2);
+    expect(parsed.from).toBe(255);
+    expect(parsed.to).toBe(255);
+    expect(parsed.reciter).toBe(1);
+    expect(parsed.audioMode).toBe("ayah");
+    expect(parsed.ranges).toEqual([
+      { surah: 2, from: 255, to: 255 },
+      { surah: 2, from: 285, to: 286 },
+    ]);
+
+    expect(parseEditorHash("/#/editor?surah=1&ayahs=1,9").valid).toBe(false);
+    expect(parseEditorHash("/#/editor?surah=1&from=1&to=1&audioMode=bogus").valid).toBe(false);
   });
 });

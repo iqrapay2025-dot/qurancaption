@@ -214,8 +214,10 @@ export default function Editor({ projectId, user, sessionReady, requestAuth, req
   const [to, setTo] = useState(() => initialParams?.to ?? (initialParams?.surah ? Math.min(getSurahVerseCount(initialParams.surah), 7) : 7));
 
   const [layers, setLayers] = useState<Layers>({ arabic: true, tr1: DEFAULT_TR1, tr2: null, translit: false, verseKey: true });
-  const [audioMode, setAudioMode] = useState<"chapter" | "ayah">("chapter");
-  const [reciterId, setReciterId] = useState<number | null>(null);
+  const [audioMode, setAudioMode] = useState<"chapter" | "ayah">(
+    () => initialParams?.audioMode ?? (initialParams?.from ? "ayah" : "chapter")
+  );
+  const [reciterId, setReciterId] = useState<number | null>(() => initialParams?.reciter ?? null);
   const [speed, setSpeed] = useState(1);
   const [style, setStyle] = useState({
     font: "quran" as keyof typeof FONTS, arSize: 76, trSize: 38, color: "#ffffff", shadow: true,
@@ -224,7 +226,9 @@ export default function Editor({ projectId, user, sessionReady, requestAuth, req
     platform: null as PlatformId | null, guide: false,
   });
   const [ratio, setRatio] = useState<Ratio>("9:16");
-  const [ranges, setRanges] = useState<RangeSnap[]>([]);
+  const [ranges, setRanges] = useState<RangeSnap[]>(
+    () => (initialParams?.ranges && initialParams.ranges.length > 1 ? initialParams.ranges : [])
+  );
   const [active, setActive] = useState(0);
   const { startTour } = useTour();
 
@@ -377,7 +381,7 @@ const [autoTimeUsage, setAutoTimeUsage] = useState<{ used: number; limit: number
       const f = ayahFiles.get(v.key);
       if (!f) missing = true;
       if (!loaded || !f) return { ...v, start: NaN, end: NaN };
-      let d = probed[f.audioUrl];
+      let d = manualDur[v.key] ?? probed[f.audioUrl];
       if (!d) { manual.add(v.key); d = dur(v.key); }
       const start = acc;
       acc += d;
@@ -445,9 +449,18 @@ const [autoTimeUsage, setAutoTimeUsage] = useState<{ used: number; limit: number
           const proceed = window.confirm("Start a new caption project? Your current project is kept in Projects.");
           if (!proceed) return;
         }
+        if (p.ranges && p.ranges.length > 1) {
+          setRanges(p.ranges);
+          setActive(0);
+        } else {
+          setRanges([]);
+          setActive(0);
+        }
         setSurahId(p.surah);
         setFrom(p.from ?? 1);
         setTo(p.to ?? Math.min(getSurahVerseCount(p.surah), 7));
+        if (p.reciter !== undefined) setReciterId(p.reciter);
+        if (p.audioMode) setAudioMode(p.audioMode);
       }
     };
     window.addEventListener("hashchange", handleHash);
@@ -671,7 +684,7 @@ const [autoTimeUsage, setAutoTimeUsage] = useState<{ used: number; limit: number
   };
   const removeOwn = () => { if (own) URL.revokeObjectURL(own.url); setOwn(null); };
   const [tapIdx, setTapIdx] = useState(0);
-  const canTap = !ayahMode && ready && playing && tapIdx < verses.length;
+  const canTap = ready && playing && tapIdx < verses.length;
   const tapMark = () => {
     const v = verses[tapIdx];
     if (!v || !canTap) return;
@@ -1302,7 +1315,7 @@ const [autoTimeUsage, setAutoTimeUsage] = useState<{ used: number; limit: number
                   {ready ? (manualKeys.size ? "Manual timing · click to jump" : "Measured timings · click to jump") : "Click a verse to preview"}
                 </span>
               </div>
-              {!ayahMode && !ownActive && ready && (
+              {!ownActive && ready && (
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

@@ -7,7 +7,18 @@ import { strToU8, zipSync } from "fflate";
 import { appFetch, type Upgrade } from "../lib/app/client";
 import { FREE_LIMITS } from "../lib/app/plans";
 import { overlaySupport, renderOverlay, type OverlayStyle, type Support } from "../lib/overlay";
-import { AUDIO_EXPORT_PRO_ONLY, buildAudioFilename, createWavBlobBuilder, encodeWav, sampleRange, shiftSamples, type AudioSamples } from "../lib/audioExport";
+import {
+  AUDIO_EXPORT_PRO_ONLY,
+  buildAudioFilename,
+  buildSeamlessAudioFilename,
+  buildSingleAyahAudioFilename,
+  concatenateSeamlessSamples,
+  createWavBlobBuilder,
+  encodeWav,
+  sampleRange,
+  shiftSamples,
+  type AudioSamples,
+} from "../lib/audioExport";
 import { DEFAULT_SPLIT, fmt, toArabicDigits, buildCaptions, creditLines, toSRT, toVTT, type Verse } from "../data";
 import { TRANSLITERATION_ID, type ApiVerse, type AyahFile, type Chapter, type Reciter, type TranslationRes } from "../lib/quran/types";
 
@@ -196,6 +207,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
   const audioAvailable = !audioUnavailableMessage;
   const [perRange, setPerRange] = useState(true);
   const [asZip, setAsZip] = useState(true);
+  const [audioStyle, setAudioStyle] = useState<"combined" | "seamless" | "separate">("combined");
   const [audioProgress, setAudioProgress] = useState<string | null>(null);
 
   const trIds = [layers.tr1, layers.tr2].filter(Boolean) as string[];
@@ -271,7 +283,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
   const empty = !loading && rendered.every((f) => f.caps.length === 0);
   const separateUnavailable = mode === "separate" && (!hasTranslation || !layers.arabic);
   const totalVerses = ranges.reduce((n, r) => n + (r.to - r.from + 1), 0);
-  const zipped = asZip && files.length > 1;
+  const zipped = asZip && (files.length > 1 || (kind === "audio" && files.length >= 1));
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -287,7 +299,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
     setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000);
   };
 
-  const prepareAudio = async (writable?: WavFileWritable) => {
+  const prepareAudio = async (writable?: WavFileWritable): Promise<{ files: { name: string; blob: Blob }[] }> => {
     if (!audioAvailable || !reciter) throw new Error(audioUnavailableMessage ?? "Recitation audio is unavailable.");
     if (audioMode === "chapter" && !chapterAudioUrl) throw new Error("The chapter audio has not loaded.");
 
@@ -298,15 +310,35 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
       if (!res.ok) throw new Error(`The recitation host returned HTTP ${res.status}.`);
       const audioBlob = await res.blob();
       return {
-        name: buildAudioFilename(chapter.nameSimple, activeRange.from, activeRange.to, reciter.name).replace(/\.wav$/, ".mp3"),
-        blob: audioBlob,
+        files: [{
+          name: buildAudioFilename(chapter.nameSimple, activeRange.from, activeRange.to, reciter.name).replace(/\.wav$/, ".mp3"),
+          blob: audioBlob,
+        }],
       };
+    }
+
+    if (audioMode === "ayah" && audioStyle === "separate") {
+      const byVerse = new Map(ayahFiles.map((file) => [file.verseKey, file]));
+      const outFiles: { name: string; blob: Blob }[] = [];
+      for (const [i, verse] of verses.entries()) {
+        const file = byVerse.get(verse.key);
+        if (!file) throw new Error(`Audio is missing for ayah ${verse.key}.`);
+        setAudioProgress(`Downloading ayah ${i + 1} of ${verses.length}…`);
+        const bytes = await fetchAudioBytes(file.audioUrl);
+        outFiles.push({
+          name: buildSingleAyahAudioFilename(chapter.nameSimple, verse.n, reciter.name, "mp3"),
+          blob: new Blob([bytes], { type: "audio/mpeg" }),
+        });
+      }
+      return { files: outFiles };
     }
 
     const context = new AudioContext();
     try {
       let output: AudioSamples | null = null;
       let audioBlob: Blob | null;
+      let outName = buildAudioFilename(chapter.nameSimple, activeRange.from, activeRange.to, reciter.name);
+
       if (audioMode === "chapter") {
         setAudioProgress("Downloading chapter audio…");
         const decoded = await context.decodeAudioData(await fetchAudioBytes(chapterAudioUrl!));
@@ -320,6 +352,32 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
         if (!Number.isFinite(duration) || duration <= 0) throw new Error("The selected audio range is empty.");
         setAudioProgress("Encoding WAV…");
         audioBlob = new Blob([encodeWav(output)], { type: "audio/wav" });
+      } else if (audioStyle === "seamless") {
+        const byVerse = new Map(ayahFiles.map((file) => [file.verseKey, file]));
+        const selected = verses.map((verse) => {
+          const file = byVerse.get(verse.key);
+          if (!file) throw new Error(`Audio is missing for ayah ${verse.key}.`);
+          return { verse, file };
+        });
+        const decodedChunks: AudioSamples[] = [];
+        for (const [i, item] of selected.entries()) {
+          setAudioProgress(`Preparing ayah ${i + 1} of ${selected.length}…`);
+          const decoded = await context.decodeAudioData(await fetchAudioBytes(item.file.audioUrl));
+          const ch = copyAudioBuffer(decoded);
+          decodedChunks.push({
+            sampleRate: ch.sampleRate,
+            channels: ch.channels.map((arr) => arr.slice()),
+          });
+        }
+        setAudioProgress("Joining ayahs seamlessly without breaks…");
+        const seamless = concatenateSeamlessSamples(decodedChunks);
+        const shifted: AudioSamples =
+          offset !== 0
+            ? { sampleRate: seamless.sampleRate, channels: shiftSamples(seamless.channels, seamless.sampleRate, offset) }
+            : seamless;
+        setAudioProgress("Encoding seamless WAV…");
+        audioBlob = new Blob([encodeWav(shifted)], { type: "audio/wav" });
+        outName = buildSeamlessAudioFilename(chapter.nameSimple, verses.map((v) => v.n), reciter.name);
       } else {
         const byVerse = new Map(ayahFiles.map((file) => [file.verseKey, file]));
         const selected = verses.map((verse) => {
@@ -347,8 +405,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
       }
 
       return {
-        name: buildAudioFilename(chapter.nameSimple, activeRange.from, activeRange.to, reciter.name),
-        blob: audioBlob,
+        files: audioBlob ? [{ name: outName, blob: audioBlob }] : [],
       };
     } finally {
       await context.close();
@@ -366,7 +423,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
     let writable: WavFileWritable | null = null;
     try {
       const fileWindow = window as Window & { showSaveFilePicker?: SaveFilePicker };
-      if (kind === "audio" && !zipped && audioMode === "ayah" && fileWindow.showSaveFilePicker) {
+      if (kind === "audio" && !zipped && audioMode === "ayah" && audioStyle === "combined" && fileWindow.showSaveFilePicker) {
         const handle = await fileWindow.showSaveFilePicker({
           suggestedName: buildAudioFilename(chapter.nameSimple, activeRange.from, activeRange.to, reciter?.name ?? ""),
           types: [{ description: "WAV audio", accept: { "audio/wav": [".wav"] } }],
@@ -391,15 +448,20 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
         out = r.data.files.filter((f) => f.body.trim());
       }
 
-      const audioFile = includesAudio && audioAvailable ? await prepareAudio(writable ?? undefined) : null;
-      if (writable && !audioFile?.blob) writable = null;
-      if (zipped) {
+      const audioResult = includesAudio && audioAvailable ? await prepareAudio(writable ?? undefined) : null;
+      const exportedAudioFiles = audioResult?.files ?? [];
+      if (writable && exportedAudioFiles.length === 0) writable = null;
+      const shouldPackageZip = zipped || (kind === "audio" && exportedAudioFiles.length > 1);
+      if (shouldPackageZip && (out.length > 0 || exportedAudioFiles.length > 0)) {
         const entries: Record<string, Uint8Array> = Object.fromEntries(out.map((f) => [f.name, strToU8("\uFEFF" + f.body)]));
-        if (audioFile?.blob) entries[audioFile.name] = new Uint8Array(await audioFile.blob.arrayBuffer());
+        for (const af of exportedAudioFiles) {
+          entries[af.name] = new Uint8Array(await af.blob.arrayBuffer());
+        }
         const zip = zipSync(entries, { level: 6 });
-        save(`quran-captions${audioFile?.blob ? "-and-audio" : ""}_${format}.zip`, new Blob([zip as BlobPart], { type: "application/zip" }));
-      } else if (kind === "audio" && audioFile?.blob) {
-        save(audioFile.name, audioFile.blob);
+        const zipStem = exportedAudioFiles.length > 0 ? (out.length > 0 ? `quran-captions-and-audio_${format}` : `quran-audio-${activeRange.from}-${activeRange.to}`) : `quran-captions_${format}`;
+        save(`${zipStem}.zip`, new Blob([zip as BlobPart], { type: "application/zip" }));
+      } else if (kind === "audio" && exportedAudioFiles[0]) {
+        save(exportedAudioFiles[0].name, exportedAudioFiles[0].blob);
       } else {
         out.forEach((f, i) => setTimeout(() => save(f.name, new Blob(["\uFEFF" + f.body], { type: "text/plain;charset=utf-8" })), i * 350));
       }
@@ -499,11 +561,32 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
 
           {kind === "audio" && (
             <div className="space-y-3 rounded-sm border border-border p-3.5 text-sm">
-              <p>Downloads a WAV covering {chapter.nameSimple} {activeRange.from}–{activeRange.to}. Import it at 0:00 alongside the matching captions.</p>
+              <p>Downloads audio covering {chapter.nameSimple} {activeRange.from}–{activeRange.to}.</p>
+              {audioMode === "ayah" && (
+                <div className="space-y-2 border-y border-border/60 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Audio output style</p>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                    <input type="radio" name="audio-style" checked={audioStyle === "combined"} onChange={() => setAudioStyle("combined")} className="mt-0.5 accent-primary" />
+                    <span><strong className="text-foreground">All together — caption-synced (.wav)</strong><span className="block text-muted-foreground">Joins all ayahs at their full lengths so captions stay 1:1 synced.</span></span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                    <input type="radio" name="audio-style" checked={audioStyle === "seamless"} onChange={() => setAudioStyle("seamless")} className="mt-0.5 accent-primary" />
+                    <span><strong className="text-foreground">All together — seamless flow, no breaks (.wav)</strong><span className="block text-muted-foreground">Trims pause gaps and crossfades smoothly into one unbroken recitation.</span></span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                    <input type="radio" name="audio-style" checked={audioStyle === "separate"} onChange={() => setAudioStyle("separate")} className="mt-0.5 accent-primary" />
+                    <span><strong className="text-foreground">Separate file per ayah (.mp3 / .zip)</strong><span className="block text-muted-foreground">Downloads each ayah as its own separate MP3 clip.</span></span>
+                  </label>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 {audioMode === "chapter"
                   ? `The selected verse timing is cut from the full chapter recording. The timing offset (${offset >= 0 ? "+" : ""}${offset}s) is applied as ${offset >= 0 ? "leading silence" : "a trim from the start"}.`
-                  : `Selected ayah files are joined in order with no gaps. The timing offset (${offset >= 0 ? "+" : ""}${offset}s) is applied as ${offset >= 0 ? "leading silence" : "a trim from the start"}.`}
+                  : audioStyle === "separate"
+                    ? "Each selected ayah downloads in original MP3 quality."
+                    : audioStyle === "seamless"
+                      ? `Silent gaps between ayahs are trimmed so the recitation plays continuously without breaking. The timing offset (${offset >= 0 ? "+" : ""}${offset}s) is applied at the start.`
+                      : `Selected ayah files are joined in order with no gaps. The timing offset (${offset >= 0 ? "+" : ""}${offset}s) is applied as ${offset >= 0 ? "leading silence" : "a trim from the start"}.`}
               </p>
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="audio-offset" className="text-sm">Timing offset <span className="block text-xs text-muted-foreground">keeps audio aligned with the caption timing</span></label>
@@ -513,7 +596,7 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
                   <button type="button" aria-label="Add 0.1 seconds" onClick={() => nudge(0.1)} className="grid size-9 place-items-center rounded-r-sm border border-border hover:bg-muted"><Plus size={14} /></button>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">WAV files are uncompressed, so a full long surah takes time and storage. In Chrome, ayah-by-ayah exports write chunks directly to the file you choose, avoiding a large in-memory assembly. Other browsers may take extra time to assemble the final download.</p>
+              <p className="text-xs text-muted-foreground">WAV files are uncompressed, so a full long surah takes time and storage. In Chrome, combined ayah-by-ayah exports write chunks directly to the file you choose, avoiding a large in-memory assembly.</p>
               {audioProgress && <p role="status" aria-live="polite" className="flex items-center gap-2 text-xs"><Loader2 size={14} className="animate-spin" />{audioProgress}</p>}
               <div className="rounded-sm border border-border bg-muted/40 p-3">
                 <p className={legend}>Sources &amp; attribution</p>
@@ -522,12 +605,12 @@ export default function ExportDialog({ ranges, activeIndex, chapters, verses, la
             </div>
           )}
 
-          {kind === "audio" && multi && (
+          {kind === "audio" && (
             <fieldset>
               <legend className={legend}>Bundle</legend>
-              <label className={`flex items-center justify-between gap-3 rounded-sm border border-border p-3.5 text-sm ${files.length > 1 ? "cursor-pointer" : "opacity-60"}`}>
-                <span>Include captions in a .zip <span className="block text-xs text-muted-foreground">{files.length > 1 ? "Bundles all generated captions with the selected range's audio." : "A ZIP is available when more than one caption file will be created."}{!audioAvailable && ` Audio won't be included: ${audioUnavailableMessage}`}</span></span>
-                <input type="checkbox" role="switch" checked={asZip} disabled={files.length < 2} onChange={(e) => setAsZip(e.target.checked)} className="size-4 shrink-0 accent-primary" />
+              <label className={`flex items-center justify-between gap-3 rounded-sm border border-border p-3.5 text-sm ${files.length >= 1 ? "cursor-pointer" : "opacity-60"}`}>
+                <span>Include captions in a .zip <span className="block text-xs text-muted-foreground">{files.length >= 1 ? `Bundles ${files.length} generated ${format.toUpperCase()} caption ${files.length === 1 ? "file" : "files"} with the downloaded audio.` : "No caption files will be created."}{!audioAvailable && ` Audio won't be included: ${audioUnavailableMessage}`}</span></span>
+                <input type="checkbox" role="switch" checked={asZip} disabled={files.length < 1} onChange={(e) => setAsZip(e.target.checked)} className="size-4 shrink-0 accent-primary" />
               </label>
             </fieldset>
           )}

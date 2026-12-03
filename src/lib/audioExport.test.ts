@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildCaptions } from "../data";
-import { buildAudioFilename, concatenateSamples, createWavBlobBuilder, sampleRange, shiftSamples } from "./audioExport";
+import {
+  buildAudioFilename,
+  buildSeamlessAudioFilename,
+  buildSingleAyahAudioFilename,
+  concatenateSamples,
+  concatenateSeamlessSamples,
+  createWavBlobBuilder,
+  sampleRange,
+  shiftSamples,
+  trimSilence,
+} from "./audioExport";
 
 describe("sampleRange", () => {
   it("maps start and end seconds to a clamped, end-exclusive sample range", () => {
@@ -108,5 +118,44 @@ describe("buildAudioFilename", () => {
     const name = buildAudioFilename("Al-Fātiḥah", 1, 7, "Mishary / Rashid: Alafasy");
     expect(name).toBe("al-fatihah-1-7-mishary-rashid-alafasy.wav");
     expect(name).toMatch(/^[a-z0-9-]+\.wav$/);
+  });
+
+  it("builds single-ayah and seamless filenames safely", () => {
+    expect(buildSingleAyahAudioFilename("Al-Baqarah", 255, "Mahmoud Khalil Al-Husary")).toBe(
+      "al-baqarah-ayah-255-mahmoud-khalil-al-husary.mp3"
+    );
+    expect(buildSeamlessAudioFilename("Al-Baqarah", [257, 255, 256], "Mishary Alafasy")).toBe(
+      "al-baqarah-255-257-mishary-alafasy-seamless.wav"
+    );
+  });
+});
+
+describe("trimSilence & concatenateSeamlessSamples", () => {
+  it("trims leading and trailing dead air beyond threshold while keeping padding", () => {
+    const chunk = {
+      sampleRate: 100,
+      channels: [Float32Array.of(0, 0, 0, 0, 0, 0.5, 0.8, 0, 0, 0, 0, 0)],
+    };
+    const trimmed = trimSilence(chunk, { threshold: 0.01, padSeconds: 0.01 });
+    expect(trimmed.channels[0]).toEqual(Float32Array.of(0, 0.5, 0.8, 0));
+  });
+
+  it("joins multiple ayahs continuously with trimmed silences and equal-power crossfade", () => {
+    const a = {
+      sampleRate: 100,
+      channels: [Float32Array.of(0.4, 0.4, 0.4, 0.4, 0, 0, 0, 0, 0)],
+    };
+    const b = {
+      sampleRate: 100,
+      channels: [Float32Array.of(0, 0, 0, 0, 0, 0.6, 0.6, 0.6, 0.6)],
+    };
+    const seamless = concatenateSeamlessSamples([a, b], {
+      trimThreshold: 0.01,
+      padSeconds: 0,
+      crossfadeSeconds: 0.01,
+    });
+    // Both trimmed to 4 active frames each, 1 frame equal-power overlap => 7 frames total, no zero gap
+    expect(seamless.channels[0].length).toBe(7);
+    expect(seamless.channels[0].every((v) => v > 0.35)).toBe(true);
   });
 });

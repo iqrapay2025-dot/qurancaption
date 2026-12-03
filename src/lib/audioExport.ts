@@ -53,6 +53,170 @@ export function buildAudioFilename(surah: string, from: number, to: number, reci
   return `${surahSlug}-${from}-${to}-${reciterSlug}.wav`;
 }
 
+export function buildSingleAyahAudioFilename(
+  surah: string,
+  ayah: number,
+  reciter: string,
+  ext: "mp3" | "wav" = "mp3",
+) {
+  const slug = (value: string) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const surahSlug = slug(surah) || "surah";
+  const reciterSlug = slug(reciter) || "reciter";
+  return `${surahSlug}-ayah-${ayah}-${reciterSlug}.${ext}`;
+}
+
+export function buildSeamlessAudioFilename(surah: string, ayahs: number[], reciter: string) {
+  const slug = (value: string) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const surahSlug = slug(surah) || "surah";
+  const reciterSlug = slug(reciter) || "reciter";
+  const sorted = [...ayahs].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+  if (sorted.length <= 1) {
+    return `${surahSlug}-ayah-${sorted[0] ?? 1}-${reciterSlug}.wav`;
+  }
+  return `${surahSlug}-${sorted[0]}-${sorted[sorted.length - 1]}-${reciterSlug}-seamless.wav`;
+}
+
+/**
+ * Trim quiet leading and/or trailing dead air from an ayah clip while keeping
+ * natural speech onset/decay padding so sequential recitation flows smoothly.
+ */
+export function trimSilence(
+  samples: AudioSamples,
+  opts: { threshold?: number; padSeconds?: number; trimStart?: boolean; trimEnd?: boolean } = {},
+): AudioSamples {
+  const { sampleRate, channels } = samples;
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0 || !channels.length) {
+    throw new Error("Unsupported recitation audio format.");
+  }
+  const frames = channels[0].length;
+  if (frames === 0) return samples;
+
+  const threshold = opts.threshold ?? 0.008;
+  const padFrames = Math.max(0, Math.round((opts.padSeconds ?? 0.025) * sampleRate));
+  const trimStart = opts.trimStart ?? true;
+  const trimEnd = opts.trimEnd ?? true;
+
+  let firstActive = -1;
+  let lastActive = -1;
+  for (let i = 0; i < frames; i++) {
+    for (let ch = 0; ch < channels.length; ch++) {
+      if (Math.abs(channels[ch][i]) >= threshold) {
+        if (firstActive === -1) firstActive = i;
+        lastActive = i;
+        break;
+      }
+    }
+  }
+
+  if (firstActive === -1 || lastActive === -1) {
+    return samples;
+  }
+
+  const start = trimStart ? Math.max(0, firstActive - padFrames) : 0;
+  const end = trimEnd ? Math.min(frames, lastActive + 1 + padFrames) : frames;
+  if (end <= start) return samples;
+
+  return {
+    sampleRate,
+    channels: channels.map((ch) => ch.slice(start, end)),
+  };
+}
+
+/**
+ * Join multiple ayah recordings into one continuous stream without pause gaps:
+ * trims silence edges between adjacent verses and blends boundaries with a
+ * short equal-power crossfade so recitation flows uninterrupted.
+ */
+export function concatenateSeamlessSamples(
+  chunks: AudioSamples[],
+  opts: { crossfadeSeconds?: number; trimThreshold?: number; padSeconds?: number } = {},
+): AudioSamples {
+  if (!chunks.length) throw new Error("No recitation audio was selected.");
+  if (chunks.length === 1) return concatenateSamples(chunks);
+
+  const sampleRate = chunks[0].sampleRate;
+  const channelCount = Math.max(...chunks.map((chunk) => chunk.channels.length));
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0 || channelCount < 1 || channelCount > 2) {
+    throw new Error("Unsupported recitation audio format.");
+  }
+  if (
+    chunks.some(
+      (chunk) =>
+        chunk.sampleRate !== sampleRate ||
+        !chunk.channels.length ||
+        chunk.channels.length > 2 ||
+        chunk.channels.some((channel) => channel.length !== chunk.channels[0].length),
+    )
+  ) {
+    throw new Error("Recitation files use incompatible audio formats.");
+  }
+
+  const trimThreshold = opts.trimThreshold ?? 0.008;
+  const padSeconds = opts.padSeconds ?? 0.025;
+  const crossfadeSeconds = opts.crossfadeSeconds ?? 0.06;
+
+  const trimmed = chunks.map((chunk, i) =>
+    trimSilence(chunk, {
+      threshold: trimThreshold,
+      padSeconds,
+      trimStart: i > 0,
+      trimEnd: i < chunks.length - 1,
+    }),
+  );
+
+  const maxOverlap = Math.max(0, Math.round(crossfadeSeconds * sampleRate));
+  const overlaps: number[] = [];
+  for (let i = 0; i < trimmed.length - 1; i++) {
+    const aLen = trimmed[i].channels[0].length;
+    const bLen = trimmed[i + 1].channels[0].length;
+    const overlap = Math.min(maxOverlap, Math.floor(aLen * 0.25), Math.floor(bLen * 0.25));
+    overlaps.push(Math.max(0, overlap));
+  }
+
+  const totalLength =
+    trimmed.reduce((sum, c) => sum + c.channels[0].length, 0) -
+    overlaps.reduce((sum, ov) => sum + ov, 0);
+
+  const channels = Array.from({ length: channelCount }, () => new Float32Array(Math.max(0, totalLength)));
+
+  for (let ch = 0; ch < channelCount; ch++) {
+    const out = channels[ch];
+    let writePos = 0;
+
+    for (let i = 0; i < trimmed.length; i++) {
+      const src = trimmed[i].channels[Math.min(ch, trimmed[i].channels.length - 1)];
+      const prevOverlap = i > 0 ? overlaps[i - 1] : 0;
+      const nextOverlap = i < trimmed.length - 1 ? overlaps[i] : 0;
+
+      // Crossfade region with previous chunk has already started prevOverlap frames before writePos
+      if (prevOverlap > 0) {
+        const fadeStart = writePos - prevOverlap;
+        for (let j = 0; j < prevOverlap; j++) {
+          const t = (j + 1) / (prevOverlap + 1);
+          const fadeOut = Math.cos(t * Math.PI * 0.5);
+          const fadeIn = Math.sin(t * Math.PI * 0.5);
+          out[fadeStart + j] = out[fadeStart + j] * fadeOut + src[j] * fadeIn;
+        }
+      }
+
+      const bodyStart = prevOverlap;
+      const bodyEnd = src.length - nextOverlap;
+      if (bodyEnd > bodyStart) {
+        out.set(src.subarray(bodyStart, bodyEnd), writePos);
+        writePos += bodyEnd - bodyStart;
+      }
+
+      // Copy tail that will fade out when next chunk blends in
+      if (nextOverlap > 0) {
+        out.set(src.subarray(src.length - nextOverlap), writePos);
+        writePos += nextOverlap;
+      }
+    }
+  }
+
+  return { sampleRate, channels };
+}
+
 export function encodeWav({ sampleRate, channels }: AudioSamples) {
   if (!Number.isInteger(sampleRate) || sampleRate <= 0 || channels.length < 1 || channels.length > 2 || channels.some((channel) => channel.length !== channels[0].length)) {
     throw new Error("Unsupported audio format for WAV export.");

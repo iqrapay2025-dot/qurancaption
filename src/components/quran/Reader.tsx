@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ChevronLeft, ChevronRight, Settings, Video, CheckSquare, ArrowRight, Play, Pause, BookOpen, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, Video, CheckSquare, ArrowRight, Play, Pause, BookOpen, FileText, Download } from "lucide-react";
 import { DuaHandsIcon } from "@/components/icons/DuaHandsIcon";
 import type { Chapter, ApiVerse } from "@/lib/quran/server";
 import { DEFAULT_TR1, TRANSLITERATION_ID } from "@/lib/quran/types";
@@ -11,6 +11,7 @@ import { adjacentSurahs, showSeparateBismillah, BISMILLAH_ARABIC } from "@/lib/q
 import { getSurahMeta } from "@/lib/mushaf/data";
 import { useQuranSettings } from "@/lib/quran/useQuranSettings";
 import { AudioPlayer, type AudioPlayerHandle } from "./AudioPlayer";
+import { AyahAudioDownloadModal } from "./AyahAudioDownloadModal";
 import { AyahRow } from "./AyahRow";
 import { OfflineSurahButton } from "./OfflineSurahButton";
 import { getOfflineSurahContent } from "@/lib/offline/db";
@@ -54,7 +55,9 @@ export function Reader({ chapter, initialVerses }: Props) {
   const [hideText, setHideText] = useState(false);
   const [revealedAyahs, setRevealedAyahs] = useState<Set<number>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
-  const [selectedRange, setSelectedRange] = useState<{ from: number; to: number } | null>(null);
+  const [selectedAyahs, setSelectedAyahs] = useState<number[]>([]);
+  const [lastSelectedAyah, setLastSelectedAyah] = useState<number | null>(null);
+  const [audioDownloadAyahs, setAudioDownloadAyahs] = useState<number[] | null>(null);
   const [activeReciter, setActiveReciter] = useState<{ id: number; name: string }>({
     id: 1,
     name: "Mishari Rashid al-`Afasy",
@@ -77,28 +80,24 @@ export function Reader({ chapter, initialVerses }: Props) {
     }
   }, [chapter.id, verses.length]);
 
-  const handleToggleAyahSelection = useCallback((n: number) => {
-    setSelectedRange((prev) => {
-      if (!prev) {
-        return { from: n, to: n };
-      }
-      if (n < prev.from) {
-        return { from: n, to: prev.to };
-      } else if (n > prev.to) {
-        return { from: prev.from, to: n };
-      } else {
-        if (n === prev.from && n === prev.to) {
-          return null;
-        } else if (n === prev.from) {
-          return { from: n + 1, to: prev.to };
-        } else if (n === prev.to) {
-          return { from: prev.from, to: n - 1 };
-        } else {
-          return { from: prev.from, to: n };
+  const handleToggleAyahSelection = useCallback((n: number, shiftKey = false) => {
+    setSelectedAyahs((prev) => {
+      if (shiftKey && lastSelectedAyah !== null && lastSelectedAyah !== n) {
+        const start = Math.min(lastSelectedAyah, n);
+        const end = Math.max(lastSelectedAyah, n);
+        const next = new Set(prev);
+        for (let i = start; i <= end; i++) {
+          next.add(i);
         }
+        return Array.from(next).sort((a, b) => a - b);
       }
+      if (prev.includes(n)) {
+        return prev.filter((item) => item !== n);
+      }
+      return [...prev, n].sort((a, b) => a - b);
     });
-  }, []);
+    setLastSelectedAyah(n);
+  }, [lastSelectedAyah]);
 
   // Dynamic verse fetching when settings differ from SSR initialVerses
   useEffect(() => {
@@ -411,7 +410,7 @@ export function Reader({ chapter, initialVerses }: Props) {
               )}
             </button>
             <Link
-              href={buildEditorLink({ surah: chapter.id })}
+              href={buildEditorLink({ surah: chapter.id, reciter: activeReciter.id, audioMode: "ayah" })}
               className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
             >
               <Video size={14} /> Make captions from this surah
@@ -420,7 +419,10 @@ export function Reader({ chapter, initialVerses }: Props) {
               type="button"
               onClick={() => {
                 setSelectMode(!selectMode);
-                if (selectMode) setSelectedRange(null);
+                if (selectMode) {
+                  setSelectedAyahs([]);
+                  setLastSelectedAyah(null);
+                }
               }}
               className={`inline-flex items-center gap-1.5 rounded-sm border border-border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                 selectMode
@@ -429,7 +431,7 @@ export function Reader({ chapter, initialVerses }: Props) {
               }`}
             >
               <CheckSquare size={14} />
-              {selectMode ? "Exit select mode" : "Select ayahs"}
+              {selectMode ? "Exit select mode" : "Select multiple ayahs"}
             </button>
             <OfflineSurahButton
               chapter={chapter}
@@ -461,11 +463,7 @@ export function Reader({ chapter, initialVerses }: Props) {
             playingAyah === v.n ||
             practiceActiveAyah === v.n;
           const isBlurred = hideText && !revealedAyahs.has(v.n);
-          const isSelected =
-            selectMode &&
-            selectedRange !== null &&
-            v.n >= selectedRange.from &&
-            v.n <= selectedRange.to;
+          const isSelected = selectMode && selectedAyahs.includes(v.n);
 
           return (
             <AyahRow
@@ -481,6 +479,14 @@ export function Reader({ chapter, initialVerses }: Props) {
               isSelected={isSelected}
               isCopied={copiedAyah === v.n}
               settings={settings}
+              editorHref={buildEditorLink({
+                surah: chapter.id,
+                from: v.n,
+                to: v.n,
+                reciter: activeReciter.id,
+                audioMode: "ayah",
+              })}
+              onDownloadAudio={(n) => setAudioDownloadAyahs([n])}
               onToggleSelect={handleToggleAyahSelection}
               onPractice={handlePractice}
               onPlay={handlePlayAyah}
@@ -604,36 +610,51 @@ export function Reader({ chapter, initialVerses }: Props) {
         onOpenTafsir={(ayah) => setActiveAyahTafsir(ayah)}
       />
 
-      {/* Sticky Range Selection Bar */}
-      {selectMode && selectedRange && (
-        <div className="fixed bottom-20 sm:bottom-24 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-40 max-w-md w-full rounded-xl border border-gold bg-card/95 backdrop-blur-md p-3.5 sm:p-4 shadow-xl flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4">
+      {/* Sticky Multi-Ayah Selection Bar */}
+      {selectMode && selectedAyahs.length > 0 && (
+        <div className="fixed bottom-20 sm:bottom-24 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-40 max-w-xl w-full rounded-xl border border-gold bg-card/95 backdrop-blur-md p-3.5 sm:p-4 shadow-xl flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-              Caption Selection
+              Selected for Captions &amp; Audio
             </p>
             <p className="text-sm font-bold text-foreground truncate">
-              {selectedRange.from === selectedRange.to
-                ? `Ayah ${selectedRange.from}`
-                : `Ayahs ${selectedRange.from}–${selectedRange.to}`}
+              {selectedAyahs.length === 1
+                ? `Ayah ${selectedAyahs[0]}`
+                : selectedAyahs.every((n, i) => i === 0 || n === selectedAyahs[i - 1] + 1)
+                  ? `Ayahs ${selectedAyahs[0]}–${selectedAyahs[selectedAyahs.length - 1]}`
+                  : selectedAyahs.length <= 5
+                    ? `Ayahs ${selectedAyahs.join(", ")}`
+                    : `${selectedAyahs.length} ayahs selected`}
               <span className="text-xs font-normal text-muted-foreground ml-1.5">
-                ({selectedRange.to - selectedRange.from + 1} verses)
+                ({selectedAyahs.length} {selectedAyahs.length === 1 ? "verse" : "verses"})
               </span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setSelectedRange(null)}
+              onClick={() => {
+                setSelectedAyahs([]);
+                setLastSelectedAyah(null);
+              }}
               className="text-xs text-muted-foreground hover:text-foreground px-2 py-1"
             >
               Reset
             </button>
+            <button
+              type="button"
+              onClick={() => setAudioDownloadAyahs([...selectedAyahs])}
+              className="inline-flex items-center gap-1 rounded border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted shadow-2xs"
+            >
+              <Download size={13} /> Download audio
+            </button>
             <Link
               href={buildEditorLink({
                 surah: chapter.id,
-                from: selectedRange.from,
-                to: selectedRange.to,
+                ayahs: selectedAyahs,
+                reciter: activeReciter.id,
+                audioMode: "ayah",
               })}
               className="inline-flex items-center gap-1 rounded bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 shadow-xs"
             >
@@ -642,6 +663,16 @@ export function Reader({ chapter, initialVerses }: Props) {
           </div>
         </div>
       )}
+
+      {/* Ayah Audio Download Modal (Combined, Seamless, or Separate) */}
+      <AyahAudioDownloadModal
+        isOpen={Boolean(audioDownloadAyahs && audioDownloadAyahs.length > 0)}
+        onClose={() => setAudioDownloadAyahs(null)}
+        chapter={chapter}
+        selectedAyahs={audioDownloadAyahs ?? []}
+        initialReciterId={playerRef.current?.getReciterId() ?? activeReciter.id}
+        reciters={playerRef.current?.getReciters() ?? []}
+      />
 
       {/* Sticky Audio Player */}
       <AudioPlayer

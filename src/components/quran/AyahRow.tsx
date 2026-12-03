@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { BookOpen, Link2, Check, Play, Pause, Repeat } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Link2, Check, Play, Pause, Repeat, Clapperboard, Download } from "lucide-react";
 import type { ApiVerse } from "@/lib/quran/server";
 import { TRANSLITERATION_ID } from "@/lib/quran/types";
 import {
@@ -25,7 +26,9 @@ export type AyahRowProps = {
   isSelected: boolean;
   isCopied: boolean;
   settings: QuranSettings;
-  onToggleSelect: (n: number) => void;
+  editorHref: string;
+  onDownloadAudio: (n: number) => void;
+  onToggleSelect: (n: number, shiftKey?: boolean) => void;
   onPractice: (n: number) => void;
   onPlay: (n: number) => void;
   onOpenTafsir: (n: number) => void;
@@ -46,6 +49,8 @@ export const AyahRow = React.memo(function AyahRow({
   isSelected,
   isCopied,
   settings,
+  editorHref,
+  onDownloadAudio,
   onToggleSelect,
   onPractice,
   onPlay,
@@ -62,20 +67,37 @@ export const AyahRow = React.memo(function AyahRow({
       className={`group rounded-2xl border p-4 sm:p-6 transition-all duration-500 ${
         isHighlighted
           ? "border-gold bg-gold/10 ring-2 ring-gold/40 shadow-md"
-          : "border-border bg-card hover:border-border/80"
+          : isSelected
+            ? "border-primary bg-primary/5 ring-1 ring-primary/30 shadow-xs"
+            : "border-border bg-card hover:border-border/80"
       }`}
     >
       {/* Row header: Ayah badge & Action buttons */}
-      <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2.5 mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5 mb-4">
         <div className="flex items-center gap-2">
           {selectMode && (
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={() => onToggleSelect(v.n)}
-              aria-label={`Select ayah ${v.n}`}
-              className="size-4.5 rounded border-border text-primary focus:ring-primary cursor-pointer"
-            />
+            <button
+              type="button"
+              onClick={(e) => onToggleSelect(v.n, e.shiftKey)}
+              aria-pressed={isSelected}
+              aria-label={`${isSelected ? "Deselect" : "Select"} ayah ${v.n}`}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isSelected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-muted/50 text-foreground hover:bg-muted"
+              }`}
+            >
+              <span
+                className={`grid size-3.5 place-items-center rounded-xs border ${
+                  isSelected
+                    ? "border-primary-foreground bg-primary-foreground text-primary"
+                    : "border-muted-foreground/60"
+                }`}
+              >
+                {isSelected && <Check size={10} strokeWidth={3} />}
+              </span>
+              <span>{isSelected ? "Selected" : "Select"}</span>
+            </button>
           )}
           <span
             className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/70 px-2.5 py-1 text-xs font-semibold text-foreground/90 font-mono tracking-tight shadow-2xs"
@@ -88,8 +110,29 @@ export const AyahRow = React.memo(function AyahRow({
 
         <div
           data-tour={v.n === 1 ? "ayah-actions" : undefined}
-          className="flex items-center gap-1 sm:gap-1.5 shrink-0"
+          className="flex flex-wrap items-center gap-1 sm:gap-1.5"
         >
+          <Link
+            href={editorHref}
+            aria-label={`Make caption with ayah ${v.n}`}
+            title="Make caption with this ayah"
+            className="inline-flex min-h-[36px] sm:min-h-[32px] h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 sm:px-2.5 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Clapperboard size={13} />
+            <span className="hidden md:inline">Make caption with this ayah</span>
+            <span className="md:hidden text-[11px]">Caption</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => onDownloadAudio(v.n)}
+            aria-label={`Download audio for ayah ${v.n}`}
+            title="Download recitation audio for this ayah"
+            className="inline-flex min-h-[36px] sm:min-h-[32px] h-8 items-center gap-1.5 rounded-md border border-border/70 bg-card px-2 sm:px-2.5 text-xs font-medium text-foreground hover:bg-muted transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Download size={13} className="text-muted-foreground" />
+            <span className="hidden lg:inline">Audio</span>
+          </button>
           <button
             type="button"
             data-tour={v.n === 1 ? "ayah-practice" : undefined}
