@@ -15,7 +15,7 @@ if (isVercelPreview && !allowPreviewMigrations) {
   );
 } else if (hasDb) {
   console.log('Running Payload database migrations...');
-  execSync('npx payload migrate', { stdio: 'inherit' });
+  execSync('npx payload migrate --force-accept-warning', { stdio: 'inherit' });
 } else {
   console.log('Skipping payload migrate: No database connection URL (DATABASE_URL / POSTGRES_URL) found in build environment.');
 }

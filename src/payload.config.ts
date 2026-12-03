@@ -72,6 +72,7 @@ export default buildConfig({
   graphQL: { disable: true },
   secret: payloadSecret,
   db: postgresAdapter({
+    push: false,
     pool: {
       connectionString: process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || process.env.POSTGRES_URL,
       max: Number(process.env.PG_POOL_MAX) || 10,
