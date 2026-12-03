@@ -1,8 +1,8 @@
 import { BRAND_NAME, BRAND_TAGLINE, BRAND_DESCRIPTION } from "./brand";
 
 export const siteUrl = () => {
-  const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
-  if (envUrl && (envUrl.includes("aayahstudio") || envUrl.includes("localhost") || envUrl.includes("127.0.0.1"))) {
+  const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
+  if (envUrl && /^https?:\/\//i.test(envUrl)) {
     return envUrl;
   }
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {

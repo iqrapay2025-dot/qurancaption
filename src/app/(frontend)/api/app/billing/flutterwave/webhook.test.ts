@@ -255,4 +255,47 @@ describe("flutterwave webhook", () => {
     expect(updates).toHaveLength(1);
     expect(users.get("u1")!.billingStatus).toBe("active");
   });
+
+  it("revokes Pro access idempotently on charge.refunded", async () => {
+    users.set("u1", {
+      id: "u1",
+      email: "alice@example.com",
+      billingStatus: "active",
+      proUntil: "2030-01-01T00:00:00.000Z",
+      cancelAtPeriodEnd: false,
+      provider: "flutterwave",
+      customerRef: "1",
+      subscriptionRef: null,
+      presets: [],
+    });
+
+    const req = () =>
+      new Request("http://localhost/api/app/billing/flutterwave/webhook", {
+        method: "POST",
+        headers: {
+          origin: "http://localhost",
+          "verif-hash": process.env.FLUTTERWAVE_WEBHOOK_HASH ?? "",
+        },
+        body: JSON.stringify({
+          event: "charge.refunded",
+          data: {
+            id: 999,
+            tx_ref: referralRef,
+            meta: { userId: "u1" },
+          },
+        }),
+      });
+
+    const first = await flutterwaveWebhook(req());
+    expect(first.status).toBe(200);
+    const updated = users.get("u1")!;
+    expect(updated.billingStatus).toBe("canceled");
+    expect(updated.cancelAtPeriodEnd).toBe(true);
+    expect(new Date(updated.proUntil).getTime()).toBeLessThanOrEqual(Date.now());
+    const updateCountAfterFirst = updates.length;
+
+    const second = await flutterwaveWebhook(req());
+    expect(second.status).toBe(200);
+    expect(updates.length).toBe(updateCountAfterFirst);
+  });
 });

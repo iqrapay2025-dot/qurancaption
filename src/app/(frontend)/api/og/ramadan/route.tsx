@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import { getDhikrById } from "@/lib/adhkar/data";
+import { clientIp } from "@/lib/app/http";
 import { rateLimit } from "@/lib/app/rate-limit";
 import { BRAND_NAME, BRAND_TAGLINE, SOCIAL_LINKS } from "@/lib/brand";
 import { getRamadanState } from "@/lib/ramadan/dates";
@@ -74,12 +75,6 @@ function loadBadge(variant: "dark" | "light"): string {
   return "";
 }
 
-function getClientIp(request: NextRequest): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") || "unknown";
-}
-
 function getThemePalette(theme: RamadanOgTheme) {
   switch (theme) {
     case "light":
@@ -126,8 +121,8 @@ function getThemePalette(theme: RamadanOgTheme) {
 }
 
 export async function GET(request: NextRequest) {
-  const ip = getClientIp(request);
-  const rl = await rateLimit(`og-ramadan:${ip}`, 60, 60_000);
+  const ip = clientIp(request);
+  const rl = await rateLimit(`og-ramadan:${ip}`, 60, 60_000, { failClosed: false });
   if (!rl.ok) {
     return NextResponse.json(
       { error: "Too many image requests. Please wait a moment and try again." },

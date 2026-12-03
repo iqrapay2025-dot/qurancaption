@@ -8,6 +8,8 @@ import { renderBillingReminderEmailHtml } from "@/lib/app/email-templates";
 
 const DAY = 86_400_000;
 
+export const maxDuration = 60;
+
 const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "");
 
 export async function GET(req: Request) {

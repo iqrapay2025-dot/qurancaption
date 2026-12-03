@@ -8,6 +8,12 @@ import { findStartIndex, nextFile, prevFile, shouldAdvanceAyah, type PlaybackSco
 import audioCoverage from "@/lib/quran/audio-coverage.json";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
+import {
+  pickResumeTime,
+  shouldIgnoreZeroTimeUpdate,
+  loadReaderAudioProgress,
+  saveReaderAudioProgress,
+} from "@/lib/audio/recovery";
 
 const COMPLETE_RECITER_IDS = new Set(
   audioCoverage.filter((entry) => entry.complete).map((entry) => entry.reciterId)
@@ -124,6 +130,39 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   currentReciterRef.current = reciterId;
 
   const loadedVerseKeyRef = useRef<string | null>(null);
+  const savedTimeRef = useRef<number>(0);
+  const pendingSeekRef = useRef<number | null>(null);
+  const needsReloadRef = useRef<boolean>(false);
+  const interruptedByNetworkRef = useRef<boolean>(false);
+  const lastSavedAtRef = useRef<number>(0);
+
+  const persistReaderProgress = useCallback(
+    (ayahNum: number, timeVal: number) => {
+      saveReaderAudioProgress(chapter.id, ayahNum, timeVal, playbackScopeRef.current);
+    },
+    [chapter.id]
+  );
+
+  // Restore saved ayah + position for this surah (so users can resume after disconnect or reload)
+  useEffect(() => {
+    const saved = loadReaderAudioProgress(chapter.id, chapter.versesCount);
+    loadedVerseKeyRef.current = null;
+    needsReloadRef.current = false;
+    interruptedByNetworkRef.current = false;
+    if (saved) {
+      setCurrentAyah(saved.ayah);
+      currentAyahRef.current = saved.ayah;
+      setPlaybackScope(saved.scope);
+      playbackScopeRef.current = saved.scope;
+      savedTimeRef.current = saved.time;
+      pendingSeekRef.current = saved.time > 0 ? saved.time : null;
+    } else {
+      setCurrentAyah(1);
+      currentAyahRef.current = 1;
+      savedTimeRef.current = 0;
+      pendingSeekRef.current = null;
+    }
+  }, [chapter.id, chapter.versesCount]);
 
   // Scroll ayah into view helper
   const scrollToAyah = useCallback((ayahNum: number) => {
@@ -264,17 +303,80 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       }
 
       const file = data.files[fileIdx];
+      const isSameAyah =
+        loadedVerseKeyRef.current === verseKey ||
+        (loadedVerseKeyRef.current === null &&
+          ayahNum === currentAyahRef.current &&
+          savedTimeRef.current > 0);
+      if (!isSameAyah) {
+        savedTimeRef.current = 0;
+        pendingSeekRef.current = null;
+        needsReloadRef.current = false;
+      }
+
+      const resumePos = isSameAyah
+        ? pickResumeTime(audio.currentTime, savedTimeRef.current, pendingSeekRef.current)
+        : 0;
+
       setCurrentAyah(ayahNum);
+      currentAyahRef.current = ayahNum;
       setErrorMsg(null);
+      interruptedByNetworkRef.current = false;
 
       let targetHref = file.audioUrl;
       try {
         targetHref = new URL(file.audioUrl, window.location.href).href;
       } catch {}
-      if (audio.src !== targetHref) {
+
+      const needsLoad =
+        audio.src !== targetHref ||
+        needsReloadRef.current ||
+        Boolean(audio.error) ||
+        audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
+
+      if (needsLoad) {
         audio.src = file.audioUrl;
+        needsReloadRef.current = false;
+        loadedVerseKeyRef.current = verseKey;
+        try {
+          audio.load();
+        } catch {}
+        if (resumePos > 0) {
+          pendingSeekRef.current = resumePos;
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 3000);
+            const onReady = () => {
+              clearTimeout(timer);
+              audio.removeEventListener("loadedmetadata", onReady);
+              audio.removeEventListener("canplay", onReady);
+              const clamped =
+                Number.isFinite(audio.duration) && audio.duration > 0
+                  ? Math.min(resumePos, Math.max(0, audio.duration - 0.25))
+                  : resumePos;
+              try {
+                audio.currentTime = clamped;
+                savedTimeRef.current = clamped;
+                pendingSeekRef.current = null;
+              } catch {}
+              resolve();
+            };
+            audio.addEventListener("loadedmetadata", onReady, { once: true });
+            audio.addEventListener("canplay", onReady, { once: true });
+          });
+        }
+      } else {
+        loadedVerseKeyRef.current = verseKey;
+        if (resumePos > 0.5 && audio.currentTime < 0.5 && audio.readyState >= 1) {
+          const clamped =
+            Number.isFinite(audio.duration) && audio.duration > 0
+              ? Math.min(resumePos, Math.max(0, audio.duration - 0.25))
+              : resumePos;
+          try {
+            audio.currentTime = clamped;
+            pendingSeekRef.current = null;
+          } catch {}
+        }
       }
-      loadedVerseKeyRef.current = verseKey;
 
       if (startPlaying) {
         try {
@@ -285,21 +387,46 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
           preloadNext(data.files, verseKey);
         } catch (err: any) {
           if (err?.name === "AbortError") return;
-          // Auto-recovery attempt: reload stream and restore position once metadata arrives
+          const preservedPos = pickResumeTime(
+            audio.currentTime,
+            Math.max(savedTimeRef.current, resumePos),
+            pendingSeekRef.current
+          );
+          savedTimeRef.current = preservedPos;
+          pendingSeekRef.current = preservedPos > 0 ? preservedPos : null;
+          persistReaderProgress(ayahNum, preservedPos);
+
+          if (typeof navigator !== "undefined" && !navigator.onLine) {
+            needsReloadRef.current = true;
+            interruptedByNetworkRef.current = true;
+            setErrorMsg(`Connection lost — will resume from Ayah ${ayahNum} when back online`);
+            setIsPlaying(false);
+            return;
+          }
+
+          // Auto-recovery attempt: reload stream and restore position once metadata/canplay arrives
           try {
-            const savedPos = audio.currentTime || 0;
+            needsReloadRef.current = false;
             audio.load();
-            if (savedPos > 0) {
+            if (preservedPos > 0) {
               await new Promise<void>((resolve) => {
-                const timer = setTimeout(resolve, 1200);
+                const timer = setTimeout(resolve, 3000);
                 const onMeta = () => {
                   clearTimeout(timer);
+                  audio.removeEventListener("loadedmetadata", onMeta);
+                  audio.removeEventListener("canplay", onMeta);
+                  const clamped =
+                    Number.isFinite(audio.duration) && audio.duration > 0
+                      ? Math.min(preservedPos, Math.max(0, audio.duration - 0.25))
+                      : preservedPos;
                   try {
-                    audio.currentTime = savedPos;
+                    audio.currentTime = clamped;
+                    pendingSeekRef.current = null;
                   } catch {}
                   resolve();
                 };
                 audio.addEventListener("loadedmetadata", onMeta, { once: true });
+                audio.addEventListener("canplay", onMeta, { once: true });
               });
             }
             await audio.play();
@@ -308,14 +435,15 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
             scrollToAyah(ayahNum);
             preloadNext(data.files, verseKey);
           } catch {
-            setErrorMsg("Playback failed");
+            needsReloadRef.current = true;
+            setErrorMsg("Playback failed. Tap play to resume from where you stopped.");
             setIsPlaying(false);
             onActiveAyahChange(null);
           }
         }
       }
     },
-    [chapter.id, reciterId, fetchAudioData, onActiveAyahChange, scrollToAyah, preloadNext]
+    [chapter.id, reciterId, fetchAudioData, onActiveAyahChange, persistReaderProgress, scrollToAyah, preloadNext]
   );
 
   // Expose imperative handle for single ayah play, entire surah play, and practice mode
@@ -336,11 +464,19 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       playFromAyah: (ayah: number) => {
         playAyah(ayah, true, "single");
       },
-      playEntireSurah: (startAyah: number = 1) => {
-        playAyah(startAyah, true, "continuous");
+      playEntireSurah: (startAyah?: number) => {
+        playAyah(startAyah ?? currentAyahRef.current, true, "continuous");
       },
       stop: () => {
         if (audioRef.current) {
+          const pos = pickResumeTime(
+            audioRef.current.currentTime,
+            savedTimeRef.current,
+            pendingSeekRef.current
+          );
+          savedTimeRef.current = pos;
+          persistReaderProgress(currentAyahRef.current, pos);
+          interruptedByNetworkRef.current = false;
           audioRef.current.pause();
           setIsPlaying(false);
           onActiveAyahChange(null);
@@ -356,13 +492,56 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       },
       isPlaying: () => isPlayingRef.current,
     }),
-    [playAyah, onActiveAyahChange, reciters, reciterId]
+    [playAyah, onActiveAyahChange, persistReaderProgress, reciters, reciterId]
   );
 
   // Audio event handlers
+  const handleTimeUpdate = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    if (
+      shouldIgnoreZeroTimeUpdate(audio.currentTime, savedTimeRef.current, {
+        pendingSeek: pendingSeekRef.current,
+        needsReload: needsReloadRef.current,
+        hasError: Boolean(audio.error),
+        isOffline,
+      })
+    ) {
+      return;
+    }
+    savedTimeRef.current = audio.currentTime;
+    const now = performance.now();
+    if (now - lastSavedAtRef.current >= 2000) {
+      lastSavedAtRef.current = now;
+      persistReaderProgress(currentAyahRef.current, audio.currentTime);
+    }
+  }, [persistReaderProgress]);
+
+  const handleStalled = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const isBlobUrl = typeof audio.src === "string" && audio.src.startsWith("blob:");
+    if (isBlobUrl) return;
+    const preservedPos = pickResumeTime(audio.currentTime, savedTimeRef.current, pendingSeekRef.current);
+    savedTimeRef.current = preservedPos;
+    if (preservedPos > 0) pendingSeekRef.current = preservedPos;
+    persistReaderProgress(currentAyahRef.current, preservedPos);
+    if (isPlayingRef.current) {
+      needsReloadRef.current = true;
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        interruptedByNetworkRef.current = true;
+      }
+    }
+  }, [persistReaderProgress]);
+
   const handleEnded = useCallback(() => {
+    savedTimeRef.current = 0;
+    pendingSeekRef.current = null;
+
     // If playing in "single" ayah mode, stop immediately after this ayah finishes!
     if (!shouldAdvanceAyah(playbackScopeRef.current)) {
+      persistReaderProgress(currentAyahRef.current, 0);
       setIsPlaying(false);
       onActiveAyahChange(null);
       return;
@@ -382,25 +561,85 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       const parts = next.verseKey.split(":");
       const nextAyahNum = Number(parts[1]);
       if (nextAyahNum) {
+        persistReaderProgress(nextAyahNum, 0);
         playAyah(nextAyahNum, true, "continuous");
       }
     } else {
       // Reached end of surah
+      persistReaderProgress(1, 0);
       setIsPlaying(false);
       onActiveAyahChange(null);
     }
-  }, [chapter.id, onActiveAyahChange, playAyah]);
+  }, [chapter.id, onActiveAyahChange, persistReaderProgress, playAyah]);
 
   const handleError = useCallback(() => {
     const audio = audioRef.current;
     // Ignore MEDIA_ERR_ABORTED (code 1) - e.g. normal navigation, pause, or source swap
     if (audio?.error?.code === 1) return;
+
+    const preservedPos = pickResumeTime(
+      audio?.currentTime ?? 0,
+      savedTimeRef.current,
+      pendingSeekRef.current
+    );
+    savedTimeRef.current = preservedPos;
+    if (preservedPos > 0) pendingSeekRef.current = preservedPos;
+    persistReaderProgress(currentAyahRef.current, preservedPos);
+    needsReloadRef.current = true;
+
     // If not actively playing, do not show error on idle socket timeouts
     if (!isPlayingRef.current) return;
-    setErrorMsg("Audio file failed to load");
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      interruptedByNetworkRef.current = true;
+      setErrorMsg(`Connection lost — will resume from Ayah ${currentAyahRef.current} when back online`);
+      setIsPlaying(false);
+      return;
+    }
+
+    setErrorMsg("Audio connection interrupted. Tap play to continue from where you stopped.");
     setIsPlaying(false);
-    onActiveAyahChange(null);
-  }, [onActiveAyahChange]);
+  }, [persistReaderProgress]);
+
+  // Network disconnect / reconnect auto-resume for Reader audio
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleOffline = () => {
+      const audio = audioRef.current;
+      const preservedPos = pickResumeTime(
+        audio?.currentTime ?? 0,
+        savedTimeRef.current,
+        pendingSeekRef.current
+      );
+      savedTimeRef.current = preservedPos;
+      if (preservedPos > 0) pendingSeekRef.current = preservedPos;
+      persistReaderProgress(currentAyahRef.current, preservedPos);
+      needsReloadRef.current = true;
+      if (isPlayingRef.current) {
+        interruptedByNetworkRef.current = true;
+        try {
+          audio?.pause();
+        } catch {}
+        setIsPlaying(false);
+        setErrorMsg(`Connection lost — will resume from Ayah ${currentAyahRef.current} when back online`);
+      }
+    };
+
+    const handleOnline = () => {
+      if (!interruptedByNetworkRef.current) return;
+      interruptedByNetworkRef.current = false;
+      setErrorMsg(null);
+      playAyah(currentAyahRef.current, true, playbackScopeRef.current);
+    };
+
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [persistReaderProgress, playAyah]);
 
   // Reciter change
   const handleReciterChange = async (newReciterId: number) => {
@@ -440,6 +679,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     if (!audio) return;
 
     if (isPlaying) {
+      const pos = pickResumeTime(audio.currentTime, savedTimeRef.current, pendingSeekRef.current);
+      savedTimeRef.current = pos;
+      persistReaderProgress(currentAyah, pos);
+      interruptedByNetworkRef.current = false;
       audio.pause();
       setIsPlaying(false);
     } else {
@@ -451,6 +694,9 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       if (
         audio.src &&
         loadedVerseKeyRef.current === verseKey &&
+        !needsReloadRef.current &&
+        !audio.error &&
+        audio.readyState >= 2 &&
         !audio.ended &&
         audio.currentTime > 0
       ) {
@@ -463,7 +709,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
           if (err?.name === "AbortError") return;
         }
       }
-      playAyah(currentAyah, true, "continuous");
+      playAyah(currentAyah, true, playbackScopeRef.current);
     }
   };
 
@@ -541,6 +787,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         id="quran-audio-player"
         preload="auto"
         playsInline
+        onTimeUpdate={handleTimeUpdate}
+        onStalled={handleStalled}
         onPlay={handlePlayEvent}
         onEnded={handleEnded}
         onError={handleError}

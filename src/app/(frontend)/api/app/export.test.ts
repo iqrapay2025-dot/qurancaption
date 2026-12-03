@@ -264,4 +264,34 @@ describe("export route - monthly verse limits (free users)", () => {
     expect(vtt).toContain("Au nom d'Allah");
     expect(vtt).toContain("Bismi Allahi");
   });
+
+  it("sets qcs_guest_export cookie on first unauthenticated trial export and blocks repeat guest exports", async () => {
+    vi.mocked(currentUser).mockResolvedValue(null);
+    const body = JSON.stringify(makeExportBody([range(1, 1, 1)]));
+
+    const first = await exportRoute(
+      new Request("http://localhost/api/app/export", {
+        method: "POST",
+        body,
+        headers: { ...JSON_HEADERS, "x-forwarded-for": "198.51.100.77" },
+      })
+    );
+    expect(first.status).toBe(200);
+    const setCookie = first.headers.get("set-cookie") || "";
+    expect(setCookie).toContain("qcs_guest_export=");
+    const cookiePair = setCookie.split(";")[0];
+
+    const second = await exportRoute(
+      new Request("http://localhost/api/app/export", {
+        method: "POST",
+        body,
+        headers: {
+          ...JSON_HEADERS,
+          "x-forwarded-for": "198.51.100.77",
+          cookie: cookiePair,
+        },
+      })
+    );
+    expect([401, 429]).toContain(second.status);
+  });
 });

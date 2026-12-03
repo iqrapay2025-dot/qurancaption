@@ -143,7 +143,10 @@ export async function getMonthlyPrayerTimes(
       url = `https://api.aladhan.com/v1/calendarByCity/${year}/${month}?city=${safeCity}&country=${safeCountry}&method=${settings.methodId}&school=${settings.asrSchool}&latitudeAdjustmentMethod=${settings.highLatitudeMethod}`;
     }
 
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!res.ok) {
       throw new Error(`AlAdhan API error status: ${res.status}`);
     }

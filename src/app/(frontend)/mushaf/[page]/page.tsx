@@ -1,7 +1,20 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchMushafPage } from "@/lib/mushaf/server";
+import { SURAHS_META } from "@/lib/mushaf/data";
 import { MushafView } from "@/components/mushaf/MushafView";
+
+export const revalidate = 86400;
+
+export function generateStaticParams() {
+  const keyPages = new Set<number>([1, 2, 602, 603, 604]);
+  for (const s of SURAHS_META) {
+    keyPages.add(s.start_page);
+  }
+  return Array.from(keyPages)
+    .sort((a, b) => a - b)
+    .map((p) => ({ page: String(p) }));
+}
 
 interface PageProps {
   params: Promise<{

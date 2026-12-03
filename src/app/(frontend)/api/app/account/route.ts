@@ -43,6 +43,15 @@ export async function PATCH(req: Request) {
   if (typeof b?.ramadanDailyEnabled === "boolean") {
     data.ramadanDailyEnabled = b.ramadanDailyEnabled;
   }
+
+  // Require verified email before enabling reminder or newsletter emails (prevents victim spam).
+  const enablingAnyEmailPref =
+    data.fridayReminderEnabled === true ||
+    data.blogNewsletterEnabled === true ||
+    data.ramadanDailyEnabled === true;
+  if (enablingAnyEmailPref && (user as { emailVerified?: boolean }).emailVerified === false) {
+    return fail("Please verify your email address before enabling email reminders or newsletters.", 403);
+  }
   if (b?.avatarUrl === null) {
     data.avatarUrl = null;
   } else if (typeof b?.avatarUrl === "string") {
@@ -235,6 +244,17 @@ export async function DELETE(req: Request) {
   try {
     for (const collection of ["projects", "usage-projects", "usage-verses", "usage-auto-time"] as const) {
       await payload.delete({ collection, where: { [collection === "projects" ? "owner" : "user"]: { equals: uid } }, overrideAccess: true });
+    }
+    if (typeof user.email === "string" && user.email) {
+      try {
+        await payload.delete({
+          collection: "newsletter-subscribers" as any,
+          where: { email: { equals: normalizeNewsletterEmail(user.email) } },
+          overrideAccess: true,
+        });
+      } catch {
+        // Ignore if subscriber lookup/delete fails during account cleanup
+      }
     }
     await payload.delete({ collection: "users", id: uid, overrideAccess: true });
   } catch (e) {

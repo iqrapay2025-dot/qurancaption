@@ -80,22 +80,20 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_usage_projects_id_idx" ON "payload_locked_documents_rels" USING btree ("usage_projects_id");`)
 }
 
-export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-   ALTER TABLE "usage_verses" DISABLE ROW LEVEL SECURITY;
-  ALTER TABLE "usage_verses_rels" DISABLE ROW LEVEL SECURITY;
-  ALTER TABLE "usage_projects" DISABLE ROW LEVEL SECURITY;
-  ALTER TABLE "usage_projects_rels" DISABLE ROW LEVEL SECURITY;
-  DROP TABLE "usage_verses" CASCADE;
-  DROP TABLE "usage_verses_rels" CASCADE;
-  DROP TABLE "usage_projects" CASCADE;
-  DROP TABLE "usage_projects_rels" CASCADE;
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_usage_verses_fk";
-  
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_usage_projects_fk";
-  
-  DROP INDEX "payload_locked_documents_rels_usage_verses_id_idx";
-  DROP INDEX "payload_locked_documents_rels_usage_projects_id_idx";
-  ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "usage_verses_id";
-  ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "usage_projects_id";`)
+   ALTER TABLE IF EXISTS "usage_verses" DISABLE ROW LEVEL SECURITY;
+  ALTER TABLE IF EXISTS "usage_verses_rels" DISABLE ROW LEVEL SECURITY;
+  ALTER TABLE IF EXISTS "usage_projects" DISABLE ROW LEVEL SECURITY;
+  ALTER TABLE IF EXISTS "usage_projects_rels" DISABLE ROW LEVEL SECURITY;
+  ALTER TABLE IF EXISTS "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_usage_verses_fk";
+  ALTER TABLE IF EXISTS "payload_locked_documents_rels" DROP CONSTRAINT IF EXISTS "payload_locked_documents_rels_usage_projects_fk";
+  DROP INDEX IF EXISTS "payload_locked_documents_rels_usage_verses_id_idx";
+  DROP INDEX IF EXISTS "payload_locked_documents_rels_usage_projects_id_idx";
+  ALTER TABLE IF EXISTS "payload_locked_documents_rels" DROP COLUMN IF EXISTS "usage_verses_id";
+  ALTER TABLE IF EXISTS "payload_locked_documents_rels" DROP COLUMN IF EXISTS "usage_projects_id";
+  DROP TABLE IF EXISTS "usage_verses" CASCADE;
+  DROP TABLE IF EXISTS "usage_verses_rels" CASCADE;
+  DROP TABLE IF EXISTS "usage_projects" CASCADE;
+  DROP TABLE IF EXISTS "usage_projects_rels" CASCADE;`)
 }

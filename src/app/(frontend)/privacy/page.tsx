@@ -2,19 +2,122 @@ import type { Metadata } from "next"
 import { LegalPage } from "@/components/LegalPage"
 import { SITE } from "@/lib/site"
 
-export const metadata: Metadata = { title: "Privacy policy", description: "How Aayah Studio handles your data.", alternates: { canonical: "/privacy" } }
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "How Aayah Studio handles personal data, voice audio, prayer times, cookies, and your privacy rights.",
+  alternates: { canonical: "/privacy" },
+}
 
 export default function Privacy() {
   return (
     <LegalPage title="Privacy policy">
-      <section><h2>What we collect</h2><ul><li>Account data: email address, display name and a salted password hash. We never store your plain password.</li><li>Project data: the surah, verse range, caption style and settings you save.</li><li>Billing status: your plan, and customer and subscription identifiers from Paystack or Flutterwave.</li></ul></section>
-      <section><h2>What we do not collect</h2><p>We do not store payment card numbers, and we do not run advertising trackers. Video files are not uploaded; captions are generated for you to export.</p></section>
-      <section><h2>Cookies</h2><p>This site uses the following cookies:</p><ul><li><strong>app-session</strong> (HTTP-only, essential): Keeps you signed in across pages. Set on login, cleared on logout. Essential for the site to function.</li><li><strong>Local storage preferences</strong> (client-side, optional): Stores your theme choice ("dark" or "light") and export counter. Stored locally in your browser; never sent to our servers.</li></ul><p>With your permission (via the cookie banner at the bottom of each page), we may also use analytics cookies to improve the site. These are not set unless you accept them.</p></section>
-      <section><h2>Service providers</h2><ul><li><a href={SITE.api.url} target="_blank" rel="noreferrer">UmmahAPI</a>: our servers request Quran text, translations and audio on your behalf. Your personal data is not sent to them.</li><li>Paystack and Flutterwave: process payments under their own privacy policies.</li><li>An email provider: sends password-reset messages.</li></ul></section>
-      <section><h2>How we use data</h2><p>To run your account, save your projects, enforce plan limits, process payments and respond to support requests. We do not sell personal data.</p></section>
-      <section><h2>Retention and your rights</h2><p>We keep data while your account is active. In Settings you can download a copy of your data and permanently delete your account, which removes your profile, projects and usage records. Records of payments may be kept where we are required to keep them for accounting or legal reasons. To correct your data or for anything else, <a href="/contact">contact us</a>.</p></section>
-      <section><h2>Security</h2><p>Sessions use secure HTTP-only cookies, passwords are hashed, and payment webhooks are signature-verified. No system is perfectly secure, so please use a strong, unique password.</p></section>
-      <section><h2>Contact</h2><p><a href="/contact">Contact page</a> or <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p></section>
+      <section>
+        <h2>Data controller & contact</h2>
+        <p>
+          <strong>{SITE.name}</strong> operates this platform and acts as the data controller for personal data
+          processed through your account, projects, and subscriptions. For privacy requests, data access, or deletions,
+          email <a href={`mailto:${SITE.email}`}>{SITE.email}</a> or visit our <a href="/contact">Contact page</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>What we collect & lawful bases</h2>
+        <ul>
+          <li>
+            <strong>Account data (Contract / Consent):</strong> Email address, display name, profile avatar URL, email
+            verification timestamps, and a salted password hash (if not using Google sign-in).
+          </li>
+          <li>
+            <strong>Project & usage data (Contract / Legitimate Interest):</strong> Saved Caption Studio projects (surah,
+            verse ranges, styles, presets), monthly usage counters, and anonymous blog engagement identifiers (a random
+            browser client ID for post likes).
+          </li>
+          <li>
+            <strong>Billing & transaction data (Contract / Legal Obligation):</strong> Plan tier, customer/subscription
+            references, and verified payment event records from Paystack or Flutterwave. We never collect or store payment
+            card numbers.
+          </li>
+          <li>
+            <strong>Voice recitation & auto-timing audio (Explicit Action / Contract):</strong> When you record audio
+            for memorization checking or upload audio for auto-timing, that audio clip is transmitted solely to perform
+            speech-to-text alignment and is not retained permanently by Aayah Studio after processing completes.
+          </li>
+          <li>
+            <strong>Location for Prayer & Suhoor/Iftar times (Permission-Based):</strong> Coordinates (if you grant
+            browser geolocation) or your chosen city name are sent directly to calculate local prayer, Suhoor, and Iftar
+            schedules.
+          </li>
+          <li>
+            <strong>Network & security logs (Legitimate Interest):</strong> Request IP addresses processed ephemerally in
+            rate-limit stores to protect accounts and AI/export endpoints from abuse.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Cookies & optional analytics</h2>
+        <ul>
+          <li>
+            <strong>app-session</strong> (HTTP-only, essential): Keeps you signed in across pages and is cleared on logout.
+          </li>
+          <li>
+            <strong>qcs_guest_export</strong> (HTTP-only, essential): Enforces the single free unauthenticated caption
+            trial export.
+          </li>
+          <li>
+            <strong>Local storage preferences</strong> (browser-only): Stores theme, Quran/Tafsir settings, Hifz planner,
+            Adhkar counters, and offline downloads locally in your browser.
+          </li>
+        </ul>
+        <p>
+          <strong>Optional analytics cookies:</strong> Google Tag Manager / Google Analytics 4 and Vercel Analytics remain
+          disabled by default and load <strong>only</strong> if you click <strong>Accept</strong> on the cookie banner.
+          Clicking <strong>Decline</strong> prevents analytics scripts from loading, and you can change your choice at
+          any time using <strong>Cookie settings</strong> in the footer.
+        </p>
+      </section>
+
+      <section>
+        <h2>Third-party processors & sub-processors</h2>
+        <ul>
+          <li><strong>Vercel:</strong> Application hosting, edge delivery, and (when consented) analytics telemetry.</li>
+          <li><strong>Paystack & Flutterwave:</strong> Payment processing and subscription lifecycle webhooks under their own privacy policies.</li>
+          <li><strong>OpenAI & Hugging Face:</strong> Process uploaded or recorded recitation audio solely to generate speech-to-text timestamps/transcripts when requested.</li>
+          <li><strong>Google LLC:</strong> Google OAuth (when you choose &ldquo;Sign in with Google&rdquo;) and Google Analytics/GTM (only after clicking Accept).</li>
+          <li><strong>AlAdhan API:</strong> Receives latitude/longitude or selected city parameters to return daily prayer, Suhoor, and Iftar timetables.</li>
+          <li><strong>Upstash Redis:</strong> Stores short-lived rate-limit counters (IP/account rate keys).</li>
+          <li><strong>Brevo / Resend:</strong> Delivers account verification, password reset, billing notices, and opted-in reminders/newsletters. Every reminder or newsletter email includes a signed one-click unsubscribe link.</li>
+          <li><strong><a href={SITE.api.url} target="_blank" rel="noreferrer">UmmahAPI</a>:</strong> Fetches public Quran text, translations, and audio metadata on the server without sharing your personal data.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Retention & your rights (GDPR & Nigeria NDPA 2023)</h2>
+        <p>
+          Account profiles and saved projects are retained while your account remains active. Verification and password
+          reset tokens expire automatically. Security rate-limit counters expire automatically within minutes to hours.
+          Verified billing ledger records are retained as required for financial, tax, and chargeback compliance.
+        </p>
+        <p>
+          Under the <strong>Nigeria Data Protection Act (NDPA 2023)</strong>, <strong>GDPR</strong>, and similar privacy
+          laws, you have the right to access, export, rectify, erase, or restrict processing of your personal data, and to
+          withdraw consent at any time without affecting prior lawful processing:
+        </p>
+        <ul>
+          <li>Export all stored account, project, subscription, and usage records directly in <strong>Account Settings</strong>.</li>
+          <li>Delete your account permanently in <strong>Account Settings</strong>, which erases your profile, projects, usage records, and newsletter subscriptions immediately.</li>
+          <li>Withdraw email consent via any signed unsubscribe link or Account Settings, and withdraw cookie consent via Cookie settings.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Security</h2>
+        <p>
+          All traffic uses HTTPS, sessions use HTTP-only SameSite cookies, passwords are salted and hashed, and payment
+          webhooks and unsubscribe links are cryptographically signature-verified. Report any security concern immediately
+          to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.
+        </p>
+      </section>
     </LegalPage>
   )
 }

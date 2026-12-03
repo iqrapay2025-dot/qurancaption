@@ -179,6 +179,7 @@ export async function exchangeCodeForTokens(params: {
       code_verifier: params.verifier,
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     const errBody = (await res.json().catch(() => null)) as {
@@ -233,6 +234,7 @@ export async function fetchGoogleProfile(params: {
   const res = await fetch(GOOGLE_USERINFO_URL, {
     headers: { Authorization: `Bearer ${params.accessToken}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new GoogleAuthError("failed", `userinfo failed with status ${res.status}`);
   const info = (await res.json().catch(() => null)) as {

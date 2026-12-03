@@ -2,9 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { WifiOff, Wifi, HardDrive, X } from "lucide-react";
-import { cachePagesForOffline, CORE_OFFLINE_PAGES } from "@/lib/offline/precache-pages";
-
-const CORE_PRECACHE_SESSION_KEY = "ayah-core-pages-precached";
 
 export function OfflineBanner() {
   const [isOffline, setIsOffline] = useState<boolean>(false);
@@ -16,23 +13,6 @@ export function OfflineBanner() {
     if (typeof window === "undefined") return;
 
     setIsOffline(!navigator.onLine);
-
-    let precacheTimer: ReturnType<typeof setTimeout> | null = null;
-    if (navigator.onLine) {
-      try {
-        if (!sessionStorage.getItem(CORE_PRECACHE_SESSION_KEY)) {
-          precacheTimer = setTimeout(() => {
-            cachePagesForOffline(CORE_OFFLINE_PAGES).then((ok) => {
-              if (ok) {
-                try {
-                  sessionStorage.setItem(CORE_PRECACHE_SESSION_KEY, "1");
-                } catch {}
-              }
-            });
-          }, 1500);
-        }
-      } catch {}
-    }
 
     const handleOffline = () => {
       if (onlineTimerRef.current) {
@@ -58,7 +38,6 @@ export function OfflineBanner() {
     window.addEventListener("online", handleOnline);
 
     return () => {
-      if (precacheTimer) clearTimeout(precacheTimer);
       if (onlineTimerRef.current) clearTimeout(onlineTimerRef.current);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);

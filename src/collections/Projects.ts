@@ -2,15 +2,20 @@ import type { Access, CollectionConfig } from 'payload'
 
 const isAdmin: Access = ({ req }) => req.user?.collection === 'admins'
 
-const ownerOnly: Access = ({ req }) =>
-  req.user?.collection === 'users' ? { owner: { equals: req.user.id } } : false
+const selfOrAdminRead: Access = ({ req }) => {
+  if (req.user?.collection === 'admins') return true
+  if (req.user?.collection === 'users') return { owner: { equals: req.user.id } }
+  return false
+}
 
 export const Projects: CollectionConfig = {
   slug: 'projects',
   admin: { useAsTitle: 'name', defaultColumns: ['name', 'surah', 'updatedAt'] },
   access: {
+    // Admins can inspect all projects in /admin; authenticated app users can read only their own.
+    // Direct writes stay admin-only so app quotas/verification cannot be bypassed via /api/projects.
     create: isAdmin,
-    read: ownerOnly,
+    read: selfOrAdminRead,
     update: isAdmin,
     delete: isAdmin,
   },

@@ -1,16 +1,16 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v13";
+const APP_CACHE = "ayah-studio-v14";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
+const MAX_CACHE_ENTRIES = 120;
 
 const PRECACHE_ASSETS = [
   "/brand/ayah-badge-dark-48.webp",
   "/brand/ayah-badge-dark-96.webp",
   "/brand/ayah-badge-light-48.webp",
   "/brand/ayah-badge-light-96.webp",
-  "/brand/ayah-badge-dark.png",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-512-maskable.png",
@@ -21,28 +21,21 @@ const PRECACHE_ASSETS = [
   "/fonts/AmiriQuran-Regular.woff2",
   "/fonts/Amiri-Regular.woff2",
   "/fonts/Amiri-Bold.woff2",
-  "/fonts/Amiri-Regular.ttf",
   "/fonts/ScheherazadeNew-Regular.woff2",
   "/fonts/ScheherazadeNew-SemiBold.woff2",
   "/fonts/UthmanicHafs.woff2",
 ];
 
-const CORE_SHELL_URLS = [
-  "/offline",
-  "/offline/read",
-  "/offline/mushaf",
-  "/today",
-  "/ramadan",
-  "/ramadan/khatam",
-  "/ramadan/tracker",
-  "/adhkar",
-  "/adhkar/morning",
-  "/adhkar/evening",
-  "/adhkar/after-salah",
-  "/adhkar/sleep",
-  "/adhkar/waking",
-  "/adhkar/general",
-];
+async function trimCache(cache, maxEntries = MAX_CACHE_ENTRIES) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const overflow = keys.length - maxEntries;
+    for (let i = 0; i < overflow; i++) {
+      await cache.delete(keys[i]);
+    }
+  } catch {}
+}
 
 async function cachePageWithAssets(cache, url) {
   try {
@@ -66,6 +59,7 @@ async function cachePageWithAssets(cache, url) {
         } catch {}
       })
     );
+    await trimCache(cache);
   } catch {}
 }
 
@@ -81,9 +75,6 @@ self.addEventListener("install", (event) => {
             }
           } catch {}
         })
-      );
-      await Promise.allSettled(
-        CORE_SHELL_URLS.map((pageUrl) => cachePageWithAssets(cache, pageUrl))
       );
     })
   );
@@ -117,7 +108,10 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
-            caches.open(APP_CACHE).then((cache) => cache.put(req, clone));
+            caches.open(APP_CACHE).then(async (cache) => {
+              await cache.put(req, clone);
+              await trimCache(cache);
+            });
           }
           return response;
         })
@@ -182,8 +176,11 @@ self.addEventListener("fetch", (event) => {
             url.hostname === "verses.quran.com" || url.hostname === "static.qurancdn.com"
               ? OFFLINE_ASSETS_CACHE
               : APP_CACHE;
-          caches.open(targetCache).then((cache) => {
-            cache.put(req, cloned);
+          caches.open(targetCache).then(async (cache) => {
+            await cache.put(req, cloned);
+            if (targetCache === APP_CACHE) {
+              await trimCache(cache);
+            }
           });
           return response;
         })

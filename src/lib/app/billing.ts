@@ -89,6 +89,7 @@ async function ps<T>(path: string, init?: { method?: string; body?: unknown }): 
     headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, "Content-Type": "application/json" },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   const text = await res.text();
   const json = (() => { try { return JSON.parse(text); } catch { return {}; } })() as { status?: boolean; message?: string; data?: T };
@@ -139,6 +140,7 @@ async function fw<T>(path: string, body: unknown): Promise<T> {
     },
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   const text = await res.text();
   const json = (() => { try { return JSON.parse(text); } catch { return {}; } })() as T & { message?: string };
@@ -151,6 +153,7 @@ async function fwGet<T>(path: string): Promise<T> {
     method: "GET",
     headers: { Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   const text = await res.text();
   const json = (() => { try { return JSON.parse(text); } catch { return {}; } })() as T & { message?: string };

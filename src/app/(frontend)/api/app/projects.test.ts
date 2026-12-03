@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { POST as projectsPost } from "./projects/route";
+import { POST as duplicatePost } from "./projects/[id]/duplicate/route";
 import { getAccount } from "@/lib/app/billing";
 import { currentUser } from "@/lib/app/session";
 
@@ -44,7 +45,7 @@ const mockPayload = {
     }
     return { id, ...data };
   }),
-  findByID: vi.fn(async ({ collection, id }: any) => {
+  findByID: vi.fn(async ({ collection, id }: any): Promise<any> => {
     if (collection === "projects") {
       return { id, name: "Test", surah: 2, fromAyah: 1, toAyah: 5, layers: {}, translations: {}, style: {}, ratio: "9:16" };
     }
@@ -186,5 +187,47 @@ describe("projects route - monthly creation limits (free users)", () => {
       headers: { ...JSON_HEADERS, "x-user-id": "1" },
     }));
     expect(r.status).toBe(403);
+  });
+
+  it("duplicate route accepts numeric/nanoid IDs for owner and denies foreign project access", async () => {
+    proAccount();
+    mockPayload.findByID.mockResolvedValueOnce({
+      id: 42,
+      owner: 1,
+      name: "Owned Project",
+      surah: 2,
+      fromAyah: 1,
+      toAyah: 5,
+      layers: {},
+      translations: {},
+      style: {},
+      ratio: "9:16",
+    });
+
+    const okDup = await duplicatePost(
+      new Request("http://localhost/api/app/projects/42/duplicate", {
+        method: "POST",
+        headers: JSON_HEADERS,
+      }),
+      { params: Promise.resolve({ id: "42" }) }
+    );
+    expect(okDup.status).toBe(201);
+
+    mockPayload.findByID.mockResolvedValueOnce({
+      id: "proj_other",
+      owner: 999,
+      name: "Other User Project",
+      surah: 2,
+      fromAyah: 1,
+      toAyah: 5,
+    });
+    const deniedDup = await duplicatePost(
+      new Request("http://localhost/api/app/projects/proj_other/duplicate", {
+        method: "POST",
+        headers: JSON_HEADERS,
+      }),
+      { params: Promise.resolve({ id: "proj_other" }) }
+    );
+    expect(deniedDup.status).toBe(404);
   });
 });

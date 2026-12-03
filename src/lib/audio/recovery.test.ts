@@ -1,0 +1,120 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import {
+  pickResumeTime,
+  shouldIgnoreZeroTimeUpdate,
+  saveReaderAudioProgress,
+  loadReaderAudioProgress,
+  READER_AUDIO_PROGRESS_KEY,
+} from "./recovery";
+
+describe("audio recovery helpers", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+
+  describe("pickResumeTime", () => {
+    it("prefers explicit positive pendingSeek over audioCurrentTime and savedTime", () => {
+      expect(pickResumeTime(0, 42.5, 95.2)).toBe(95.2);
+      expect(pickResumeTime(10, 42.5, 95.2)).toBe(95.2);
+    });
+
+    it("falls back to savedTime when audioCurrentTime resets to 0 after disconnect or reload", () => {
+      expect(pickResumeTime(0, 128.4, null)).toBe(128.4);
+      expect(pickResumeTime(Number.NaN, 64.1, 0)).toBe(64.1);
+    });
+
+    it("takes the higher of audioCurrentTime and savedTime when both are positive", () => {
+      expect(pickResumeTime(150.7, 120.0, null)).toBe(150.7);
+      expect(pickResumeTime(12.0, 120.0, null)).toBe(120.0);
+    });
+  });
+
+  describe("shouldIgnoreZeroTimeUpdate", () => {
+    it("ignores transient zero updates while pendingSeek, reload, error, or offline is active", () => {
+      expect(
+        shouldIgnoreZeroTimeUpdate(0, 80, {
+          pendingSeek: 80,
+          needsReload: false,
+          hasError: false,
+          isOffline: false,
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldIgnoreZeroTimeUpdate(0, 80, {
+          pendingSeek: null,
+          needsReload: true,
+          hasError: false,
+          isOffline: false,
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldIgnoreZeroTimeUpdate(0.1, 45, {
+          pendingSeek: null,
+          needsReload: false,
+          hasError: false,
+          isOffline: true,
+        }),
+      ).toBe(true);
+    });
+
+    it("allows normal zero updates when nothing was saved or playback is genuinely at start", () => {
+      expect(
+        shouldIgnoreZeroTimeUpdate(0, 0, {
+          pendingSeek: null,
+          needsReload: false,
+          hasError: false,
+          isOffline: true,
+        }),
+      ).toBe(false);
+
+      expect(
+        shouldIgnoreZeroTimeUpdate(32.5, 30, {
+          pendingSeek: null,
+          needsReload: false,
+          hasError: false,
+          isOffline: false,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe("reader audio progress persistence", () => {
+    it("persists and restores ayah, timestamp, and continuous scope per surah", () => {
+      saveReaderAudioProgress(2, 255, 14.37, "continuous");
+      const restored = loadReaderAudioProgress(2, 286);
+      expect(restored).toEqual({
+        ayah: 255,
+        time: 14.4,
+        scope: "continuous",
+      });
+    });
+
+    it("clamps restored ayah to surah verse count and rejects invalid surahs", () => {
+      saveReaderAudioProgress(1, 50, 3.2, "single");
+      expect(loadReaderAudioProgress(1, 7)).toEqual({
+        ayah: 7,
+        time: 3.2,
+        scope: "single",
+      });
+      expect(loadReaderAudioProgress(999)).toBeNull();
+    });
+
+    it("caps stored surah entries at 20", () => {
+      for (let s = 1; s <= 25; s++) {
+        saveReaderAudioProgress(s, 2, 5, "continuous");
+      }
+      const raw = localStorage.getItem(READER_AUDIO_PROGRESS_KEY);
+      expect(raw).toBeTruthy();
+      expect(Object.keys(JSON.parse(raw!)).length).toBeLessThanOrEqual(20);
+    });
+  });
+});

@@ -48,4 +48,20 @@ describe("rateLimit", () => {
     expect(r.ok).toBe(false);
     expect(r.retryAfter).toBeGreaterThan(0);
   });
+
+  it("defaults to fail-closed in production when opts.failClosed is omitted", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const r = await rateLimit("test:key:prod-default", 5, 10_000);
+    expect(r.ok).toBe(false);
+    expect(r.retryAfter).toBeGreaterThan(0);
+  });
+
+  it("evicts oldest entries when memory store exceeds 5000 keys", async () => {
+    for (let i = 0; i < 5005; i++) {
+      await rateLimit(`test:evict:${i}`, 1, 60_000);
+    }
+    // Oldest keys (test:evict:0) were evicted, so repeating one succeeds as a fresh entry
+    const evictedRetry = await rateLimit("test:evict:0", 1, 60_000);
+    expect(evictedRetry.ok).toBe(true);
+  });
 });

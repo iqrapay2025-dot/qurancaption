@@ -12,6 +12,8 @@ import {
 import { getPayloadClient } from "@/lib/payload";
 import { getRamadanState } from "@/lib/ramadan/dates";
 
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return new Response("Unauthorized", { status: 401 });

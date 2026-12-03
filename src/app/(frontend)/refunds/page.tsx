@@ -4,7 +4,6 @@ import { SITE } from "@/lib/site"
 
 export const metadata: Metadata = { title: "Refund policy", description: "Refunds and cancellations for Aayah Studio Pro.", alternates: { canonical: "/refunds" } }
 
-// TODO(owner): confirm the refund window below before publishing.
 const REFUND_WINDOW_DAYS = 7
 
 export default function Refunds() {

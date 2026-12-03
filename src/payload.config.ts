@@ -74,7 +74,7 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || process.env.POSTGRES_URL,
-      max: process.env.NODE_ENV === 'production' ? 4 : 10,
+      max: Number(process.env.PG_POOL_MAX) || 10,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 5000,
     },

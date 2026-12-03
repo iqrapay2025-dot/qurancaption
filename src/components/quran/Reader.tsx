@@ -390,7 +390,7 @@ export function Reader({ chapter, initialVerses }: Props) {
                 if (playingAyah !== null && playerRef.current?.getPlaybackScope() === "continuous") {
                   playerRef.current?.stop();
                 } else {
-                  playerRef.current?.playEntireSurah(1);
+                  playerRef.current?.playEntireSurah();
                 }
               }}
               className={`inline-flex items-center gap-1.5 rounded-sm border px-3.5 py-1.5 text-xs font-semibold transition-colors ${

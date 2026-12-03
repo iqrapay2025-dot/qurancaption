@@ -10,6 +10,10 @@ import { siteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 
+export function generateStaticParams() {
+  return Array.from({ length: 114 }, (_, i) => ({ surah: String(i + 1) }));
+}
+
 type Props = {
   params: Promise<{ surah: string }>;
 };

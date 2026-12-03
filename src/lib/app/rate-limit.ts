@@ -42,6 +42,12 @@ function pruneMemory(now: number) {
   for (const [k, v] of memory) {
     if (v.reset < now) memory.delete(k);
   }
+  // If still at/above cap after expiring old windows, evict oldest entries (FIFO/LRU bound).
+  while (memory.size >= MEMORY_MAX_ENTRIES) {
+    const oldest = memory.keys().next().value;
+    if (!oldest) break;
+    memory.delete(oldest);
+  }
 }
 
 function memoryLimit(key: string, limit: number, windowMs: number): RateLimitResult {
@@ -49,6 +55,7 @@ function memoryLimit(key: string, limit: number, windowMs: number): RateLimitRes
   pruneMemory(now);
   const rec = memory.get(key);
   if (!rec || rec.reset < now) {
+    if (rec) memory.delete(key);
     memory.set(key, { count: 1, reset: now + windowMs });
     return { ok: true, retryAfter: 0 };
   }
@@ -56,6 +63,9 @@ function memoryLimit(key: string, limit: number, windowMs: number): RateLimitRes
     return { ok: false, retryAfter: Math.max(1, Math.ceil((rec.reset - now) / 1000)) };
   }
   rec.count++;
+  // Refresh insertion order for LRU eviction.
+  memory.delete(key);
+  memory.set(key, rec);
   return { ok: true, retryAfter: 0 };
 }
 
@@ -64,8 +74,8 @@ function memoryLimit(key: string, limit: number, windowMs: number): RateLimitRes
  * Returns { ok, retryAfter } (retryAfter in seconds).
  *
  * Always async, so callers must await it.
- * failClosed: in production, block the request if Redis is missing or fails
- * (use for auth routes). Otherwise it falls back to the in-memory limiter.
+ * failClosed: defaults to true in production when not explicitly set to false, blocking
+ * requests if Redis is missing or errors instead of silently degrading per-instance.
  */
 export async function rateLimit(
   key: string,
@@ -74,6 +84,7 @@ export async function rateLimit(
   opts: { failClosed?: boolean } = {},
 ): Promise<RateLimitResult> {
   const isProd = process.env.NODE_ENV === "production";
+  const failClosed = opts.failClosed ?? isProd;
   const limiter = getLimiter(limit, windowMs);
 
   if (limiter) {
@@ -86,13 +97,13 @@ export async function rateLimit(
       };
     } catch (e) {
       warnOnce(`Redis error: ${e instanceof Error ? e.message : String(e)}`);
-      if (opts.failClosed && isProd) return { ok: false, retryAfter: 60 };
+      if (failClosed && isProd) return { ok: false, retryAfter: 60 };
       return memoryLimit(key, limit, windowMs);
     }
   }
 
   // No Redis configured
   warnOnce("UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not set, using in-memory limiter.");
-  if (opts.failClosed && isProd) return { ok: false, retryAfter: 60 };
+  if (failClosed && isProd) return { ok: false, retryAfter: 60 };
   return memoryLimit(key, limit, windowMs);
 }

@@ -1,16 +1,15 @@
 import React from "react"
 import type { Metadata, Viewport } from "next"
 import Script from "next/script"
-import { Analytics } from "@vercel/analytics/next"
-import { SpeedInsights } from "@vercel/speed-insights/next"
 import { BodyCustomCode, renderHeadCustomCode } from "@/lib/make-custom-code"
 import {
   makeSiteSettings,
   sanitizeHtmlAttribute,
 } from "@/lib/make-site-settings"
-import { SITE, siteUrl } from "@/lib/site"
+import { siteUrl } from "@/lib/site"
 import { BRAND_NAME, BRAND_DESCRIPTION, SEO_TITLE } from "@/lib/brand"
 import "./styles.css"
+import AnalyticsGate from "@/components/AnalyticsGate"
 import CookieConsent from "@/components/CookieConsent"
 import CookieSettingsBar from "@/components/CookieSettingsBar"
 import SplashLoader from "@/components/SplashLoader"
@@ -42,7 +41,6 @@ export const metadata: Metadata = {
     "Quran translation",
     "tilawah",
   ],
-  alternates: { canonical: "/" },
   robots:
     process.env.ALLOW_INDEXING === "true"
       ? undefined
@@ -108,8 +106,6 @@ export default function RootLayout({
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1329" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="preload"
           href="/fonts/Figtree-Regular.woff2"
@@ -131,25 +127,10 @@ export default function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Amiri+Quran&family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap"
-        />
         <link rel="manifest" href="/site.webmanifest" />
       </head>
       <body className="min-h-screen antialiased">
-        {/* Google tag (gtag.js / GTM-KPB88WMD) */}
-        <Script
-          id="gtm-src"
-          strategy="afterInteractive"
-          src="https://www.googletagmanager.com/gtm.js?id=GTM-KPB88WMD"
-        />
-        <Script id="gtm-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`}
-        </Script>
-        <Script id="qcs-theme-init" strategy="afterInteractive">
+        <Script id="qcs-theme-init" strategy="beforeInteractive">
           {`(function(){try{var d=document.documentElement;var t=localStorage.getItem("qcs-theme");var isDark=t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){d.classList.add("dark");}else{d.classList.remove("dark");}if(sessionStorage.getItem("qcs-splash"))d.dataset.splash="seen";var lm=localStorage.getItem("qcs-lite-mode");var conn=navigator.connection;var mem=navigator.deviceMemory;if(lm==="on"||(lm!=="off"&&((conn&&(conn.saveData||conn.effectiveType==="2g"||conn.effectiveType==="slow-2g"))||(typeof mem==="number"&&mem<=2))))d.classList.add("lite-mode")}catch(e){}})()`}
         </Script>
         {process.env.NODE_ENV === "production" && (
@@ -185,8 +166,7 @@ gtag('js', new Date());`}
         <BodyCustomCode html={customScripts?.bodyEnd} />
         <CookieSettingsBar />
         <CookieConsent />
-        <Analytics />
-        <SpeedInsights />
+        <AnalyticsGate />
       </body>
     </html>
   )

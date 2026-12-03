@@ -41,6 +41,7 @@ export async function sendMail(
           ...(opts?.replyTo ? { replyTo: { email: opts.replyTo } } : {}),
         }),
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) return true;
       const text = await res.text();
@@ -67,6 +68,7 @@ export async function sendMail(
           ...(opts?.replyTo ? { reply_to: opts.replyTo } : {}),
         }),
         cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) return true;
       const text = await res.text();

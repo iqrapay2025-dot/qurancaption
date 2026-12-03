@@ -3,9 +3,14 @@ import { getPayloadClient } from "@/lib/payload";
 import { siteUrl } from "@/lib/site";
 import { currentUser } from "@/lib/app/session";
 import { isEmailVerified } from "@/lib/app/accountInfo";
+import { clientIp, rateLimited } from "@/lib/app/http";
+import { rateLimit } from "@/lib/app/rate-limit";
 
 // Email verification link: GET /api/verify?token=...
 export async function GET(req: Request) {
+  const rl = await rateLimit(`app:verify:${clientIp(req)}`, 30, 15 * 60 * 1000, { failClosed: true });
+  if (!rl.ok) return rateLimited(rl.retryAfter);
+
   const { searchParams } = new URL(req.url);
   const token = searchParams.get("token");
 

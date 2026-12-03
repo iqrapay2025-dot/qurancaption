@@ -1,12 +1,16 @@
-import { csrf, deny } from "@/lib/app/http";
+import { clientIp, csrf, deny, fail, ok, rateLimited, readJson } from "@/lib/app/http";
 import { getAccount } from "@/lib/app/billing";
 import { FREE_LIMITS, FREE_MONTHLY_PROJECT_CREATIONS, monthKey } from "@/lib/app/plans";
+import { rateLimit } from "@/lib/app/rate-limit";
 import { getPayloadClient } from "@/lib/payload";
-import { fail, ok, readJson } from "@/lib/app/http";
 import { currentUser } from "@/lib/app/session";
 import { parseProject, totalVerses } from "@/lib/app/validate";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const ip = clientIp(req);
+  const rl = await rateLimit(`app:projects:list:${ip}`, 120, 60 * 1000, { failClosed: false });
+  if (!rl.ok) return rateLimited(rl.retryAfter);
+
   const user = await currentUser().catch(() => null);
   if (!user) return fail("Sign in to see your projects.", 401);
   const payload = await getPayloadClient();
@@ -23,6 +27,9 @@ export async function POST(req: Request) {
   const user = await currentUser().catch(() => null);
   if (!user) return fail("Sign in to save projects.", 401);
   if (!user.emailVerified) return fail("Please verify your email address before saving projects.", 403);
+
+  const rl = await rateLimit(`app:projects:write:${String(user.id)}`, 100, 60 * 1000, { failClosed: false });
+  if (!rl.ok) return rateLimited(rl.retryAfter);
   const parsed = parseProject(await readJson(req));
   if (!parsed.ok) return fail(parsed.error);
   const payload = await getPayloadClient();
@@ -47,7 +54,13 @@ export async function POST(req: Request) {
       return deny("monthly_project_limit", `You've created ${createdThisMonth} projects this month (limit ${FREE_MONTHLY_PROJECT_CREATIONS}). Deleting and recreating does not reset this count. It resets on the 1st of next month (UTC).`);
   }
   try {
-    const doc = await payload.create({ collection: "projects", user, overrideAccess: false, depth: 0, data: parsed.data as never });
+    // Ownership and quota limits are strictly verified above; assign owner server-side.
+    const doc = await payload.create({
+      collection: "projects",
+      overrideAccess: true,
+      depth: 0,
+      data: { ...(parsed.data as Record<string, unknown>), owner: user.id } as never,
+    });
     // Increment the monthly project-creation counter (free users only).
     if (acc.plan !== "pro") {
       const month = monthKey();

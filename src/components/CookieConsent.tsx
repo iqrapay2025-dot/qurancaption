@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 const COOKIE_KEY = "cookie_consent_choice";
 const RESET_EVENT = "cookie-consent:reset";
+const CONSENT_CHANGE_EVENT = "cookie-consent:changed";
 
 export function useCookieConsent() {
   const [consent, setConsent] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function useCookieConsent() {
       // ignore
     }
     setConsent("accepted");
+    window.dispatchEvent(new CustomEvent(CONSENT_CHANGE_EVENT, { detail: "accepted" }));
   };
 
   const decline = () => {
@@ -55,6 +57,7 @@ export function useCookieConsent() {
       // ignore
     }
     setConsent("declined");
+    window.dispatchEvent(new CustomEvent(CONSENT_CHANGE_EVENT, { detail: "declined" }));
   };
 
   const hasAnalyticsConsent = () => consent === "accepted";

@@ -45,29 +45,49 @@ async function handleUnsubscribe(req: Request) {
 
   try {
     const payload = await getPayloadClient();
+    const syncEmailSubs = async (email: string) => {
+      if (!email) return;
+      const subs = await payload.find({
+        collection: "newsletter-subscribers" as any,
+        where: { email: { equals: email } },
+        limit: 10,
+        depth: 0,
+        overrideAccess: true,
+      });
+      for (const sub of subs.docs ?? []) {
+        await payload.update({
+          collection: "newsletter-subscribers" as any,
+          id: (sub as { id: string | number }).id,
+          data: { ramadanDailyEnabled: false } as any,
+          overrideAccess: true,
+        });
+      }
+    };
+
     if (target.startsWith("u:")) {
       const uid = target.slice(2);
-      await payload.update({
+      const updatedUser = await payload.update({
         collection: "users",
         id: uid,
         data: { ramadanDailyEnabled: false } as any,
         overrideAccess: true,
       });
+      await syncEmailSubs(normalizeNewsletterEmail((updatedUser as { email?: unknown })?.email));
     } else if (target.startsWith("s:")) {
       const email = normalizeNewsletterEmail(target.slice(2));
       if (email) {
-        const subs = await payload.find({
-          collection: "newsletter-subscribers" as any,
+        await syncEmailSubs(email);
+        const users = await payload.find({
+          collection: "users",
           where: { email: { equals: email } },
-          limit: 10,
+          limit: 5,
           depth: 0,
           overrideAccess: true,
         });
-        for (const sub of subs.docs ?? []) {
-          const rec = sub as { id: string | number };
+        for (const u of users.docs ?? []) {
           await payload.update({
-            collection: "newsletter-subscribers" as any,
-            id: rec.id,
+            collection: "users",
+            id: (u as { id: string | number }).id,
             data: { ramadanDailyEnabled: false } as any,
             overrideAccess: true,
           });

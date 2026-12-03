@@ -18,9 +18,20 @@ export function flutterwaveCountryInfo(country: string | null | undefined): Flut
 
 export function flutterwavePlanIdForCurrency(currency: string): string {
   const c = String(currency).toUpperCase();
-  if (c === "NGN") return process.env.FLUTTERWAVE_PLAN_ID_NGN || "247191";
-  if (c === "GHS") return process.env.FLUTTERWAVE_PLAN_ID_GHS || "247192";
-  return process.env.FLUTTERWAVE_PLAN_ID_USD || process.env.FLUTTERWAVE_PLAN_ID || "247120";
+  const isProd = process.env.NODE_ENV === "production";
+  if (c === "NGN") {
+    const id = process.env.FLUTTERWAVE_PLAN_ID_NGN?.trim();
+    if (!id && isProd) throw new Error("FLUTTERWAVE_PLAN_ID_NGN is not configured in production");
+    return id || "247191";
+  }
+  if (c === "GHS") {
+    const id = process.env.FLUTTERWAVE_PLAN_ID_GHS?.trim();
+    if (!id && isProd) throw new Error("FLUTTERWAVE_PLAN_ID_GHS is not configured in production");
+    return id || "247192";
+  }
+  const usdId = process.env.FLUTTERWAVE_PLAN_ID_USD?.trim() || process.env.FLUTTERWAVE_PLAN_ID?.trim();
+  if (!usdId && isProd) throw new Error("FLUTTERWAVE_PLAN_ID_USD is not configured in production");
+  return usdId || "247120";
 }
 
 export type FlutterwavePlan = {

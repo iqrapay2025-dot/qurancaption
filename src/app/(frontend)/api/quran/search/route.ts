@@ -48,7 +48,7 @@ export const GET = async (req: Request) => {
   }
 
   try {
-    return respond(() => searchQuran(searchQuery ?? "", translation ?? undefined, limit ?? 25));
+    return respond(() => searchQuran(searchQuery ?? "", translation ?? undefined, limit ?? 25), true);
   } catch (e: unknown) {
     return errorResponse(e);
   }

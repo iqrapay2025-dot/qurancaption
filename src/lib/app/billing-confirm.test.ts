@@ -10,15 +10,19 @@ import {
 } from "./billing";
 import { PRO_PRICE_NGN, PRO_PRICE_NGN_KOBO } from "./plans";
 
-vi.mock("./billing", () => ({
-  findUserId: vi.fn(),
-  flutterwaveVerify: vi.fn(),
-  flutterwaveVerifyByReference: vi.fn(),
-  grantProPeriod: vi.fn(),
-  parseFlutterwaveTxRef: vi.fn(),
-  paystackVerify: vi.fn(),
-  PAYSTACK_MANUAL_KIND: "manual_monthly",
-}));
+vi.mock("./billing", async () => {
+  const actual = await vi.importActual<typeof import("./billing")>("./billing");
+  return {
+    findUserId: vi.fn(),
+    flutterwaveVerify: vi.fn(),
+    flutterwaveVerifyByReference: vi.fn(),
+    flutterwaveValidateTransaction: actual.flutterwaveValidateTransaction,
+    grantProPeriod: vi.fn(),
+    parseFlutterwaveTxRef: vi.fn(),
+    paystackVerify: vi.fn(),
+    PAYSTACK_MANUAL_KIND: "manual_monthly",
+  };
+});
 
 vi.mock("./rate-limit", () => ({
   rateLimit: vi.fn().mockResolvedValue({ ok: true, retryAfter: 0 }),

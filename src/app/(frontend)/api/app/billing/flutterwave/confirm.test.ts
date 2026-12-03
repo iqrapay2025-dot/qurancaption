@@ -315,4 +315,16 @@ describe("reference format validation", () => {
     }));
     expect(res.status).toBe(400);
   });
+
+  it("rejects unsupported currency such as EUR with 400", async () => {
+    fetchMock.mockResolvedValueOnce(
+      verify({
+        currency: "EUR",
+        amount: 6,
+        meta: { userId: "u1", currency: "EUR", amount: 6, plan: "247120" },
+      })
+    );
+    const res = await post("foo_123");
+    expect(res.status).toBe(400);
+  });
 });

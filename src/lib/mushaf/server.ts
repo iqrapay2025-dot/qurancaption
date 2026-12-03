@@ -126,10 +126,12 @@ export async function fetchMushafPage(pageNumber: number): Promise<MushafPageDat
         fetch(url, {
           headers: { Accept: "application/json" },
           next: { revalidate: 86400 * 30 },
+          signal: AbortSignal.timeout(10_000),
         }),
         fetch(tajweedUrl, {
           headers: { Accept: "application/json" },
           next: { revalidate: 86400 * 30 },
+          signal: AbortSignal.timeout(10_000),
         }).catch(() => null),
       ]);
       if (res.ok) {

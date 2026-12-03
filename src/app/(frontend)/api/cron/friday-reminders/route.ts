@@ -16,6 +16,8 @@ import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
 import { getVerses } from "@/lib/quran/server";
 import { SURAH_NAMES_SIMPLE } from "@/lib/quran/reader";
 
+export const maxDuration = 60;
+
 async function loadFeaturedAyah(now: Date): Promise<{
   surah: number;
   ayah: number;

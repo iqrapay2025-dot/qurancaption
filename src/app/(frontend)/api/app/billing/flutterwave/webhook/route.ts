@@ -2,7 +2,7 @@ import "server-only";
 
 import { fail, ok, rateLimited } from "@/lib/app/http";
 import { rateLimit } from "@/lib/app/rate-limit";
-import { safeEqual } from "@/lib/app/billing";
+import { safeEqual, claimEvent, releaseEvent, setBilling } from "@/lib/app/billing";
 import { findUserId, flutterwaveVerify, flutterwaveVerifyByReference, flutterwaveExtractOwner, flutterwaveValidateTransaction, parseFlutterwaveTxRef, recordBillingEvent, grantProPeriod } from "@/lib/app/billing";
 
 // One-time Pro upgrade from a Flutterwave `charge.completed` webhook.
@@ -29,12 +29,50 @@ export async function POST(req: Request) {
   }
 
   const type = String(event.event ?? "").toLowerCase();
-  const data = event.data ?? {};
-  const ref = String((data as Record<string, unknown>).tx_ref ?? "");
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const ref = String(data.tx_ref ?? data.reference ?? "");
+
+  if (type === "charge.refunded" || type === "refund.completed" || type === "chargeback") {
+    const eventKey = `flutterwave:${type}:${String(data.id ?? ref ?? "none")}`;
+    const txId = String(data.id ?? data.TransactionId ?? "");
+    const metaObj = typeof data.meta === "object" && data.meta ? (data.meta as Record<string, unknown>) : {};
+    const custObj = typeof data.customer === "object" && data.customer ? (data.customer as Record<string, unknown>) : {};
+    const ownerId =
+      String(metaObj.userId ?? "") ||
+      parseFlutterwaveTxRef(ref) ||
+      null;
+    const uid = await findUserId({
+      userId: ownerId,
+      email: typeof custObj.email === "string" ? custObj.email : null,
+    });
+    if (uid && (await claimEvent(eventKey, `flutterwave.${type}`))) {
+      try {
+        await setBilling(uid, {
+          billingStatus: "canceled",
+          cancelAtPeriodEnd: true,
+          proUntil: new Date().toISOString(),
+        });
+        console.warn("[billing] flutterwave webhook revoked Pro on", type, "for user", uid);
+      } catch (e) {
+        await releaseEvent(eventKey);
+        throw e;
+      }
+    } else if (!uid && txId) {
+      await recordBillingEvent({
+        eventId: eventKey,
+        type: type,
+        reference: ref,
+        user: null,
+        outcome: "ignored",
+        reason: "no matching user for refund/chargeback",
+      });
+    }
+    return ok();
+  }
 
   if (type !== "charge.completed") {
     await recordBillingEvent({
-      eventId: String((data as Record<string, unknown>).id ?? "unknown:" + ref),
+      eventId: String(data.id ?? "unknown:" + ref),
       type: "charge.completed",
       reference: ref,
       user: null,

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/site";
+import { ADHKAR_CATEGORIES } from "@/lib/adhkar/types";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseRoutes = [
@@ -8,7 +9,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/ramadan", priority: 0.8 },
     { path: "/ramadan/khatam", priority: 0.7 },
     { path: "/ramadan/tracker", priority: 0.7 },
-    { path: "/adhkar/ramadan", priority: 0.7 },
+    { path: "/adhkar", priority: 0.8 },
+    ...ADHKAR_CATEGORIES.map((cat) => ({
+      path: `/adhkar/${cat.slug}`,
+      priority: 0.7,
+    })),
+    { path: "/planner", priority: 0.7 },
+    { path: "/mushaf", priority: 0.8 },
+    { path: "/offline", priority: 0.6 },
+    { path: "/offline/read", priority: 0.5 },
+    { path: "/offline/mushaf", priority: 0.5 },
     { path: "/blog", priority: 0.7 },
     { path: "/quran", priority: 0.8 },
     { path: "/listen", priority: 0.8 },
@@ -33,6 +43,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
   }));
 
+  const mushafEntries: MetadataRoute.Sitemap = Array.from({ length: 604 }, (_, i) => ({
+    url: `${SITE.url}/mushaf/${i + 1}`,
+    changeFrequency: "monthly",
+    priority: 0.5,
+  }));
+
   const curatedAyahs = [
     "/ayah/1/1",
     "/ayah/2/255",
@@ -48,5 +64,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.5,
   }));
 
-  return [...staticEntries, ...surahEntries, ...ayahEntries];
+  return [...staticEntries, ...surahEntries, ...mushafEntries, ...ayahEntries];
 }

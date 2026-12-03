@@ -45,6 +45,9 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://ayahstudio.com/_next/static/chunks/main.js", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/_next/static/css/styles.css", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/brand/ayah-badge-dark.png", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/brand/ayah-badge-dark-48.webp", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/images/redesign/hero-studio.webp", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/images/redesign/ramadan-lantern.avif", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/icon-192.png", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/apple-touch-icon.png", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/offline", method: "GET" })).toBe(true);

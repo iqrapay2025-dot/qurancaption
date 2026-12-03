@@ -46,10 +46,11 @@ function shouldCache(request) {
   if (
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/brand/") ||
+    pathname.startsWith("/images/") ||
     pathname.startsWith("/fonts/") ||
     pathname.startsWith("/icon-") ||
     pathname === "/apple-touch-icon.png" ||
-    /\.(woff|woff2|ttf|otf|png|jpg|jpeg|svg|ico)$/i.test(pathname)
+    /\.(woff|woff2|ttf|otf|png|jpg|jpeg|webp|avif|svg|ico)$/i.test(pathname)
   ) {
     return true;
   }

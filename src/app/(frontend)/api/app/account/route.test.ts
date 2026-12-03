@@ -145,6 +145,17 @@ describe("PATCH /api/app/account", () => {
     );
   });
 
+  it("blocks unverified users from enabling newsletter or reminder emails (403)", async () => {
+    (currentUser as any).mockResolvedValue({
+      id: "u1",
+      email: "a@b.com",
+      emailVerified: false,
+    });
+    const res = await PATCH(makeReq({ fridayReminderEnabled: true }));
+    expect(res.status).toBe(403);
+    expect(mockPayload.update).not.toHaveBeenCalled();
+  });
+
   it("syncs newsletter-subscribers when unsubscribing via account PATCH", async () => {
     (currentUser as any).mockResolvedValue({
       id: "u1",

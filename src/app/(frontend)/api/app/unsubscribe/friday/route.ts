@@ -2,6 +2,7 @@ import "server-only";
 
 import { getPayloadClient } from "@/lib/payload";
 import { verifyFridayUnsubscribeToken } from "@/lib/app/friday-reminder";
+import { normalizeNewsletterEmail } from "@/lib/app/blog-newsletter";
 
 function htmlPage(title: string, body: string, status = 200) {
   return new Response(
@@ -44,12 +45,30 @@ async function handleUnsubscribe(req: Request) {
 
   try {
     const payload = await getPayloadClient();
-    await payload.update({
+    const updatedUser = await payload.update({
       collection: "users",
       id: uid,
       data: { fridayReminderEnabled: false } as any,
       overrideAccess: true,
     });
+    const email = normalizeNewsletterEmail((updatedUser as { email?: unknown })?.email);
+    if (email) {
+      const subs = await payload.find({
+        collection: "newsletter-subscribers" as any,
+        where: { email: { equals: email } },
+        limit: 10,
+        depth: 0,
+        overrideAccess: true,
+      });
+      for (const sub of subs.docs ?? []) {
+        await payload.update({
+          collection: "newsletter-subscribers" as any,
+          id: (sub as { id: string | number }).id,
+          data: { fridayReminderEnabled: false } as any,
+          overrideAccess: true,
+        });
+      }
+    }
   } catch (e) {
     console.error("[unsubscribe/friday] update failed:", e instanceof Error ? e.message : e);
     return htmlPage(

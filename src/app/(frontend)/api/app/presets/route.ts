@@ -1,11 +1,14 @@
 import crypto from "node:crypto";
-import { csrf, deny, fail, ok, readJson } from "@/lib/app/http";
+import { clientIp, csrf, deny, fail, ok, rateLimited, readJson } from "@/lib/app/http";
 import { currentUser } from "@/lib/app/session";
 import { getAccount, setBilling } from "@/lib/app/billing";
 import { MAX_PRESETS } from "@/lib/app/plans";
+import { rateLimit } from "@/lib/app/rate-limit";
 import { parseProject } from "@/lib/app/validate";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const rl = await rateLimit(`app:presets:get:${clientIp(req)}`, 120, 60 * 1000, { failClosed: false });
+  if (!rl.ok) return rateLimited(rl.retryAfter);
   const user = await currentUser().catch(() => null);
   if (!user) return ok({ presets: [] });
   return ok({ presets: (await getAccount(String(user.id))).presets });
@@ -15,6 +18,8 @@ export async function POST(req: Request) {
   const bad = csrf(req); if (bad) return bad;
   const user = await currentUser().catch(() => null);
   if (!user) return fail("Log in to save presets.", 401);
+  const rl = await rateLimit(`app:presets:write:${String(user.id)}`, 30, 60 * 1000);
+  if (!rl.ok) return rateLimited(rl.retryAfter);
   const acc = await getAccount(String(user.id));
   if (acc.plan !== "pro") return deny("preset_pro", "Custom style presets are part of Pro.");
   const b = (await readJson(req)) as { name?: unknown; style?: unknown } | null;
@@ -32,6 +37,8 @@ export async function DELETE(req: Request) {
   const bad = csrf(req); if (bad) return bad;
   const user = await currentUser().catch(() => null);
   if (!user) return fail("Log in first.", 401);
+  const rl = await rateLimit(`app:presets:write:${String(user.id)}`, 30, 60 * 1000);
+  if (!rl.ok) return rateLimited(rl.retryAfter);
   const id = new URL(req.url).searchParams.get("id");
   const acc = await getAccount(String(user.id));
   const presets = acc.presets.filter((p) => p.id !== id);

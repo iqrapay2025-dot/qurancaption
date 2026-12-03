@@ -11,10 +11,12 @@ import {
   type WeeklyDigestPostItem,
 } from "@/lib/app/blog-newsletter";
 
+export const maxDuration = 60;
+
 async function collectAllDocs<T = any>(
   fetcher: (page: number) => Promise<{ docs?: T[]; hasNextPage?: boolean }>,
   deadline: number
-): Promise<T[]> {
+): Promise<{ docs: T[]; timedOut: boolean }> {
   const all: T[] = [];
   let page = 1;
   let hasNext = true;
@@ -24,7 +26,7 @@ async function collectAllDocs<T = any>(
     hasNext = Boolean(res.hasNextPage);
     page++;
   }
-  return all;
+  return { docs: all, timedOut: hasNext };
 }
 
 export async function GET(req: Request) {
@@ -82,7 +84,7 @@ export async function GET(req: Request) {
         : null,
   }));
 
-  const [guests, users] = await Promise.all([
+  const [guestsRes, usersRes] = await Promise.all([
     collectAllDocs(
       (page) =>
         payload.find({
@@ -119,11 +121,12 @@ export async function GET(req: Request) {
     ),
   ]);
 
-  const recipients = dedupeNewsletterRecipients(guests, users);
+  let timedOut = guestsRes.timedOut || usersRes.timedOut;
+  const recipients = dedupeNewsletterRecipients(guestsRes.docs, usersRes.docs);
   if (recipients.length === 0) {
     return Response.json({
       ok: true,
-      skipped: "no_subscribers",
+      skipped: timedOut ? "deadline_exceeded" : "no_subscribers",
       postsFound: pendingPosts.length,
     });
   }
@@ -134,7 +137,10 @@ export async function GET(req: Request) {
   const settingsUrl = `${baseUrl.replace(/\/$/, "")}/#/settings`;
 
   for (const r of recipients) {
-    if (Date.now() >= deadline) break;
+    if (Date.now() >= deadline) {
+      timedOut = true;
+      break;
+    }
 
     const eventKey = `blog-newsletter:${todayKey}:${r.email}`;
     if (!(await claimEvent(eventKey, "email:blog-newsletter"))) {
@@ -191,7 +197,7 @@ export async function GET(req: Request) {
     }
   }
 
-  if (failed === 0 && (sent > 0 || skipped > 0)) {
+  if (!timedOut && failed === 0 && (sent > 0 || skipped > 0)) {
     const stampedAt = new Date().toISOString();
     for (const p of pendingPosts) {
       try {
@@ -222,5 +228,6 @@ export async function GET(req: Request) {
     sent,
     skipped,
     failed,
+    ...(timedOut ? { timedOut: true } : {}),
   });
 }

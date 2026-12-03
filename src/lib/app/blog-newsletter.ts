@@ -5,11 +5,18 @@ import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { getCategoryLabel } from "@/lib/blog/utils";
 import { renderEmailSocialLinksHtml } from "./email-templates";
 
-const DEFAULT_SECRET = "aayah-studio-payload-secret-fallback-key-min-32-chars-long";
 export const CONFIRM_EXPIRY_HOURS = 48;
 
 function signingSecret(): string {
-  return process.env.CRON_SECRET || process.env.PAYLOAD_SECRET || DEFAULT_SECRET;
+  const secret =
+    process.env.UNSUBSCRIBE_SECRET?.trim() ||
+    process.env.PAYLOAD_SECRET?.trim() ||
+    process.env.CRON_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("UNSUBSCRIBE_SECRET or PAYLOAD_SECRET must be set in production");
+  }
+  return "dev-only-unsubscribe-secret-not-for-prod";
 }
 
 export function escapeHtml(s: string): string {

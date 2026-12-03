@@ -103,7 +103,7 @@ describe("API /api/quran/transcribe", () => {
     expect(data.error).toBe("FILE_TOO_LARGE");
   });
 
-  it("returns 503 MISSING_API_KEY when neither HF_TOKEN nor OPENAI_API_KEY is configured", async () => {
+  it("returns 503 SERVICE_UNAVAILABLE without leaking env var names when neither key is configured", async () => {
     delete process.env.HF_TOKEN;
     delete process.env.HUGGINGFACE_API_KEY;
     delete process.env.OPENAI_API_KEY;
@@ -120,7 +120,25 @@ describe("API /api/quran/transcribe", () => {
     const res = await POST(req);
     expect(res.status).toBe(503);
     const data = await res.json();
-    expect(data.error).toBe("MISSING_API_KEY");
-    expect(data.message).toContain("HF_TOKEN");
+    expect(data.error).toBe("SERVICE_UNAVAILABLE");
+    expect(JSON.stringify(data)).not.toContain("HF_TOKEN");
+    expect(JSON.stringify(data)).not.toContain("OPENAI_API_KEY");
+  });
+
+  it("returns 400 INVALID_AUDIO_CONTENT when magic bytes do not match audio", async () => {
+    process.env.HF_TOKEN = "hf_test_token";
+    const fd = new FormData();
+    const fakeAudio = new Blob(["<script>alert(1)</script>not audio"], { type: "audio/webm" });
+    fd.append("audio", fakeAudio, "fake.webm");
+
+    const req = new NextRequest("http://localhost:3000/api/quran/transcribe", {
+      method: "POST",
+      body: fd,
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toBe("INVALID_AUDIO_CONTENT");
   });
 });
