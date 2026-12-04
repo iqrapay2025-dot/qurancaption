@@ -3,6 +3,7 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import { Check, Loader2, Mail, Sun, X } from "lucide-react";
 import { appFetch, useSession } from "@/lib/app/client";
+import { useWeeklyScheduleTime } from "../useWeeklyScheduleTime";
 
 export const TOUR_NEWSLETTER_PROMPT_KEY = "qcs-tour-newsletter-prompt-done";
 
@@ -22,6 +23,8 @@ export function PostTourNewsletterModal({
   source?: "tour-modal" | "blog-index";
 }) {
   const session = useSession();
+  const mondayTime = useWeeklyScheduleTime("monday");
+  const fridayTime = useWeeklyScheduleTime("friday");
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
   const [blogNewsletter, setBlogNewsletter] = useState(true);
@@ -245,7 +248,7 @@ export function PostTourNewsletterModal({
                     <span>Weekly Journal &amp; Guides (Mondays)</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                    Newly published articles on Quran routines, Hifz memorization, and daily reflections every Monday at 7:00 UTC.
+                    Newly published articles on Quran routines, Hifz memorization, and daily reflections every {mondayTime}.
                   </p>
                 </div>
               </label>
@@ -263,7 +266,7 @@ export function PostTourNewsletterModal({
                     <span>Friday Jumu&apos;ah Surah Al-Kahf Reminder</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                    A gentle reminder every Friday at 7:00 UTC with quick links to Surah Al-Kahf and an Ayah of the Day.
+                    A gentle reminder every {fridayTime} with quick links to Surah Al-Kahf and an Ayah of the Day.
                   </p>
                 </div>
               </label>

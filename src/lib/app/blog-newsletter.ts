@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { getCategoryLabel } from "@/lib/blog/utils";
 import { renderEmailSocialLinksHtml } from "./email-templates";
+import { EMAIL_SCHEDULE_STATIC_TIME_LABEL } from "./schedule-time";
 
 export const CONFIRM_EXPIRY_HOURS = 48;
 
@@ -152,12 +153,12 @@ function formatSubscriptionSummary(opts: {
 
   if (blog) {
     items.push(
-      `<li style="margin: 0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at 7:00 UTC when new Quran guides are published.</li>`
+      `<li style="margin: 0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL} when new Quran guides are published.</li>`
     );
   }
   if (friday) {
     items.push(
-      `<li style="margin: 0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at 7:00 UTC with Surah Al-Kahf links and an Ayah of the Day.</li>`
+      `<li style="margin: 0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL} with Surah Al-Kahf links and an Ayah of the Day.</li>`
     );
   }
 
@@ -281,12 +282,12 @@ export function buildSubscriptionConfirmationEmail(params: {
   const items: string[] = [];
   if (params.blogNewsletter) {
     items.push(
-      `<li style="margin:0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at 7:00 UTC when new guides are published.</li>`
+      `<li style="margin:0 0 8px 0;"><strong>Weekly Journal &amp; Guides</strong> — sent Mondays at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL} when new guides are published.</li>`
     );
   }
   if (params.fridayReminder) {
     items.push(
-      `<li style="margin:0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at 7:00 UTC with Surah Al-Kahf links and an Ayah of the Day.</li>`
+      `<li style="margin:0 0 8px 0;"><strong>Jumu&apos;ah Surah Al-Kahf Reminder</strong> — sent every Friday at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL} with Surah Al-Kahf links and an Ayah of the Day.</li>`
     );
   }
 

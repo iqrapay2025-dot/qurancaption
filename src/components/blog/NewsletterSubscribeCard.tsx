@@ -3,6 +3,7 @@
 import React, { useState, type FormEvent } from "react";
 import { Mail, Check, Loader2 } from "lucide-react";
 import { appFetch, useSession, type AppUser } from "@/lib/app/client";
+import { useWeeklyScheduleTime } from "../useWeeklyScheduleTime";
 
 export function NewsletterSubscribeCard({
   source,
@@ -10,6 +11,7 @@ export function NewsletterSubscribeCard({
   source: "blog-index" | "blog-post";
 }) {
   const session = useSession();
+  const mondayTime = useWeeklyScheduleTime("monday");
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,7 +180,7 @@ export function NewsletterSubscribeCard({
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-border/60 text-xs text-muted-foreground">
-        <span>Weekly on Mondays (07:00 UTC) · One-click unsubscribe anytime.</span>
+        <span>Sent every {mondayTime} · One-click unsubscribe anytime.</span>
         {feedback && (
           <p
             role={feedback.type === "error" ? "alert" : "status"}

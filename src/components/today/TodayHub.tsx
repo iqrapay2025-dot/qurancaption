@@ -31,6 +31,7 @@ import { TourReplayButton } from "@/components/tour/TourReplayButton";
 import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
 import { REDESIGN_PHOTOS } from "@/components/illustrations/RedesignMedia";
 import { useSession, appFetch, type AppUser } from "@/lib/app/client";
+import { useWeeklyScheduleTime } from "@/components/useWeeklyScheduleTime";
 import { pickDailyKey, parseDailyKey } from "@/lib/daily-ayah";
 import { buildEditorLink } from "@/lib/editor-link";
 import { getAdhkarByCategory } from "@/lib/adhkar/data";
@@ -131,6 +132,7 @@ export function TodayHub() {
   const session = useSession();
   const [fridayBusy, setFridayBusy] = useState(false);
   const [fridayFeedback, setFridayFeedback] = useState<string | null>(null);
+  const fridayTime = useWeeklyScheduleTime("friday");
 
   const refreshState = useCallback(() => {
     const now = new Date();
@@ -411,7 +413,7 @@ export function TodayHub() {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                 <Sun size={14} aria-hidden="true" />
-                Jumu&apos;ah Mubarak · Friday Sunnah
+                It is Friday, the best day of the week · Friday Sunnah
               </div>
               <h2 className="text-lg sm:text-xl font-bold">Surah Al-Kahf &amp; Salawat</h2>
               <p className="text-xs sm:text-sm text-muted-foreground">
@@ -781,7 +783,7 @@ export function TodayHub() {
               <p className="text-xs text-muted-foreground mt-0.5">
                 {mounted && session.user
                   ? session.user.fridayReminderEnabled
-                    ? "Subscribed · Sent every Friday at 7:00 UTC."
+                    ? `Subscribed · Sent every ${fridayTime}.`
                     : "Opt in for a gentle weekly email with Surah Al-Kahf links and an Ayah of the Day."
                   : "Get a gentle weekly Friday email with Surah Al-Kahf links and an Ayah of the Day."}
               </p>

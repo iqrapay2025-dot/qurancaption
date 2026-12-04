@@ -479,7 +479,7 @@ export function PlannerSettings() {
         <button
           type="button"
           onClick={() => setShowDeleteModal(true)}
-          className="px-4 py-2 rounded-xl bg-destructive hover:bg-destructive/90 text-white text-xs font-bold transition-colors"
+          className="px-4 py-2 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-bold transition-colors cursor-pointer"
         >
           Delete My Planner Data
         </button>
@@ -502,14 +502,14 @@ export function PlannerSettings() {
               <button
                 type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="py-2.5 px-3 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold"
+                className="py-2.5 px-3 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeleteAll}
-                className="py-2.5 px-3 rounded-xl bg-destructive hover:bg-destructive/90 text-white text-xs font-bold"
+                className="py-2.5 px-3 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-bold transition-colors cursor-pointer"
               >
                 Yes, Delete
               </button>

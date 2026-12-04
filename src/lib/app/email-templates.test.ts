@@ -9,6 +9,11 @@ import {
   renderVerificationEmailHtml,
 } from "./email-templates";
 import { buildFridayReminderEmail } from "./friday-reminder";
+import {
+  buildNewsletterConfirmEmail,
+  buildSubscriptionConfirmationEmail,
+} from "./blog-newsletter";
+import { EMAIL_SCHEDULE_STATIC_TIME_LABEL } from "./schedule-time";
 
 vi.mock("server-only", () => ({}));
 
@@ -75,5 +80,42 @@ describe("email social assets and templates", () => {
       expect(friday.html).toContain(social.href);
       expect(friday.html).toContain(`/brand/social/${social.platform}-dark.png`);
     }
+  });
+
+  it("uses updated Friday greeting and timezone-aware schedule note in email templates", () => {
+    const friday = buildFridayReminderEmail({
+      name: "Aisha",
+      baseUrl: "https://example.com",
+      surah: 18,
+      ayah: 10,
+      surahName: "Al-Kahf",
+      arabic: "",
+      translation: "",
+      unsubscribeUrl: "https://example.com/api/app/unsubscribe/friday?uid=u1&token=abc",
+    });
+
+    expect(friday.subject).toBe(
+      "It is Friday, the best day of the week — Surah Al-Kahf & Your Weekly Ayah"
+    );
+    expect(friday.html).toContain("It is Friday, the best day of the week");
+    expect(friday.html).toContain("Aayah Studio · Friday Reminder");
+    expect(friday.html).not.toContain("Jumu'ah Mubarak");
+
+    const confirm = buildNewsletterConfirmEmail({
+      baseUrl: "https://example.com",
+      confirmUrl: "https://example.com/api/newsletter/confirm?t=1",
+      blogNewsletter: true,
+      fridayReminder: true,
+    });
+    expect(confirm.html).toContain(EMAIL_SCHEDULE_STATIC_TIME_LABEL);
+
+    const subscribed = buildSubscriptionConfirmationEmail({
+      baseUrl: "https://example.com",
+      blogNewsletter: true,
+      fridayReminder: true,
+      unsubscribeUrl: "https://example.com/unsub",
+      settingsUrl: "https://example.com/#/settings",
+    });
+    expect(subscribed.html).toContain(EMAIL_SCHEDULE_STATIC_TIME_LABEL);
   });
 });

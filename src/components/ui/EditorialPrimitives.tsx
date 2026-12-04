@@ -10,13 +10,13 @@ import { Pause, Play } from "lucide-react";
 export const SealBadge: React.FC<{
   children: React.ReactNode;
   size?: "sm" | "md" | "lg" | "xl";
-  tone?: "emerald" | "navy" | "muted" | "white";
+  tone?: "emerald" | "navy" | "muted" | "white" | "surface";
   className?: string;
 }> = ({ children, size = "md", tone = "emerald", className = "" }) => {
   const dims = {
     sm: "h-10 w-10",
     md: "h-12 w-12",
-    lg: "h-16 w-16",
+    lg: "h-20 w-20",
     xl: "h-24 w-24",
   }[size];
 
@@ -25,6 +25,7 @@ export const SealBadge: React.FC<{
     navy: "#14183a",
     muted: "var(--bg-secondary)",
     white: "#ffffff",
+    surface: "var(--card)",
   }[tone];
 
   const iconColor = {
@@ -32,11 +33,37 @@ export const SealBadge: React.FC<{
     navy: "text-[#4cd68a]",
     muted: "text-[var(--brand-primary)]",
     white: "text-[#14183a]",
+    surface: "text-primary",
   }[tone];
 
   return (
     <div className={`relative inline-flex shrink-0 items-center justify-center ${dims} ${className}`}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        {tone === "surface" && (
+          <>
+            <rect
+              x="16"
+              y="16"
+              width="68"
+              height="68"
+              rx="10"
+              fill="none"
+              stroke="var(--border)"
+              strokeWidth="2.5"
+            />
+            <rect
+              x="16"
+              y="16"
+              width="68"
+              height="68"
+              rx="10"
+              fill="none"
+              stroke="var(--border)"
+              strokeWidth="2.5"
+              transform="rotate(45 50 50)"
+            />
+          </>
+        )}
         <rect x="16" y="16" width="68" height="68" rx="10" fill={fillColor} />
         <rect
           x="16"
@@ -47,6 +74,17 @@ export const SealBadge: React.FC<{
           fill={fillColor}
           transform="rotate(45 50 50)"
         />
+        {tone === "surface" && (
+          <circle
+            cx="50"
+            cy="50"
+            r="26"
+            fill="none"
+            stroke="var(--primary)"
+            strokeOpacity="0.22"
+            strokeWidth="1.5"
+          />
+        )}
       </svg>
       <span className={`relative z-10 flex items-center justify-center ${iconColor}`}>{children}</span>
     </div>

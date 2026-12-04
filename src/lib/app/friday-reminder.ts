@@ -69,7 +69,7 @@ export function buildFridayReminderEmail(params: {
   const studioUrl = `${cleanBase}/#/editor?surah=${params.surah}&from=${params.ayah}&to=${params.ayah}`;
   const settingsUrl = `${cleanBase}/#/settings`;
 
-  const subject = "Jumu'ah Mubarak — Surah Al-Kahf & Your Weekly Ayah";
+  const subject = "It is Friday, the best day of the week — Surah Al-Kahf & Your Weekly Ayah";
 
   const html = `<!doctype html>
 <html lang="en">
@@ -80,8 +80,8 @@ export function buildFridayReminderEmail(params: {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
           <tr>
             <td style="background-color:#0c8a66;padding:20px 24px;color:#ffffff;">
-              <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">Aayah Studio · Jumu'ah Reminder</div>
-              <h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;">Jumu'ah Mubarak</h1>
+              <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;opacity:0.9;">Aayah Studio · Friday Reminder</div>
+              <h1 style="margin:6px 0 0;font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;">It is Friday, the best day of the week</h1>
             </td>
           </tr>
           <tr>

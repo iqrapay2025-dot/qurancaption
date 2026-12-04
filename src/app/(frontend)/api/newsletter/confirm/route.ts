@@ -5,6 +5,7 @@ import {
   normalizeNewsletterEmail,
   verifyConfirmTokenHash,
 } from "@/lib/app/blog-newsletter";
+import { EMAIL_SCHEDULE_STATIC_TIME_LABEL } from "@/lib/app/schedule-time";
 
 function htmlPage(title: string, body: string, status = 200) {
   return new Response(
@@ -99,7 +100,7 @@ export async function GET(req: Request) {
       return htmlPage(
         "Already Confirmed",
         `<h1 style="margin:0 0 12px;font-size:20px;">You&apos;re subscribed</h1>
-         <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">Your email is already confirmed for weekly Aayah Studio Journal guides every Monday at 7:00 UTC.</p>
+         <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4b5563;">Your email is already confirmed for weekly Aayah Studio Journal guides every Monday at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL}.</p>
          <p style="margin:0;font-size:14px;">
            <a href="/blog" style="color:#0c8a66;font-weight:600;text-decoration:none;">Browse Journal &amp; Guides</a>
            &nbsp;&middot;&nbsp;
@@ -153,10 +154,10 @@ export async function GET(req: Request) {
 
     const confirmedLabel =
       blogActive && fridayActive
-        ? "the Aayah Studio Weekly Journal (Mondays) and Friday Surah Al-Kahf Reminders (Fridays) at 7:00 UTC"
+        ? `the Aayah Studio Weekly Journal (Mondays) and Friday Surah Al-Kahf Reminders (Fridays) at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL}`
         : fridayActive
-          ? "weekly Friday Surah Al-Kahf Reminders at 7:00 UTC"
-          : "newly published guides from the Aayah Studio Journal, sent Mondays at 7:00 UTC";
+          ? `weekly Friday Surah Al-Kahf Reminders at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL}`
+          : `newly published guides from the Aayah Studio Journal, sent Mondays at ${EMAIL_SCHEDULE_STATIC_TIME_LABEL}`;
 
     return htmlPage(
       "Subscription Confirmed",

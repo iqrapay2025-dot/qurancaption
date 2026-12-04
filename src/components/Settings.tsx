@@ -6,6 +6,7 @@ import { appFetch, type AppUser } from "../lib/app/client";
 import { FREE_LIMITS, FREE_MONTHLY_VERSES, MONTHLY_PERIOD_DAYS, PRO_PRICE_NGN } from "../lib/app/plans";
 import AccountMenu from "./AccountMenu";
 import { Logo, ThemeToggle } from "./shared";
+import { useWeeklyScheduleTime } from "./useWeeklyScheduleTime";
 import {
   getLiteModePreference,
   setLiteModePreference,
@@ -83,6 +84,8 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
   const [blogMsg, setBlogMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [liteMode, setLiteMode] = useState<LiteModePreference>("auto");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fridayTime = useWeeklyScheduleTime("friday");
+  const mondayTime = useWeeklyScheduleTime("monday");
 
   useEffect(() => {
     setLiteMode(getLiteModePreference());
@@ -437,7 +440,7 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Every Friday (7:00 UTC) with quick links to Surah Al-Kahf and an Ayah of the Day. One-click unsubscribe anytime.
+                    Every {fridayTime} with quick links to Surah Al-Kahf and an Ayah of the Day. One-click unsubscribe anytime.
                   </p>
                   {user.emailVerified === false && (
                     <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
@@ -483,7 +486,7 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Every Monday (7:00 UTC) when new Quran guides are published. One-click unsubscribe anytime.
+                    Every {mondayTime} when new Quran guides are published. One-click unsubscribe anytime.
                   </p>
                   {user.emailVerified === false && (
                     <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">

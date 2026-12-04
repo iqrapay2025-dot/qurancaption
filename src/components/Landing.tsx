@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  Award,
   BookOpen,
   Calendar,
   CalendarCheck,
@@ -465,7 +464,7 @@ export default function Landing({
 
             {/* Diptych + Rub el Hizb Seal Badge */}
             <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-md pb-5">
+              <div className="relative mx-auto max-w-md pb-7">
                 <div className="grid grid-cols-12 gap-3 items-end">
                   <div className="col-span-7 overflow-hidden rounded-2xl border border-border shadow-xl">
                     <img
@@ -486,9 +485,13 @@ export default function Landing({
                     />
                   </div>
                 </div>
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
-                  <SealBadge size="lg" tone="emerald" className="shadow-xl ring-4 ring-background">
-                    <Award className="h-6 w-6" aria-hidden="true" />
+                <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
+                  <SealBadge
+                    size="lg"
+                    tone="surface"
+                    className="drop-shadow-[0_10px_22px_rgba(20,24,58,0.18)] dark:drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
+                  >
+                    <BookOpen className="h-7 w-7 stroke-[2]" aria-hidden="true" />
                   </SealBadge>
                 </div>
               </div>
