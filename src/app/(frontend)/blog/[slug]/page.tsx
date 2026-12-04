@@ -9,11 +9,12 @@ import { BlogRichText } from "@/components/blog/BlogRichText";
 import { NewsletterSubscribeCard } from "@/components/blog/NewsletterSubscribeCard";
 import { BlogEngagementBar } from "@/components/blog/BlogEngagementBar";
 import { BlogViewTracker } from "@/components/blog/BlogViewTracker";
+import { BlogAudioPlayer } from "@/components/blog/BlogAudioPlayer";
 import { getPublishedPostBySlug, getPublishedPostSlugs } from "@/lib/blog/posts";
 import { buildBlogShareUrl, getCategoryLabel } from "@/lib/blog/utils";
 import { siteUrl } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export async function generateStaticParams() {
   const slugs = await getPublishedPostSlugs();
@@ -119,6 +120,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               />
             </div>
           </header>
+
+          <BlogAudioPlayer
+            title={post.title}
+            excerpt={post.excerpt}
+            content={post.content}
+            readingTimeMinutes={post.readingTimeMinutes}
+          />
 
           {post.coverImage && (
             <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-muted">

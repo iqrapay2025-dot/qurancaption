@@ -2,7 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { findBySlug, getPayloadClient } from "@/lib/payload";
-import { estimateReadingTimeMinutes, sanitizeRelatedHref } from "./utils";
+import { estimateReadingTimeMinutes, isPostLive, sanitizeRelatedHref } from "./utils";
 import type { BlogCoverImage, BlogPostDetail, BlogPostSummary } from "./types";
 
 function hasDatabaseConfigured(): boolean {
@@ -98,12 +98,14 @@ async function fetchPublishedPostsRaw(cacheKey: string): Promise<BlogPostSummary
     limit: 50,
     depth: 1,
   });
-  return (res.docs ?? []).map(normalizePostSummary);
+  return (res.docs ?? [])
+    .filter((doc: any) => isPostLive(doc?.publishedAt))
+    .map(normalizePostSummary);
 }
 
 async function fetchPublishedPostBySlugRaw(slug: string): Promise<BlogPostDetail | null> {
   const doc = await findBySlug("posts" as any, slug, { depth: 2 });
-  if (!doc) return null;
+  if (!doc || !isPostLive((doc as any).publishedAt)) return null;
   return normalizePostDetail(doc);
 }
 
@@ -118,7 +120,7 @@ export async function getPublishedPosts(category?: string): Promise<BlogPostSumm
     const loader = unstable_cache(
       () => fetchPublishedPostsRaw(cacheKey),
       ["posts:list", cacheKey],
-      { tags: ["posts:list"], revalidate: 3600 }
+      { tags: ["posts:list"], revalidate: 300 }
     );
     return await loader();
   } catch (e) {
@@ -140,7 +142,7 @@ export async function getPublishedPostBySlug(slug: string): Promise<BlogPostDeta
     const loader = unstable_cache(
       () => fetchPublishedPostBySlugRaw(slug),
       ["posts:slug", slug],
-      { tags: ["posts:list", `posts:slug:${slug}`], revalidate: 3600 }
+      { tags: ["posts:list", `posts:slug:${slug}`], revalidate: 300 }
     );
     return await loader();
   } catch (e) {
@@ -162,9 +164,10 @@ export async function getPublishedPostSlugs(): Promise<string[]> {
       where: { status: { equals: "published" } },
       limit: 200,
       depth: 0,
-      select: { slug: true },
+      select: { slug: true, publishedAt: true },
     });
     return (res.docs ?? [])
+      .filter((d: any) => isPostLive(d?.publishedAt))
       .map((d: any) => (typeof d?.slug === "string" ? d.slug : null))
       .filter((s: string | null): s is string => Boolean(s));
   } catch {

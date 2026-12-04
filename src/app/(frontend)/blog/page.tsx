@@ -10,7 +10,7 @@ import { MushafRehalIllustration } from "@/components/illustrations/RedesignMedi
 import { getPublishedPosts } from "@/lib/blog/posts";
 import { siteUrl } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Journal & Guides",

@@ -996,10 +996,10 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
 
             <div className="rounded-sm border border-border bg-card p-4">
               <h3 className="font-semibold text-sm sm:text-base text-foreground">
-                Calm, distraction-free reading
+                Calm reading &amp; audio listen-along
               </h3>
               <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
-                Each post displays estimated reading time, clean section headings, and clear takeaways designed for comfortable reading on any screen.
+                Each post displays estimated reading time, clear takeaways, and a built-in Listen to Article audio player so anyone can listen hands-free at their own pace.
               </p>
             </div>
 

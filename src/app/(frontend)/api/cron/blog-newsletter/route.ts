@@ -1,9 +1,11 @@
 import "server-only";
 
 import crypto from "node:crypto";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { getPayloadClient } from "@/lib/payload";
 import { sendMail } from "@/lib/app/mail";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
+import { isPostLive } from "@/lib/blog/utils";
 import {
   buildNewsletterUnsubscribeUrl,
   buildWeeklyBlogDigestEmail,
@@ -53,12 +55,19 @@ export async function GET(req: Request) {
   const todayKey = nowDate.toISOString().slice(0, 10);
   const deadline = Date.now() + 50_000;
 
+  const nowIso = nowDate.toISOString();
   const postsRes = await payload.find({
     collection: "posts" as any,
     where: {
       and: [
         { status: { equals: "published" } },
         { newsletterSentAt: { exists: false } },
+        {
+          or: [
+            { publishedAt: { less_than_equal: nowIso } },
+            { publishedAt: { exists: false } },
+          ],
+        },
       ],
     },
     sort: "-publishedAt",
@@ -67,9 +76,24 @@ export async function GET(req: Request) {
     overrideAccess: true,
   });
 
-  const pendingPosts = (postsRes.docs ?? []).filter((p: any) => !p?.newsletterSentAt);
+  const pendingPosts = (postsRes.docs ?? []).filter(
+    (p: any) => !p?.newsletterSentAt && isPostLive(p?.publishedAt, nowDate)
+  );
   if (pendingPosts.length === 0) {
     return Response.json({ ok: true, skipped: "no_new_posts" });
+  }
+
+  try {
+    revalidateTag("posts:list", { expire: 0 });
+    revalidatePath("/blog");
+    for (const p of pendingPosts) {
+      if (p?.slug) {
+        revalidateTag(`posts:slug:${p.slug}`, { expire: 0 });
+        revalidatePath(`/blog/${p.slug}`);
+      }
+    }
+  } catch {
+    // Ignore outside Next.js request/cache context
   }
 
   const digestPosts: WeeklyDigestPostItem[] = pendingPosts.map((p: any) => ({

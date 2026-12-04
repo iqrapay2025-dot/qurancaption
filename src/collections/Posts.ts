@@ -1,4 +1,4 @@
-import type { Access, CollectionConfig } from "payload";
+import type { Access, CollectionConfig, Where } from "payload";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
   BLOG_CATEGORIES,
@@ -11,7 +11,19 @@ const isAdmin: Access = ({ req }) => req.user?.collection === "admins";
 
 const readPosts: Access = ({ req }) => {
   if (req.user?.collection === "admins") return true;
-  return { status: { equals: "published" } };
+  const nowIso = new Date().toISOString();
+  const where: Where = {
+    and: [
+      { status: { equals: "published" } },
+      {
+        or: [
+          { publishedAt: { less_than_equal: nowIso } },
+          { publishedAt: { exists: false } },
+        ],
+      },
+    ],
+  };
+  return where;
 };
 
 function safeRevalidatePost(slug?: string | null, previousSlug?: string | null) {
@@ -62,7 +74,7 @@ export const Posts: CollectionConfig = {
           index: true,
           options: [
             { label: "Draft (hidden from /blog)", value: "draft" },
-            { label: "Published (live on /blog)", value: "published" },
+            { label: "Published (or Scheduled if Published At is in the future)", value: "published" },
           ],
           admin: {
             width: "50%",
@@ -96,7 +108,12 @@ export const Posts: CollectionConfig = {
       type: "date",
       admin: {
         position: "sidebar",
-        description: "Auto-filled when first published",
+        date: {
+          pickerAppearance: "dayAndTime",
+          displayFormat: "MMM d, yyyy h:mm a",
+        },
+        description:
+          "Leave blank to publish immediately, or choose a future date & time to schedule. Scheduled posts stay hidden from /blog and the Monday newsletter until that time arrives.",
       },
     },
     {

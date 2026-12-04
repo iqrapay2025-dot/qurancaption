@@ -9,7 +9,7 @@ export async function incrementPublishedPostView(slug: string): Promise<number |
     const result = await client.query<{ view_count: number }>(
       `UPDATE posts
        SET view_count = view_count + 1
-       WHERE slug = $1 AND status = 'published'
+       WHERE slug = $1 AND status = 'published' AND (published_at IS NULL OR published_at <= NOW())
        RETURNING view_count`,
       [slug],
     );
@@ -31,7 +31,7 @@ export async function togglePublishedPostLike(
     const postResult = await client.query<{ id: number; like_count: number }>(
       `SELECT id, like_count
        FROM posts
-       WHERE slug = $1 AND status = 'published'
+       WHERE slug = $1 AND status = 'published' AND (published_at IS NULL OR published_at <= NOW())
        FOR UPDATE`,
       [slug],
     );
@@ -102,7 +102,7 @@ export async function getPublishedPostEngagement(slugs: string[]) {
     }>(
       `SELECT slug, view_count, like_count
        FROM posts
-       WHERE status = 'published' AND slug = ANY($1::varchar[])`,
+       WHERE status = 'published' AND (published_at IS NULL OR published_at <= NOW()) AND slug = ANY($1::varchar[])`,
       [slugs],
     );
     return result.rows.map((row) => ({
@@ -124,6 +124,7 @@ export async function getLikedPublishedPostSlugs(slugs: string[], clientId: stri
        FROM post_likes
        INNER JOIN posts ON posts.id = post_likes.post_id
        WHERE posts.status = 'published'
+         AND (posts.published_at IS NULL OR posts.published_at <= NOW())
          AND posts.slug = ANY($1::varchar[])
          AND post_likes.client_id = $2`,
       [slugs, clientId],

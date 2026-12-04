@@ -6,10 +6,22 @@ describe("Posts access & hooks", () => {
   const appUser = { req: { user: { collection: "users", id: "u1" } } } as any;
   const anon = { req: {} } as any;
 
-  it("allows admins to read all posts, and restricts public/app users to published only", () => {
+  it("allows admins to read all posts, and restricts public/app users to live published posts only", () => {
     expect(Posts.access?.read?.(admin)).toBe(true);
-    expect(Posts.access?.read?.(appUser)).toEqual({ status: { equals: "published" } });
-    expect(Posts.access?.read?.(anon)).toEqual({ status: { equals: "published" } });
+    for (const actor of [appUser, anon]) {
+      const filter = Posts.access?.read?.(actor) as any;
+      expect(filter).toEqual({
+        and: [
+          { status: { equals: "published" } },
+          {
+            or: [
+              { publishedAt: { less_than_equal: expect.any(String) } },
+              { publishedAt: { exists: false } },
+            ],
+          },
+        ],
+      });
+    }
   });
 
   it("restricts create, update, and delete exclusively to admins", () => {
@@ -59,5 +71,19 @@ describe("Posts access & hooks", () => {
     expect(out.slug).toBe("evening-adhkar-in-5-minutes");
     expect(typeof out.publishedAt).toBe("string");
     expect(out.readingTimeMinutes).toBe(1);
+
+    const futureDate = "2099-01-05T06:00:00.000Z";
+    const scheduledOut = await beforeValidate!({
+      data: {
+        title: "Scheduled Reflection",
+        status: "published",
+        publishedAt: futureDate,
+        content: draftInput.content,
+      },
+      operation: "create",
+      req: admin.req,
+      context: {},
+    } as any);
+    expect(scheduledOut.publishedAt).toBe(futureDate);
   });
 });

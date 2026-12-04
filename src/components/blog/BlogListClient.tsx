@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, BookOpen, Calendar, Clock, CalendarCheck } from "lucide-react";
+import { ArrowRight, BookOpen, Calendar, Clock, CalendarCheck, Headphones } from "lucide-react";
 import { BLOG_CATEGORIES, buildBlogShareUrl, getCategoryLabel } from "@/lib/blog/utils";
 import type { BlogPostSummary } from "@/lib/blog/types";
 import { BlogEngagementBar, getBlogClientId } from "./BlogEngagementBar";
@@ -208,8 +208,8 @@ export function BlogListClient({ posts, baseUrl }: { posts: BlogPostSummary[]; b
                     </div>
                   </div>
                 </div>
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-4 pb-2 pt-1 text-xs text-muted-foreground pointer-events-none">
-                  <div className="pointer-events-auto">
+                <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-4 pb-2.5 pt-1.5 text-xs text-muted-foreground pointer-events-none">
+                  <div className="pointer-events-auto flex flex-wrap items-center gap-2">
                     <BlogEngagementBar
                       slug={post.slug}
                       title={post.title}
@@ -219,6 +219,15 @@ export function BlogListClient({ posts, baseUrl }: { posts: BlogPostSummary[]; b
                       likeCount={engagement[post.slug]?.likeCount ?? post.likeCount}
                       likedByMe={engagement[post.slug]?.likedByMe ?? post.likedByMe}
                     />
+                    <Link
+                      href={`/blog/${post.slug}?listen=1#listen-player`}
+                      aria-label={`Listen to ${post.title}`}
+                      title={`Listen to ${post.title}`}
+                      className="relative z-20 shrink-0 inline-flex min-h-8 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 transition-colors"
+                    >
+                      <Headphones size={11} aria-hidden="true" />
+                      <span>Listen</span>
+                    </Link>
                   </div>
                   <span className="inline-flex items-center gap-1.5">
                     {formattedDate && (

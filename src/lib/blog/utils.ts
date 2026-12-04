@@ -111,3 +111,21 @@ export function buildBlogShareUrl(slug: string, baseUrl: string): string {
   }
   return `${origin}/blog/${encodeURIComponent(slug)}`;
 }
+
+export function isPostLive(
+  publishedAt?: string | Date | null,
+  now: Date = new Date()
+): boolean {
+  if (!publishedAt) return true;
+  const ts = publishedAt instanceof Date ? publishedAt.getTime() : Date.parse(String(publishedAt));
+  if (Number.isNaN(ts)) return true;
+  return ts <= now.getTime();
+}
+
+export function isPostScheduled(
+  status?: string | null,
+  publishedAt?: string | Date | null,
+  now: Date = new Date()
+): boolean {
+  return status === "published" && !isPostLive(publishedAt, now);
+}

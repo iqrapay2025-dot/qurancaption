@@ -7,6 +7,8 @@ import {
   sanitizeRelatedHref,
   formatEngagementCount,
   buildBlogShareUrl,
+  isPostLive,
+  isPostScheduled,
 } from "./utils";
 
 describe("blog utils", () => {
@@ -83,5 +85,20 @@ describe("blog utils", () => {
     expect(buildBlogShareUrl("a/b", "http://localhost:3001")).toBe(
       "https://aayahstudio.vercel.app/blog/a%2Fb",
     );
+  });
+
+  it("evaluates scheduled vs live publication dates accurately", () => {
+    const now = new Date("2026-12-07T07:00:00.000Z");
+
+    expect(isPostLive(null, now)).toBe(true);
+    expect(isPostLive(undefined, now)).toBe(true);
+    expect(isPostLive("not-a-date", now)).toBe(true);
+    expect(isPostLive("2026-12-07T06:00:00.000Z", now)).toBe(true);
+    expect(isPostLive("2026-12-07T07:00:00.000Z", now)).toBe(true);
+    expect(isPostLive("2026-12-07T08:00:00.000Z", now)).toBe(false);
+
+    expect(isPostScheduled("draft", "2026-12-14T06:00:00.000Z", now)).toBe(false);
+    expect(isPostScheduled("published", "2026-12-06T06:00:00.000Z", now)).toBe(false);
+    expect(isPostScheduled("published", "2026-12-14T06:00:00.000Z", now)).toBe(true);
   });
 });

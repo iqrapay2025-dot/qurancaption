@@ -206,6 +206,38 @@ describe("blog-newsletter delivery, deduplication & stamping", () => {
       expect.objectContaining({ collection: "posts" })
     );
   });
+
+  it("skips posts scheduled for a future publishedAt time and does not stamp them", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T07:00:00Z")); // Monday
+
+    mockFind.mockImplementation(async ({ collection }: { collection: string }) => {
+      if (collection === "posts") {
+        return {
+          docs: [
+            {
+              id: 22,
+              title: "Future Scheduled Guide",
+              slug: "future-scheduled-guide",
+              excerpt: "Not live yet.",
+              publishedAt: "2026-12-07T06:00:00.000Z",
+            },
+          ],
+          hasNextPage: false,
+        };
+      }
+      if (collection === "newsletter-subscribers") {
+        return { docs: [{ id: "s1", email: "sub@example.com" }], hasNextPage: false };
+      }
+      return { docs: [], hasNextPage: false };
+    });
+
+    const res = await GET(req("Bearer blog_cron_secret_value"));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, skipped: "no_new_posts" });
+    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
 });
 
 describe("confirm & unsubscribe tokens and routes", () => {
