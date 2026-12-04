@@ -1,5 +1,6 @@
 import { PlannerPlan, PlannerUnit, UnitRecord, PlannerProgressStats } from "./types";
 import { TOTAL_MUSHAF_PAGES } from "./mushaf-grid";
+import { getCurrentMurajaahCycleEndDate, normalizePlanDate } from "./pace";
 import { JUZS_META } from "@/lib/mushaf/data";
 import { diffDays } from "./spaced-repetition";
 import { clearAllPlannerReminderData } from "./reminders";
@@ -235,6 +236,11 @@ export function calculatePlannerStats(
     }
   }
 
+  const planStartDate = normalizePlanDate(plan?.createdAt);
+  const currentCycleEndDate = plan
+    ? getCurrentMurajaahCycleEndDate(plan.createdAt, plan.manzilCycleDays || 30, todayStr)
+    : null;
+
   return {
     pagesMemorized,
     pagesLearning,
@@ -244,6 +250,8 @@ export function calculatePlannerStats(
     currentStreak,
     bestStreak: Math.max(currentStreak, activeDates.size > 0 ? currentStreak : 0),
     consistencyLast30Days,
+    planStartDate,
     estimatedCompletionDate,
+    currentCycleEndDate,
   };
 }

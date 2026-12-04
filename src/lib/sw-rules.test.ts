@@ -25,6 +25,13 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
         headers: { range: "bytes=0-1024" },
       })
     ).toBe(false);
+    expect(
+      shouldCache({
+        url: "https://ayahstudio.com/stream/file",
+        method: "GET",
+        headers: { Range: "bytes=0-1024" },
+      })
+    ).toBe(false);
 
     expect(
       shouldCache({
@@ -39,6 +46,24 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://ayahstudio.com/api/auth", method: "POST" })).toBe(false);
     expect(shouldCache({ url: "https://ayahstudio.com/export", method: "POST" })).toBe(false);
     expect(shouldCache({ url: "https://ayahstudio.com/api/data", method: "DELETE" })).toBe(false);
+  });
+
+  it("Next.js Flight responses are never cached as offline pages", () => {
+    expect(shouldCache({ url: "https://ayahstudio.com/offline?_rsc=abc", method: "GET" })).toBe(false);
+    expect(
+      shouldCache({
+        url: "https://ayahstudio.com/offline",
+        method: "GET",
+        headers: { RSC: "1", Accept: "text/x-component" },
+      })
+    ).toBe(false);
+    expect(
+      shouldCache({
+        url: "https://ayahstudio.com/offline",
+        method: "GET",
+        headers: { "Next-Router-Prefetch": "1" },
+      })
+    ).toBe(false);
   });
 
   it("/_next/static, /brand, and static icons are cached", () => {

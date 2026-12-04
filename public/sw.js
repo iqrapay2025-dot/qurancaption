@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v14";
+const APP_CACHE = "ayah-studio-v15";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
 const MAX_CACHE_ENTRIES = 120;
@@ -40,7 +40,7 @@ async function trimCache(cache, maxEntries = MAX_CACHE_ENTRIES) {
 async function cachePageWithAssets(cache, url) {
   try {
     const res = await fetch(url, { credentials: "same-origin" });
-    if (!res || res.status !== 200) return;
+    if (!isHtmlResponse(res) || res.status !== 200) return;
     await cache.put(url, res.clone());
     const html = await res.text();
     const rawMatches = html.match(/\/_next\/static\/[^"'\s)\\<>]+/g) || [];
@@ -61,6 +61,10 @@ async function cachePageWithAssets(cache, url) {
     );
     await trimCache(cache);
   } catch {}
+}
+
+function isHtmlResponse(response) {
+  return response?.headers.get("content-type")?.toLowerCase().includes("text/html") === true;
 }
 
 self.addEventListener("install", (event) => {
@@ -106,7 +110,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isHtmlResponse(response) && response.status === 200) {
             const clone = response.clone();
             caches.open(APP_CACHE).then(async (cache) => {
               await cache.put(req, clone);
@@ -116,39 +120,39 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(async () => {
-          const exact = await caches.match(req, { ignoreVary: true });
-          if (exact) return exact;
+          const exact = await caches.match(req);
+          if (isHtmlResponse(exact)) return exact;
 
           const url = new URL(req.url);
-          const byPath = await caches.match(url.pathname, { ignoreVary: true, ignoreSearch: true });
-          if (byPath) return byPath;
+          const byPath = await caches.match(url.pathname, { ignoreSearch: true });
+          if (isHtmlResponse(byPath)) return byPath;
 
           const quranMatch = url.pathname.match(/^\/quran\/(\d+)$/);
           if (quranMatch) {
-            const readShell = await caches.match("/offline/read", { ignoreVary: true, ignoreSearch: true });
-            if (readShell) {
+            const readShell = await caches.match("/offline/read", { ignoreSearch: true });
+            if (isHtmlResponse(readShell)) {
               return Response.redirect(`/offline/read?surah=${quranMatch[1]}`, 302);
             }
           }
 
           const mushafMatch = url.pathname.match(/^\/mushaf\/(\d+)$/);
           if (mushafMatch) {
-            const mushafShell = await caches.match("/offline/mushaf", { ignoreVary: true, ignoreSearch: true });
-            if (mushafShell) {
+            const mushafShell = await caches.match("/offline/mushaf", { ignoreSearch: true });
+            if (isHtmlResponse(mushafShell)) {
               return Response.redirect(`/offline/mushaf?page=${mushafMatch[1]}`, 302);
             }
           }
 
           if (url.pathname === "/mushaf") {
-            const mushafShell = await caches.match("/offline/mushaf", { ignoreVary: true, ignoreSearch: true });
-            if (mushafShell) {
+            const mushafShell = await caches.match("/offline/mushaf", { ignoreSearch: true });
+            if (isHtmlResponse(mushafShell)) {
               return Response.redirect("/offline/mushaf", 302);
             }
           }
 
-          const offlinePage = await caches.match("/offline", { ignoreVary: true, ignoreSearch: true });
+          const offlinePage = await caches.match("/offline", { ignoreSearch: true });
           return (
-            offlinePage ||
+            (isHtmlResponse(offlinePage) && offlinePage) ||
             new Response("You are offline", { headers: { "Content-Type": "text/html" } })
           );
         })

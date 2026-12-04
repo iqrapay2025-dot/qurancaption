@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Award,
   BookOpen,
+  Calendar,
   ChevronLeft,
   Clock,
   Flame,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { TOTAL_MUSHAF_PAGES, generateMushafUnits } from "@/lib/planner/mushaf-grid";
 import { JUZS_META } from "@/lib/mushaf/data";
+import { formatPlanDate } from "@/lib/planner/pace";
 import { addDays } from "@/lib/planner/spaced-repetition";
 import { calculatePlannerStats, loadPlan, loadRecords } from "@/lib/planner/storage";
 import { PlannerPlan, PlannerProgressStats, PlannerUnit, UnitRecord } from "@/lib/planner/types";
@@ -290,29 +292,60 @@ export function PlannerProgress() {
           />
         </div>
 
-        {/* Estimated Completion Card */}
-        {stats?.estimatedCompletionDate && (
-          <div className="p-4 sm:p-5 rounded-2xl border border-primary/30 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                <Clock size={20} />
-              </div>
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Pace Forecast
-                </span>
-                <p className="text-sm font-semibold text-foreground">
-                  Estimated completion:{" "}
-                  <span className="text-primary font-bold font-mono tabular-nums">
-                    {stats.estimatedCompletionDate}
+        {/* Pace Forecast Card */}
+        {plan && (
+          <div className="p-4 sm:p-5 rounded-2xl border border-primary/30 bg-primary/5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                  <Clock size={20} aria-hidden="true" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                    Pace Forecast
                   </span>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Based on {plan.dailyLessonSize || 7} lines/day · {plan.studyDays.length || 7}{" "}
+                    study days/week
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-border/80 bg-card/80 px-3.5 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Calendar size={12} className="text-primary" aria-hidden="true" />
+                  <span>Plan Started</span>
+                </div>
+                <p className="mt-1 text-sm font-bold text-foreground tabular-nums">
+                  {formatPlanDate(stats?.planStartDate ?? plan.createdAt)}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-card/80 px-3.5 py-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Est. Hifz Finish
+                </div>
+                <p className="mt-1 text-sm font-bold text-primary tabular-nums">
+                  {stats?.estimatedCompletionDate
+                    ? formatPlanDate(stats.estimatedCompletionDate)
+                    : "All 604 Pages Memorized"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-card/80 px-3.5 py-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Muraja&apos;ah Cycle Ends
+                </div>
+                <p className="mt-1 text-sm font-bold text-foreground tabular-nums">
+                  {formatPlanDate(stats?.currentCycleEndDate)}
+                </p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {plan.manzilCycleDays || 30}-day Manzil cycle
                 </p>
               </div>
             </div>
-            <span className="text-xs text-muted-foreground">
-              Based on {plan?.dailyLessonSize || 7} lines/day and {plan?.studyDays.length || 7} study
-              days/week
-            </span>
           </div>
         )}
 

@@ -13,17 +13,30 @@ function shouldCache(request) {
   const method = (request && request.method) || "GET";
   if (method.toUpperCase() !== "GET") return false;
 
-  // NEVER cache range requests (audio streaming HTTP 206)
-  if (request.headers) {
-    if (typeof request.headers.get === "function") {
-      if (request.headers.get("range") || request.headers.get("Range")) return false;
-      if (request.headers.get("authorization") || request.headers.get("Authorization")) return false;
-    } else if (request.headers.range || request.headers.Range || request.headers.authorization) {
-      return false;
-    }
+  const headers = request.headers;
+  const header = (name) => {
+    if (!headers) return null;
+    if (typeof headers.get === "function") return headers.get(name);
+    const key = Object.keys(headers).find((headerName) => headerName.toLowerCase() === name.toLowerCase());
+    return key ? headers[key] : null;
+  };
+  const url = getUrl(request);
+
+  // Next.js Flight responses are component data, not reusable offline pages.
+  if (
+    url.searchParams.has("_rsc") ||
+    header("RSC") === "1" ||
+    header("Accept")?.includes("text/x-component") ||
+    header("Next-Router-Prefetch") === "1"
+  ) {
+    return false;
   }
 
-  const url = getUrl(request);
+  // NEVER cache range requests (audio streaming HTTP 206)
+  if (header("range") || header("authorization")) {
+    return false;
+  }
+
   const pathname = url.pathname;
 
   // NEVER cache anything under /api

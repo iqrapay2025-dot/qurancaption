@@ -86,5 +86,7 @@ export interface PlannerProgressStats {
   currentStreak: number;
   bestStreak: number;
   consistencyLast30Days: number; // percentage 0-100
+  planStartDate: string | null; // YYYY-MM-DD
   estimatedCompletionDate: string | null; // YYYY-MM-DD
+  currentCycleEndDate: string | null; // YYYY-MM-DD (end of current Manzil/Muraja'ah cycle)
 }

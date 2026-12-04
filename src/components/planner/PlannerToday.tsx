@@ -29,7 +29,7 @@ import {
   StrengthRating,
   UnitRecord,
 } from "@/lib/planner/types";
-import { getPaceEstimate } from "@/lib/planner/pace";
+import { formatPlanDate, getPaceEstimate } from "@/lib/planner/pace";
 import { PlannerGrowthIllustration, REDESIGN_PHOTOS } from "@/components/illustrations/RedesignMedia";
 import { EditorialEyebrow } from "@/components/ui/EditorialPrimitives";
 import { generateMushafUnits } from "@/lib/planner/mushaf-grid";
@@ -1098,19 +1098,49 @@ export function PlannerToday() {
 
           {/* Pace Forecast & Quick Companion Links */}
           <section className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
-                <Clock size={12} aria-hidden="true" />
-                <span>Pace Forecast</span>
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  <Clock size={12} aria-hidden="true" />
+                  <span>Pace Forecast</span>
+                </div>
+                <h3 className="font-display text-base font-bold text-foreground">
+                  {stats?.estimatedCompletionDate
+                    ? `Est. finish: ${formatPlanDate(stats.estimatedCompletionDate)}`
+                    : "Steady Daily Revision"}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {plan.dailyLessonSize} lines/day across {plan.studyDays.length} study days/week.
+                </p>
               </div>
-              <h3 className="font-display text-base font-bold text-foreground">
-                {stats?.estimatedCompletionDate
-                  ? `Est. finish: ${stats.estimatedCompletionDate}`
-                  : "Steady Daily Revision"}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {plan.dailyLessonSize} lines/day across {plan.studyDays.length} study days/week.
-              </p>
+
+              <dl className="rounded-xl border border-border/70 bg-muted/30 p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Plan Started</dt>
+                  <dd className="font-semibold text-foreground tabular-nums">
+                    {formatPlanDate(stats?.planStartDate ?? plan.createdAt)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Est. Hifz Finish</dt>
+                  <dd className="font-semibold text-primary tabular-nums">
+                    {stats?.estimatedCompletionDate
+                      ? formatPlanDate(stats.estimatedCompletionDate)
+                      : "All 604 pages memorized"}
+                  </dd>
+                </div>
+                {stats?.currentCycleEndDate && (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">
+                      Muraja&apos;ah Cycle Ends{" "}
+                      <span className="text-[11px]">({plan.manzilCycleDays || 30}d)</span>
+                    </dt>
+                    <dd className="font-semibold text-foreground tabular-nums">
+                      {formatPlanDate(stats.currentCycleEndDate)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
             </div>
 
             <div className="space-y-2">
