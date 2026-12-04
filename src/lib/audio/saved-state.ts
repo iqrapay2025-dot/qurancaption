@@ -3,6 +3,7 @@ import { clampSpeed, type PlaybackSpeed, type RepeatMode } from "@/lib/listen/pl
 export interface SavedGlobalAudioState {
   surah: number;
   reciterId: number;
+  reciterNamespace?: "mp3quran";
   currentTime: number;
   speed: PlaybackSpeed;
   repeatMode: RepeatMode;
@@ -48,14 +49,19 @@ export function serializeAudioState(state: Partial<SavedGlobalAudioState>): stri
       ? Math.min(1, Math.max(0, state.volume))
       : 1;
 
-  return JSON.stringify({
+  const payload: Record<string, unknown> = {
     surah: safeSurah,
     reciterId: safeReciter,
     currentTime: safeTime,
     speed: safeSpeed,
     repeatMode: safeRepeat,
     volume: safeVolume,
-  });
+  };
+  if (state.reciterNamespace === "mp3quran") {
+    payload.reciterNamespace = "mp3quran";
+  }
+
+  return JSON.stringify(payload);
 }
 
 export function parseSavedAudioState(
@@ -106,7 +112,7 @@ export function parseSavedAudioState(
     const volume =
       Number.isFinite(volNum) ? Math.min(1, Math.max(0, volNum)) : 1;
 
-    return {
+    const result: SavedGlobalAudioState = {
       surah,
       reciterId,
       currentTime,
@@ -114,6 +120,10 @@ export function parseSavedAudioState(
       repeatMode,
       volume,
     };
+    if (data.reciterNamespace === "mp3quran") {
+      result.reciterNamespace = "mp3quran";
+    }
+    return result;
   } catch {
     return { ...DEFAULT_GLOBAL_AUDIO_STATE };
   }

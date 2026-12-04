@@ -22,7 +22,7 @@ import {
   formatTime,
   parseListenQuery,
 } from "@/lib/listen/player";
-import { mapLegacyReciterId, buildListenAudioUrl } from "@/lib/listen/mp3quran";
+import { buildListenAudioUrl } from "@/lib/listen/mp3quran";
 import { useGlobalAudio } from "@/components/audio/GlobalAudioProvider";
 import BadgeLoader from "@/components/BadgeLoader";
 import { TourReplayButton } from "@/components/tour/TourReplayButton";
@@ -30,7 +30,7 @@ import { OfflineAudioButton } from "@/components/offline/OfflineAudioButton";
 import { filterReciters } from "@/lib/search/reciter-search";
 import {
   listOfflineAudioKeys,
-  getReciterAliasIds,
+  matchesListenOfflineAudio,
   subscribeOfflineStorage,
 } from "@/lib/offline/db";
 
@@ -114,14 +114,7 @@ export function ListenPlayer() {
 
   const isRowAudioDownloaded = useCallback(
     (surahId: number, recId: number) => {
-      const aliases = getReciterAliasIds(recId);
-      for (const alias of aliases) {
-        const key = `${surahId}_${alias}`;
-        if (offlineKeys.fullAudioKeys.has(key) || offlineKeys.verseAudioKeys.has(key)) {
-          return true;
-        }
-      }
-      return false;
+      return matchesListenOfflineAudio(offlineKeys, surahId, recId);
     },
     [offlineKeys]
   );
@@ -156,9 +149,7 @@ export function ListenPlayer() {
     if (searchParams.has("surah") || searchParams.has("reciter") || searchParams.has("t")) {
       const validReciterIds = availableReciters.length > 0 ? new Set(availableReciters.map((r) => r.id)) : undefined;
       const parsed = parseListenQuery(searchParams, validReciterIds);
-      const explicitReciter = searchParams.has("reciter")
-        ? mapLegacyReciterId(parsed.reciter)
-        : undefined;
+      const explicitReciter = searchParams.has("reciter") ? parsed.reciter : undefined;
       const shouldAuto = searchParams.get("autoplay") === "true";
       const initialT = parseFloat(searchParams.get("t") || "0");
       const targetTime = !isNaN(initialT) && initialT > 0 ? initialT : undefined;

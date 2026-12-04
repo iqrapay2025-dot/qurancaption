@@ -109,9 +109,10 @@ describe("Guided Tours - Tour Definitions", () => {
     expect(TOURS.mushaf.steps.length).toBeGreaterThanOrEqual(4);
     expect(TOURS.mushaf.steps.length).toBeLessThanOrEqual(6);
 
-    // planner: 5-7 steps
+    // planner: 5-7 steps including Pace Forecast step
     expect(TOURS.planner.steps.length).toBeGreaterThanOrEqual(5);
     expect(TOURS.planner.steps.length).toBeLessThanOrEqual(7);
+    expect(TOURS.planner.steps.some((s) => s.id === "planner-forecast")).toBe(true);
 
     // editor: exactly 8 steps matching GUIDE_STEPS
     expect(TOURS.editor.steps.length).toBe(8);

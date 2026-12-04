@@ -57,6 +57,13 @@ export function PlannerShell({
                 <Link
                   key={item.key}
                   href={item.href}
+                  data-tour={
+                    item.key === "progress"
+                      ? "planner-progress-link"
+                      : item.key === "settings"
+                        ? "planner-settings-link"
+                        : undefined
+                  }
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isActive
                       ? "bg-primary text-primary-foreground shadow-xs"

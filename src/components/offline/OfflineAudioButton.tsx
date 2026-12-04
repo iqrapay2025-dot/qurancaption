@@ -70,7 +70,7 @@ export function OfflineAudioButton({
         `Remove offline audio for Surah ${surah} (${reciterName}) to free space?`
       );
       if (ok) {
-        await deleteOfflineSurahReciterAudio(surah, reciterId);
+        await deleteOfflineSurahReciterAudio(surah, reciterId, { source: "listen" });
         setIsDownloadedState(false);
         onStatusChange?.();
       }

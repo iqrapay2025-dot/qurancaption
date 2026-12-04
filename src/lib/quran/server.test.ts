@@ -349,4 +349,22 @@ describe("Local Quran & Mushaf Snapshots", () => {
 
     expect(failFetch).not.toHaveBeenCalled();
   });
+
+  it("maps unambiguous MP3Quran reciter IDs (> 49) to the matching EveryAyah/Reader reciters without colliding IDs 1–49", async () => {
+    delete process.env.QURAN_DISABLE_LOCAL_SNAPSHOT;
+
+    const husary = await getAudio(1, 118);
+    expect(husary.audioUrl).toContain("mahmood_khaleel_al-husaree");
+    expect(husary.files[0].audioUrl).toContain("Husary_128kbps");
+
+    const minshawi = await getAudio(1, 112);
+    expect(minshawi.audioUrl).toContain("muhammad_siddeeq_al-minshaawee");
+    expect(minshawi.files[0].audioUrl).toContain("Minshawy_Murattal_128kbps");
+
+    const tablaway = await getAudio(1, 30);
+    expect(tablaway.audioUrl).toContain("mohammad_altablawi");
+
+    const basitMujawwad = await getAudio(1, 4);
+    expect(basitMujawwad.audioUrl).toContain("abdul_baasit_mujawwad");
+  });
 });

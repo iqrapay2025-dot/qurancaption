@@ -1,7 +1,7 @@
 import type { Chapter, ApiVerse } from "@/lib/quran/server";
 import type { MushafPageData } from "@/lib/mushaf/types";
 import { getSurahMeta, SURAHS_META } from "@/lib/mushaf/data";
-import { LEGACY_RECITER_MAP, mapLegacyReciterId } from "@/lib/listen/mp3quran";
+import { LEGACY_RECITER_MAP, mapLegacyReciterId, mp3QuranToReaderReciterIds } from "@/lib/listen/mp3quran";
 
 export const DB_NAME = "ayah_studio_offline_v1";
 export const DB_VERSION = 5;
@@ -549,6 +549,45 @@ function buildSurahAudioCandidateKeys(surah: number, reciterId?: number): string
   return getReciterAliasIds(reciterId).map((id) => `${surah}_${id}`);
 }
 
+function buildExactReaderAudioKeys(surah: number, readerReciterId?: number): string[] {
+  if (!readerReciterId || readerReciterId <= 0) return [];
+  return [`${surah}_${readerReciterId}`];
+}
+
+function buildFullAudioCandidateKeys(surah: number, reciterId?: number): string[] {
+  if (!reciterId || reciterId <= 0) return [];
+  return [`${surah}_${reciterId}`];
+}
+
+function buildReaderAudioKeysForListenReciter(surah: number, mp3QuranReciterId?: number): string[] {
+  if (!mp3QuranReciterId || mp3QuranReciterId <= 0) return [];
+  return mp3QuranToReaderReciterIds(mp3QuranReciterId).map((id) => `${surah}_${id}`);
+}
+
+export function matchesListenOfflineAudio(
+  keys: { fullAudioKeys: Set<string>; verseAudioKeys: Set<string> },
+  surah: number,
+  mp3QuranReciterId?: number
+): boolean {
+  if (mp3QuranReciterId && mp3QuranReciterId > 0) {
+    for (const key of buildFullAudioCandidateKeys(surah, mp3QuranReciterId)) {
+      if (keys.fullAudioKeys.has(key)) return true;
+    }
+    for (const key of buildReaderAudioKeysForListenReciter(surah, mp3QuranReciterId)) {
+      if (keys.verseAudioKeys.has(key)) return true;
+    }
+    return false;
+  }
+  const prefix = `${surah}_`;
+  for (const k of keys.fullAudioKeys) {
+    if (k.startsWith(prefix)) return true;
+  }
+  for (const k of keys.verseAudioKeys) {
+    if (k.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
 export interface OfflineAudioLookupOptions {
   allowAnyReciterFallback?: boolean;
 }
@@ -574,7 +613,7 @@ export async function getOfflineSurahAudio(
     return new Promise((resolve) => {
       const tx = db.transaction(STORES.AUDIO, "readonly");
       const store = tx.objectStore(STORES.AUDIO);
-      const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
+      const candidateKeys = buildExactReaderAudioKeys(surah, reciterId);
 
       const mapAudioRecord = (result: OfflineSurahAudio) => {
         const mappedFiles = (result.files || []).map((f) => {
@@ -668,7 +707,7 @@ function keySetMatchesSurahReciter(
   allowAnyReciterFallback = false
 ): boolean {
   if (reciterId && reciterId > 0) {
-    for (const candidate of buildSurahAudioCandidateKeys(surah, reciterId)) {
+    for (const candidate of buildExactReaderAudioKeys(surah, reciterId)) {
       if (keys.has(candidate)) return true;
     }
     if (!allowAnyReciterFallback) return false;
@@ -711,12 +750,12 @@ export async function deleteOfflineSurahContent(surah: number): Promise<void> {
 }
 
 /**
- * Delete offline audio for a Surah and reciter (including alias keys).
+ * Delete offline audio for a Surah and Reader reciter.
  */
 export async function deleteOfflineSurahAudio(surah: number, reciterId: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+    const keys = buildExactReaderAudioKeys(surah, reciterId);
     if (keys.length === 0) return;
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.AUDIO, "readwrite");
@@ -1158,23 +1197,38 @@ async function deletePrefixKeysFromStore(db: IDBDatabase, storeName: string, sur
 }
 
 /**
- * Delete a single reciter's audio (verse + full listen audio, including alias keys) for a Surah.
+ * Delete a single reciter's audio (verse + full listen audio) for a Surah.
  */
-export async function deleteOfflineSurahReciterAudio(surah: number, reciterId: number): Promise<void> {
+export async function deleteOfflineSurahReciterAudio(
+  surah: number,
+  reciterId: number,
+  options?: { source?: "listen" | "exact" }
+): Promise<void> {
   try {
     const db = await openOfflineDb();
-    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
-    if (keys.length === 0) return;
+    const fullKeys = buildFullAudioCandidateKeys(surah, reciterId);
+    const audioKeys =
+      options?.source === "listen"
+        ? buildReaderAudioKeysForListenReciter(surah, reciterId)
+        : buildExactReaderAudioKeys(surah, reciterId);
+
+    const ops: Array<{ storeName: string; keys: string[] }> = [];
+    if (db.objectStoreNames.contains(STORES.FULL_AUDIO) && fullKeys.length > 0) {
+      ops.push({ storeName: STORES.FULL_AUDIO, keys: fullKeys });
+    }
+    if (db.objectStoreNames.contains(STORES.AUDIO) && audioKeys.length > 0) {
+      ops.push({ storeName: STORES.AUDIO, keys: audioKeys });
+    }
+    if (ops.length === 0) return;
+
     await new Promise<void>((resolve, reject) => {
-      const storeNames = [STORES.AUDIO, STORES.FULL_AUDIO].filter((s) => db.objectStoreNames.contains(s));
-      if (storeNames.length === 0) {
-        resolve();
-        return;
-      }
-      const tx = db.transaction(storeNames, "readwrite");
-      for (const s of storeNames) {
-        const store = tx.objectStore(s);
-        for (const k of keys) store.delete(k);
+      const tx = db.transaction(
+        ops.map((o) => o.storeName),
+        "readwrite"
+      );
+      for (const op of ops) {
+        const store = tx.objectStore(op.storeName);
+        for (const k of op.keys) store.delete(k);
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -1204,14 +1258,24 @@ export async function deleteOfflineSurah(
     });
 
     if (reciterId) {
-      const keys = buildSurahAudioCandidateKeys(surah, reciterId);
-      const storeNames = [STORES.AUDIO, STORES.FULL_AUDIO].filter((s) => db.objectStoreNames.contains(s));
-      if (storeNames.length > 0 && keys.length > 0) {
+      const fullKeys = buildFullAudioCandidateKeys(surah, reciterId);
+      const audioKeys = buildExactReaderAudioKeys(surah, reciterId);
+      const ops: Array<{ storeName: string; keys: string[] }> = [];
+      if (db.objectStoreNames.contains(STORES.FULL_AUDIO) && fullKeys.length > 0) {
+        ops.push({ storeName: STORES.FULL_AUDIO, keys: fullKeys });
+      }
+      if (db.objectStoreNames.contains(STORES.AUDIO) && audioKeys.length > 0) {
+        ops.push({ storeName: STORES.AUDIO, keys: audioKeys });
+      }
+      if (ops.length > 0) {
         await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(storeNames, "readwrite");
-          for (const s of storeNames) {
-            const store = tx.objectStore(s);
-            for (const k of keys) store.delete(k);
+          const tx = db.transaction(
+            ops.map((o) => o.storeName),
+            "readwrite"
+          );
+          for (const op of ops) {
+            const store = tx.objectStore(op.storeName);
+            for (const k of op.keys) store.delete(k);
           }
           tx.oncomplete = () => resolve();
           tx.onerror = () => reject(tx.error);
@@ -1406,13 +1470,20 @@ export async function saveOfflineFullAudio(
 
 /**
  * Retrieve full Surah audio blob as a blob URL.
- * Checks exact reciter ID + bidirectional aliases, and optionally falls back to any saved reciter for the Surah.
+ * Checks exact MP3Quran reciter ID in STORES.FULL_AUDIO and exact mapped Reader IDs in STORES.AUDIO,
+ * and optionally falls back to any saved reciter for the Surah when offline.
  */
 export async function getOfflineFullAudio(
   surah: number,
   reciterId?: number,
   options?: OfflineAudioLookupOptions
-): Promise<{ audioUrl: string; sizeBytes: number; reciterName: string; reciterId: number } | null> {
+): Promise<{
+  audioUrl: string;
+  sizeBytes: number;
+  reciterName: string;
+  reciterId: number;
+  sourceStore: "full" | "reader";
+} | null> {
   try {
     const db = await openOfflineDb();
     const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
@@ -1428,10 +1499,17 @@ export async function getOfflineFullAudio(
         sizeBytes: result.sizeBytes || safeBlob.size,
         reciterName: result.reciterName || "Offline Reciter",
         reciterId: result.reciterId || reciterId || 123,
+        sourceStore: "full" as const,
       };
     };
 
-    const checkStoreAudio = (): Promise<{ audioUrl: string; sizeBytes: number; reciterName: string; reciterId: number } | null> => {
+    const checkStoreAudio = (): Promise<{
+      audioUrl: string;
+      sizeBytes: number;
+      reciterName: string;
+      reciterId: number;
+      sourceStore: "full" | "reader";
+    } | null> => {
       if (!db.objectStoreNames.contains(STORES.AUDIO)) {
         return Promise.resolve(null);
       }
@@ -1439,7 +1517,7 @@ export async function getOfflineFullAudio(
         try {
           const audioTx = db.transaction(STORES.AUDIO, "readonly");
           const audioStore = audioTx.objectStore(STORES.AUDIO);
-          const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
+          const candidateKeys = buildReaderAudioKeysForListenReciter(surah, reciterId);
 
           const extractFromMatch = (match: OfflineSurahAudio) => {
             if (match.fullAudioBlob) {
@@ -1451,6 +1529,7 @@ export async function getOfflineFullAudio(
                 sizeBytes: safeBlob.size,
                 reciterName: match.reciterName || "Offline Reciter",
                 reciterId: match.reciterId || reciterId || 1,
+                sourceStore: "reader" as const,
               };
             }
             if (Array.isArray(match.files) && match.files.length > 0) {
@@ -1462,6 +1541,7 @@ export async function getOfflineFullAudio(
                   sizeBytes: combined.size,
                   reciterName: match.reciterName || "Offline Reciter",
                   reciterId: match.reciterId || reciterId || 1,
+                  sourceStore: "reader" as const,
                 };
               }
             }
@@ -1498,13 +1578,19 @@ export async function getOfflineFullAudio(
       });
     };
 
-    // 1. Try STORES.FULL_AUDIO first
+    // 1. Try STORES.FULL_AUDIO first (exact MP3Quran reciter ID match)
     if (db.objectStoreNames.contains(STORES.FULL_AUDIO)) {
-      const fullResult = await new Promise<{ audioUrl: string; sizeBytes: number; reciterName: string; reciterId: number } | null>((resolve) => {
+      const fullResult = await new Promise<{
+        audioUrl: string;
+        sizeBytes: number;
+        reciterName: string;
+        reciterId: number;
+        sourceStore: "full" | "reader";
+      } | null>((resolve) => {
         try {
           const tx = db.transaction(STORES.FULL_AUDIO, "readonly");
           const store = tx.objectStore(STORES.FULL_AUDIO);
-          const candidateKeys = buildSurahAudioCandidateKeys(surah, reciterId);
+          const candidateKeys = buildFullAudioCandidateKeys(surah, reciterId);
 
           const tryNextKey = (index: number) => {
             if (index < candidateKeys.length) {
@@ -1555,21 +1641,24 @@ export async function hasOfflineFullAudio(
   reciterId?: number,
   options?: OfflineAudioLookupOptions
 ): Promise<boolean> {
-  const { fullAudioKeys, verseAudioKeys } = await listOfflineAudioKeys();
-  const allowFallback = reciterId == null || options?.allowAnyReciterFallback === true;
-  return (
-    keySetMatchesSurahReciter(fullAudioKeys, surah, reciterId, allowFallback) ||
-    keySetMatchesSurahReciter(verseAudioKeys, surah, reciterId, allowFallback)
-  );
+  const keys = await listOfflineAudioKeys();
+  if (reciterId == null || options?.allowAnyReciterFallback === true) {
+    if (matchesListenOfflineAudio(keys, surah, reciterId)) return true;
+    if (options?.allowAnyReciterFallback === true || reciterId == null) {
+      return matchesListenOfflineAudio(keys, surah, undefined);
+    }
+    return false;
+  }
+  return matchesListenOfflineAudio(keys, surah, reciterId);
 }
 
 /**
- * Delete full Surah audio for a reciter (including alias keys).
+ * Delete full Surah audio for a reciter (exact MP3Quran key).
  */
 export async function deleteOfflineFullAudio(surah: number, reciterId: number): Promise<void> {
   try {
     const db = await openOfflineDb();
-    const keys = buildSurahAudioCandidateKeys(surah, reciterId);
+    const keys = buildFullAudioCandidateKeys(surah, reciterId);
     if (keys.length === 0) return;
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORES.FULL_AUDIO, "readwrite");

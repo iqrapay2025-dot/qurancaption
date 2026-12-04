@@ -139,6 +139,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   const knownDurationRef = useRef<number>(0);
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRetryCountRef = useRef<number>(0);
+  const fetchSeqRef = useRef<number>(0);
 
   const clearStallWatchdog = useCallback(() => {
     if (stallTimerRef.current) {
@@ -245,6 +246,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
 
   // Fetch audio for given surah and reciter
   const fetchAudioData = useCallback(async (surah: number, reciter: number): Promise<SurahAudio | null> => {
+    const seq = ++fetchSeqRef.current;
     setIsLoading(true);
     setErrorMsg(null);
     try {
@@ -254,6 +256,9 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         const offline = await getOfflineSurahAudio(surah, reciter, {
           allowAnyReciterFallback: isOffline,
         });
+        if (seq !== fetchSeqRef.current || surah !== currentSurahRef.current || reciter !== currentReciterRef.current) {
+          return null;
+        }
         if (offline && offline.files.length > 0) {
           const offlineData: SurahAudio = {
             surah,
@@ -265,6 +270,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
           return offlineData;
         }
       } catch {}
+
+      if (seq !== fetchSeqRef.current || surah !== currentSurahRef.current || reciter !== currentReciterRef.current) {
+        return null;
+      }
 
       // 2. Fall back to online API
       if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -280,18 +289,21 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       }
       const data: SurahAudio = await res.json();
       // Ignore if state changed while fetching
-      if (data.surah !== currentSurahRef.current || data.reciterId !== currentReciterRef.current) {
+      if (seq !== fetchSeqRef.current || data.surah !== currentSurahRef.current || data.reciterId !== currentReciterRef.current) {
         return null;
       }
       audioDataRef.current = data;
       return data;
     } catch {
+      if (seq !== fetchSeqRef.current) return null;
       setErrorMsg("Failed to load recitation audio");
       setIsPlaying(false);
       onActiveAyahChange(null);
       return null;
     } finally {
-      setIsLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [onActiveAyahChange]);
 
@@ -307,10 +319,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       }
 
       let data = audioDataRef.current;
-      if (!data || data.surah !== chapter.id || data.reciterId !== reciterId) {
-        data = await fetchAudioData(chapter.id, reciterId);
+      const targetReciter = currentReciterRef.current;
+      if (!data || data.surah !== chapter.id || data.reciterId !== targetReciter) {
+        data = await fetchAudioData(chapter.id, targetReciter);
       }
-      if (!data) return;
+      if (!data || data.reciterId !== currentReciterRef.current) return;
 
       const verseKey = `${chapter.id}:${ayahNum}`;
       const fileIdx = findStartIndex(data.files, verseKey);
@@ -777,22 +790,35 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
 
   // Reciter change
   const handleReciterChange = async (newReciterId: number) => {
+    const currentlyPlaying = isPlayingRef.current;
+    const activeAyah = currentAyahRef.current;
+
+    clearStallWatchdog();
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setIsPlaying(false);
+    onActiveAyahChange(null);
+
+    currentReciterRef.current = newReciterId;
+    audioDataRef.current = null;
+    loadedVerseKeyRef.current = null;
+    savedTimeRef.current = 0;
+    pendingSeekRef.current = null;
     setReciterId(newReciterId);
     try {
       localStorage.setItem("qcs-quran-reciter", String(newReciterId));
     } catch {}
 
-    const currentlyPlaying = isPlayingRef.current;
-    const activeAyah = currentAyahRef.current;
-
     // Fetch new reciter's audio
     const data = await fetchAudioData(chapter.id, newReciterId);
-    if (!data) return;
+    if (!data || currentReciterRef.current !== newReciterId) return;
 
     const verseKey = `${chapter.id}:${activeAyah}`;
     const fileIdx = findStartIndex(data.files, verseKey);
     if (fileIdx !== null && audioRef.current) {
       audioRef.current.src = data.files[fileIdx].audioUrl;
+      loadedVerseKeyRef.current = verseKey;
       if (currentlyPlaying) {
         try {
           await audioRef.current.play();

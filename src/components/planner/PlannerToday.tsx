@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Compass,
   Edit2,
   Flame,
   Headphones,
@@ -48,6 +49,13 @@ import {
   saveRecords,
 } from "@/lib/planner/storage";
 import { useSession } from "@/lib/app/client";
+import { useTour } from "@/components/tour/TourProvider";
+import {
+  hasSessionTourStarted,
+  isTourCompleted,
+  markSessionTourStarted,
+} from "@/lib/tours/storage";
+import { isTourRunning } from "@/lib/tours/runner";
 import {
   CoachGuidanceBanner,
   DonutBreakdownCard,
@@ -80,7 +88,8 @@ function getShortWeekday(dateStr: string): string {
 }
 
 export function PlannerToday() {
-  const { user } = useSession();
+  const { user, ready: sessionReady } = useSession();
+  const { startTour } = useTour();
   const [plan, setPlan] = useState<PlannerPlan | null>(null);
   const [records, setRecords] = useState<Record<string, UnitRecord>>({});
   const [allUnits, setAllUnits] = useState<PlannerUnit[]>([]);
@@ -100,6 +109,10 @@ export function PlannerToday() {
 
   // Active Practice modal unit
   const [practiceUnit, setPracticeUnit] = useState<PlannerUnit | null>(null);
+
+  const plannerAutoTourCheckedRef = useRef(false);
+  const startTourRef = useRef(startTour);
+  startTourRef.current = startTour;
 
   // Rating modal/prompt state
   const [ratingTarget, setRatingTarget] = useState<{
@@ -144,6 +157,55 @@ export function PlannerToday() {
     const st = calculatePlannerStats(plan, units, records, currentDate);
     setStats(st);
   }, [plan, records, currentDate]);
+
+  // Auto-launch the dashboard tour right after creating a plan, or on first dashboard visit
+  const hasDashboardReady = Boolean(plan && schedule && viewMode === "today" && (!sessionReady || user));
+  useEffect(() => {
+    if (typeof window === "undefined" || !hasDashboardReady || plannerAutoTourCheckedRef.current) {
+      return;
+    }
+
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get("tour")) {
+      plannerAutoTourCheckedRef.current = true;
+      return;
+    }
+
+    let justCreated = false;
+    try {
+      justCreated = sessionStorage.getItem("qcs-planner-just-created") === "1";
+    } catch {}
+
+    const shouldLaunch =
+      justCreated || (!isTourCompleted("planner") && !hasSessionTourStarted());
+    if (!shouldLaunch) {
+      plannerAutoTourCheckedRef.current = true;
+      return;
+    }
+
+    const targetEl = document.querySelector('[data-tour="planner-sabaq"]');
+    if (!targetEl) return;
+
+    plannerAutoTourCheckedRef.current = true;
+    if (justCreated) {
+      try {
+        sessionStorage.removeItem("qcs-planner-just-created");
+      } catch {}
+    }
+
+    const timer = window.setTimeout(() => {
+      if (isTourRunning()) return;
+      const dialog = document.querySelector('dialog[open], [role="dialog"]');
+      const cookieBanner = document.getElementById("cookie-consent-banner");
+      if (!justCreated && (dialog || cookieBanner)) return;
+      markSessionTourStarted();
+      void startTourRef.current("planner");
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [hasDashboardReady]);
 
   const handleTogglePause = () => {
     if (!plan) return;
@@ -368,6 +430,23 @@ export function PlannerToday() {
                   <Flame size={12} aria-hidden="true" />
                   <span>{stats?.currentStreak ?? 0}d streak</span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewMode !== "today") {
+                      setViewMode("today");
+                      window.setTimeout(() => void startTour("planner"), 80);
+                    } else {
+                      void startTour("planner");
+                    }
+                  }}
+                  aria-label="Start dashboard tour guide"
+                  title="Walk through your Hifz dashboard"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#263662] bg-[#141e3d] px-2.5 py-0.5 font-semibold text-[#eef2fb] hover:border-[#2ebd6e] hover:text-[#4cd68a] transition-colors cursor-pointer"
+                >
+                  <Compass size={12} className="text-[#4cd68a]" aria-hidden="true" />
+                  <span>Tour Guide</span>
+                </button>
               </div>
 
               {isEditingName ? (
@@ -676,7 +755,10 @@ export function PlannerToday() {
               {/* 3 CORE FOCUS CARDS: SABAQ / SABQI / MANZIL */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* SABAQ CARD (Featured Emerald Accent) */}
-                <div className="rounded-2xl border border-[#2ebd6e]/40 bg-[#0c1329] text-white p-5 shadow-md flex flex-col justify-between gap-4">
+                <div
+                  data-tour="planner-sabaq"
+                  className="rounded-2xl border border-[#2ebd6e]/40 bg-[#0c1329] text-white p-5 shadow-md flex flex-col justify-between gap-4"
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2ebd6e]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#4cd68a]">
@@ -736,7 +818,10 @@ export function PlannerToday() {
                 </div>
 
                 {/* SABQI CARD */}
-                <div className="rounded-2xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+                <div
+                  data-tour="planner-sabqi"
+                  className="rounded-2xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
@@ -782,7 +867,10 @@ export function PlannerToday() {
                 </div>
 
                 {/* MANZIL CARD */}
-                <div className="rounded-2xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4">
+                <div
+                  data-tour="planner-manzil"
+                  className="rounded-2xl border border-border bg-card p-5 shadow-xs flex flex-col justify-between gap-4"
+                >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
@@ -1097,7 +1185,10 @@ export function PlannerToday() {
           />
 
           {/* Pace Forecast & Quick Companion Links */}
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+          <section
+            data-tour="planner-forecast"
+            className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4"
+          >
             <div className="space-y-2.5">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary">

@@ -27,6 +27,7 @@ import {
 import { PlannerPlan, UnitRecord, LessonSize, StrengthRating } from "@/lib/planner/types";
 import { getPaceEstimate } from "@/lib/planner/pace";
 import { DEFAULT_RECITER, type Reciter } from "@/lib/quran/types";
+import { resetTour } from "@/lib/tours/storage";
 import { PlannerShell } from "./PlannerShell";
 
 const LESSON_SIZES: Array<{ size: LessonSize; label: string; desc: string }> = [
@@ -263,6 +264,10 @@ export function PlannerSetup() {
     savePlan(plan);
     saveRecords(initialRecords);
     clearSetupDraft();
+    resetTour("planner");
+    try {
+      sessionStorage.setItem("qcs-planner-just-created", "1");
+    } catch {}
     router.push("/planner");
   };
 

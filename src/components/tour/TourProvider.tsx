@@ -85,8 +85,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     setIsTourActive(false);
   }, []);
 
-  // Helper to wait until SplashLoader has completed its exit animation
-  const waitReady = useCallback((callback: () => void) => {
+  // Helper to wait until SplashLoader has completed and optional selector appears
+  const waitReady = useCallback((callback: () => void, requiredSelector?: string) => {
     if (typeof window === "undefined") return;
 
     let attempts = 0;
@@ -94,8 +94,9 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       attempts++;
       const splash = document.querySelector(".ql-loader");
       const isSplashShowing = Boolean(splash);
+      const hasTarget = !requiredSelector || Boolean(document.querySelector(requiredSelector));
 
-      if (!isSplashShowing || attempts >= 30) {
+      if ((!isSplashShowing && hasTarget) || attempts >= 30) {
         clearInterval(interval);
         setTimeout(callback, 120);
       }
@@ -158,10 +159,11 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       const tour = getTourById(tourParam.toLowerCase());
       if (!tour) return;
 
+      const firstTarget = tour.steps.find((s) => s.target)?.target;
       waitReady(() => {
         cleanTourParam();
         handleStartTour(tour.id);
-      });
+      }, firstTarget);
     };
 
     checkAndRunQueryTour();

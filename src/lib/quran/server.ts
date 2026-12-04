@@ -938,12 +938,21 @@ export async function getAudio(surah: number, reciter: number) {
   assertSurah(surah);
   if (!Number.isInteger(reciter) || reciter < 1) throw new ApiError("bad_request", "Invalid reciter.", 400);
 
-  // Map MP3Quran reciter IDs to Quran.com / EveryAyah reciter IDs if passed here
-  const normalizedReciter =
-    reciter === 123 ? 1 : // Mishary Rashid Alafasy
-    reciter === 118 || reciter === 11802 ? 2 : // Mahmoud Khalil Al-Husary
-    reciter === 112 ? 3 : // Mohamed Siddiq El-Minshawi
-    reciter;
+  // Map unambiguous MP3Quran reciter IDs (> 49) to Quran.com / EveryAyah Reader IDs (1–49)
+  const MP3QURAN_TO_READER_AUDIO_ID: Record<number, number> = {
+    123: 1,   // Mishary Rashid Alafasy
+    54: 2,    // Abdul Rahman Al-Sudais
+    51: 3,    // Abdul Basit Abdul Samad
+    102: 5,   // Maher Al Muaiqly
+    116: 7,   // Hani Ar-Rifai
+    92: 9,    // Yasser Al-Dosari
+    59: 11,   // Abdullah Al-Juhany
+    118: 14,  // Mahmoud Khalil Al-Husary (Murattal)
+    11802: 15, // Mahmoud Khalil Al-Husary (Mujawwad)
+    112: 17,  // Mohamed Siddiq Al-Minshawi (Murattal)
+    86: 27,   // Nasser Al-Qatami
+  };
+  const normalizedReciter = MP3QURAN_TO_READER_AUDIO_ID[reciter] ?? reciter;
 
   return cached(`audio:${surah}:${reciter}`, DAY, async () => {
     if (localSnapshotsEnabled()) {

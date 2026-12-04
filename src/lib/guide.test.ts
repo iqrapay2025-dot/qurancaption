@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   GUIDE_SECTIONS,
@@ -72,6 +74,16 @@ describe("GUIDE_SECTIONS structure and integrity", () => {
         expect(section.pageHref.startsWith("/")).toBe(true);
         expect(section.pageLabel).toBeDefined();
       }
+    }
+  });
+
+  it("renders a matching section element in GuideContent.tsx for every GUIDE_SECTIONS entry", () => {
+    const guideComponent = fs.readFileSync(
+      path.join(process.cwd(), "src/components/GuideContent.tsx"),
+      "utf-8"
+    );
+    for (const section of GUIDE_SECTIONS) {
+      expect(guideComponent).toContain(`id="${section.id}"`);
     }
   });
 });

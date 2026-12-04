@@ -74,6 +74,7 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
   const playbackSpeedRef = useRef<number>(1.0);
   const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reciterIdRef = useRef<number>(DEFAULT_RECITER);
+  const playlistSeqRef = useRef<number>(0);
 
   // Load reciters list & user preference on mount
   useEffect(() => {
@@ -230,6 +231,7 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
   const loadAudioPlaylist = useCallback(
     async (lines: any[], specificReciterId?: number): Promise<AudioTrack[]> => {
       if (!unit || lines.length === 0) return [];
+      const seq = ++playlistSeqRef.current;
       setLoadingAudio(true);
       setAudioError(null);
 
@@ -269,11 +271,13 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
         // Fetch audio files for each surah (offline cache first, then API)
         const allFiles: { verseKey: string; audioUrl: string }[] = [];
         for (const sId of surahIds) {
+          if (seq !== playlistSeqRef.current) return [];
           let files: { verseKey: string; audioUrl: string }[] = [];
 
           // 1. Try offline database
           try {
             const offline = await getOfflineSurahAudio(sId, reciterId);
+            if (seq !== playlistSeqRef.current) return [];
             if (offline && Array.isArray(offline.files) && offline.files.length > 0) {
               files = offline.files;
             }
@@ -282,8 +286,10 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
           // 2. Fetch from API if not cached offline
           if (files.length === 0) {
             const res = await fetch(`/api/quran/audio?surah=${sId}&reciter=${reciterId}`);
+            if (seq !== playlistSeqRef.current) return [];
             if (res.ok) {
               const data = await res.json();
+              if (seq !== playlistSeqRef.current) return [];
               if (Array.isArray(data.files)) {
                 files = data.files;
               }
@@ -292,6 +298,8 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
 
           allFiles.push(...files);
         }
+
+        if (seq !== playlistSeqRef.current) return [];
 
         // Map target verse keys to full ayah audio URLs
         const tracks: AudioTrack[] = [];
@@ -313,15 +321,19 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
           }
         }
 
+        if (seq !== playlistSeqRef.current) return [];
         setPlaylist(finalTracks);
         playlistRef.current = finalTracks;
         return finalTracks;
       } catch (err: any) {
+        if (seq !== playlistSeqRef.current) return [];
         console.error("Failed to load practice recitation audio:", err);
         setAudioError("Unable to load recitation audio. Please check network connection.");
         return [];
       } finally {
-        setLoadingAudio(false);
+        if (seq === playlistSeqRef.current) {
+          setLoadingAudio(false);
+        }
       }
     },
     [unit]
@@ -330,6 +342,10 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
   // Handle Reciter change by user
   const handleReciterChange = async (newId: number) => {
     stopPlayback();
+    setPlaylist([]);
+    playlistRef.current = [];
+    setCurrentTrackIndex(0);
+    trackIndexRef.current = 0;
     setSelectedReciterId(newId);
     reciterIdRef.current = newId;
     try {

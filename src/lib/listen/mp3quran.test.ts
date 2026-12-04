@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   mapLegacyReciterId,
+  readerToListenReciterId,
+  mp3QuranToReaderReciterIds,
   buildListenAudioUrl,
   sortListenReciters,
   DEFAULT_LISTEN_RECITER_ID,
@@ -26,6 +28,24 @@ describe("mp3quran helper utilities", () => {
 
     it("has default reciter set to 123 (Mishary)", () => {
       expect(DEFAULT_LISTEN_RECITER_ID).toBe(123);
+    });
+  });
+
+  describe("unidirectional Reader <-> MP3Quran mappings", () => {
+    it("maps MP3Quran IDs to exact Reader IDs without colliding numeric IDs", () => {
+      expect(mp3QuranToReaderReciterIds(4)).toEqual([8]);   // Abu Bakr Al Shatri (never Reader 3/4 Abdul Basit)
+      expect(mp3QuranToReaderReciterIds(1)).toEqual([32]);  // Ibrahim Al-Akhdar (never Reader 1 Mishary)
+      expect(mp3QuranToReaderReciterIds(123)).toEqual([1]);
+      expect(mp3QuranToReaderReciterIds(118)).toEqual([14]);
+      expect(mp3QuranToReaderReciterIds(11802)).toEqual([15]);
+      expect(mp3QuranToReaderReciterIds(112)).toEqual([17]);
+    });
+
+    it("maps Reader IDs to MP3Quran IDs cleanly", () => {
+      expect(readerToListenReciterId(1)).toBe(123);
+      expect(readerToListenReciterId(8)).toBe(4);
+      expect(readerToListenReciterId(14)).toBe(118);
+      expect(readerToListenReciterId(32)).toBe(1);
     });
   });
 

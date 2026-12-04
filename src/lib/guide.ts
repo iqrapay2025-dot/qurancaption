@@ -275,8 +275,8 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         body: "Practice your new lesson with repeating audio (3x, 5x, 10x, 20x), speed adjustments, and hide Arabic text to test yourself line by line.",
       },
       {
-        title: "604-Page Mushaf progress grid",
-        body: "Track your progress on an interactive 604-page Madani Mushaf grid color-coded by status (New, Learning, Memorized, Weak), with Juz filtering and completion pace estimations.",
+        title: "604-Page Mushaf progress grid & Pace Forecast",
+        body: "Track your progress on an interactive 604-page Madani Mushaf grid color-coded by status (New, Learning, Memorized, Weak) with Juz filtering, while your dashboard Pace Forecast displays your plan start date, estimated Hifz finish date, and current Muraja'ah cycle end date.",
       },
       {
         title: "Missed days backlog & backups",

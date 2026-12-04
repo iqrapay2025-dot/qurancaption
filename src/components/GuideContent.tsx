@@ -672,6 +672,67 @@ export function GuideContent({ compact = false }: { compact?: boolean }) {
           </div>
         </section>
 
+        {/* Section: Memorization Planner */}
+        {(() => {
+          const plannerSection = GUIDE_SECTIONS.find((s) => s.id === "planner");
+          if (!plannerSection) return null;
+          return (
+            <section id="planner" aria-labelledby="heading-planner" className="scroll-mt-32 sm:scroll-mt-24 space-y-4">
+              <div className="border-b border-border pb-3">
+                <a
+                  href="#planner"
+                  className="group inline-flex items-center gap-2 text-foreground hover:text-gold transition-colors focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
+                >
+                  <h2 id="heading-planner" className="text-2xl sm:text-3xl font-bold tracking-tight">
+                    {plannerSection.title}
+                  </h2>
+                  <span className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity text-lg font-normal" aria-hidden="true">
+                    #
+                  </span>
+                </a>
+                <p className="mt-2 text-sm sm:text-base leading-relaxed text-muted-foreground">
+                  {plannerSection.summary}
+                </p>
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {plannerSection.subsections?.map((sub) => (
+                  <div key={sub.title} className="rounded-sm border border-border bg-card p-4">
+                    <h3 className="font-semibold text-sm sm:text-base text-foreground">
+                      {sub.title}
+                    </h3>
+                    <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
+                      {sub.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <TourAction
+                  tourId="planner"
+                  route="/planner"
+                  label={plannerSection.tourLabel || "Take Planner tour"}
+                />
+                <Link
+                  href="/planner"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span>{plannerSection.pageLabel || "Open Planner"}</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/planner/setup"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border bg-card px-4 py-2 text-xs sm:text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span>Create Your Plan</span>
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+          );
+        })()}
+
         {/* Section 3: Listen Quran */}
         <section id="listen" aria-labelledby="heading-listen" className="scroll-mt-32 sm:scroll-mt-24 space-y-4">
           <div className="border-b border-border pb-3">

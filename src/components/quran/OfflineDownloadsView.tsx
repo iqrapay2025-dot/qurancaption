@@ -19,10 +19,10 @@ import {
   deleteOfflineSurah,
   clearAllOfflineData,
   formatBytes,
-  getReciterAliasIds,
   subscribeOfflineStorage,
   type OfflineDownloadSummary,
 } from "@/lib/offline/db";
+import { readerToListenReciterId } from "@/lib/listen/mp3quran";
 
 export function OfflineDownloadsView() {
   const {
@@ -171,7 +171,9 @@ export function OfflineDownloadsView() {
             const readHref = isOnline ? `/quran/${item.surah}` : `/offline/read?surah=${item.surah}`;
             const mushafPage = item.mushafPages?.[0] || 1;
             const mushafHref = isOnline ? `/mushaf/${mushafPage}` : `/offline/mushaf?page=${mushafPage}`;
-            const targetReciter = item.reciterId || 123;
+            const primaryReciter = item.reciters?.[0];
+            const targetReciter = primaryReciter?.reciterId || item.reciterId || 123;
+            const isListenStore = primaryReciter ? primaryReciter.hasFullAudio : !primaryReciter;
 
             return (
               <div
@@ -237,8 +239,10 @@ export function OfflineDownloadsView() {
                     )
                   )}
                   {item.hasAudio && (() => {
-                    const activeAliases = getReciterAliasIds(currentReciterId);
-                    const isThisSurah = currentSurah === item.surah && activeAliases.includes(targetReciter);
+                    const reciterMatches = isListenStore
+                      ? currentReciterId === targetReciter
+                      : readerToListenReciterId(targetReciter) === currentReciterId;
+                    const isThisSurah = currentSurah === item.surah && reciterMatches;
                     const isPlayingThis = isThisSurah && isAudioPlaying;
                     const sameTrackLoaded =
                       isThisSurah &&
@@ -251,7 +255,10 @@ export function OfflineDownloadsView() {
                       } else if (sameTrackLoaded) {
                         audioPlay();
                       } else {
-                        audioLoadSurah(item.surah, targetReciter, { autoplay: true });
+                        audioLoadSurah(item.surah, targetReciter, {
+                          autoplay: true,
+                          reciterNamespace: isListenStore ? "mp3quran" : "legacy",
+                        });
                       }
                     };
 

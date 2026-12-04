@@ -31,11 +31,11 @@ import {
   clearAllOfflineData,
   ensurePersistentStorage,
   formatBytes,
-  getReciterAliasIds,
   subscribeOfflineStorage,
   type OfflineDownloadSummary,
   type StorageUsageSummary,
 } from "@/lib/offline/db";
+import { readerToListenReciterId } from "@/lib/listen/mp3quran";
 import {
   downloadCompleteQuranText,
   downloadMushafRange,
@@ -707,14 +707,20 @@ export default function OfflinePage() {
                       : d.hasAudio && d.reciterId
                       ? [{ reciterId: d.reciterId, reciterName: d.reciterName || "Reciter", totalBytes: d.totalBytes, hasVerseAudio: true, hasFullAudio: true }]
                       : [];
-                  const primaryReciterId = recitersList[0]?.reciterId || d.reciterId || 123;
-                  const activeReciterAliases = getReciterAliasIds(currentReciterId);
+                  const primaryReciter = recitersList[0];
+                  const primaryReciterId = primaryReciter?.reciterId || d.reciterId || 123;
+                  const isReciterMatching = (targetRecId: number, isListenFull?: boolean) => {
+                    if (isListenFull === false) {
+                      return readerToListenReciterId(targetRecId) === currentReciterId;
+                    }
+                    return currentReciterId === targetRecId;
+                  };
                   const isThisSurah = currentSurah === d.surah;
-                  const matchesActiveReciter = activeReciterAliases.includes(primaryReciterId);
+                  const matchesActiveReciter = isReciterMatching(primaryReciterId, primaryReciter?.hasFullAudio);
                   const isPlayingThis = isThisSurah && matchesActiveReciter && isAudioPlaying;
 
-                  const playForReciter = (targetReciterId: number) => {
-                    const isMatchingRec = isThisSurah && activeReciterAliases.includes(targetReciterId);
+                  const playForReciter = (targetReciterId: number, isListenFull?: boolean) => {
+                    const isMatchingRec = isThisSurah && isReciterMatching(targetReciterId, isListenFull);
                     const sameTrackLoaded =
                       isMatchingRec &&
                       Boolean(audioUrl) &&
@@ -725,7 +731,10 @@ export default function OfflinePage() {
                     } else if (sameTrackLoaded) {
                       audioPlay();
                     } else {
-                      audioLoadSurah(d.surah, targetReciterId, { autoplay: true });
+                      audioLoadSurah(d.surah, targetReciterId, {
+                        autoplay: true,
+                        reciterNamespace: isListenFull === false ? "legacy" : "mp3quran",
+                      });
                     }
                   };
 
@@ -787,16 +796,16 @@ export default function OfflinePage() {
                               {recitersList.map((rec) => {
                                 const isPlayingRec =
                                   isThisSurah &&
-                                  activeReciterAliases.includes(rec.reciterId) &&
+                                  isReciterMatching(rec.reciterId, rec.hasFullAudio) &&
                                   isAudioPlaying;
                                 return (
                                   <div
-                                    key={rec.reciterId}
+                                    key={`${rec.reciterId}_${rec.hasFullAudio ? "f" : "v"}`}
                                     className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-[11px]"
                                   >
                                     <button
                                       type="button"
-                                      onClick={() => playForReciter(rec.reciterId)}
+                                      onClick={() => playForReciter(rec.reciterId, rec.hasFullAudio)}
                                       className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                                     >
                                       {isPlayingRec ? <Pause size={11} className="fill-current" /> : <Play size={11} className="fill-current" />}
@@ -823,7 +832,7 @@ export default function OfflinePage() {
                         {d.hasAudio && recitersList.length <= 1 && (
                           <button
                             type="button"
-                            onClick={() => playForReciter(primaryReciterId)}
+                            onClick={() => playForReciter(primaryReciterId, primaryReciter?.hasFullAudio)}
                             className={`px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 text-xs font-semibold ${
                               isPlayingThis
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs"

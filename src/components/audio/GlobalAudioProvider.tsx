@@ -24,6 +24,7 @@ import {
 } from "@/lib/listen/player";
 import {
   mapLegacyReciterId,
+  readerToListenReciterId,
   DEFAULT_LISTEN_RECITER_ID,
   buildListenAudioUrl,
 } from "@/lib/listen/mp3quran";
@@ -40,7 +41,6 @@ import {
 } from "@/lib/audio/single-audio";
 import { saveContinueListening } from "@/lib/library/storage";
 import {
-  getOfflineSurahAudio,
   getOfflineFullAudio,
   listOfflineDownloads,
   subscribeOfflineStorage,
@@ -58,42 +58,98 @@ const FALLBACK_LISTEN_RECITERS: Reciter[] = [
     name: "Mishary Alafasi",
     nameArabic: "مشاري العفاسي",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server8.mp3quran.net/afs/",
+    server: "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
   },
   {
     id: 54,
     name: "Abdulrahman Alsudaes",
     nameArabic: "عبدالرحمن السديس",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server11.mp3quran.net/sds/",
+    server: "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",
   },
   {
-    id: 51,
-    name: "Abdulbasit Abdulsamad",
-    nameArabic: "عبدالباسط عبدالصمد",
+    id: 31,
+    name: "Saud Al-Shuraim",
+    nameArabic: "سعود الشريم",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server7.mp3quran.net/basit/",
+    server: "https://cdn.mp3quran.net/audio/saud-shuraim/r1/",
   },
   {
     id: 102,
     name: "Maher Al Meaqli",
     nameArabic: "ماهر المعيقلي",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server12.mp3quran.net/maher/",
+    server: "https://cdn.mp3quran.net/audio/maher-muaiqly/r3/",
   },
   {
     id: 30,
     name: "Saad Al-Ghamdi",
     nameArabic: "سعد الغامدي",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server7.mp3quran.net/ghamdi/",
+    server: "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+  },
+  {
+    id: 51,
+    name: "Abdulbasit Abdulsamad",
+    nameArabic: "عبدالباسط عبدالصمد",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
   },
   {
     id: 118,
-    name: "Mahmoud Khalil Al-Hussary",
-    nameArabic: "محمود خليل الحصري",
+    name: "Mahmoud Khalil Al-Hussary (Murattal)",
+    nameArabic: "محمود خليل الحصري - مرتل",
     style: "Hafs A'n Assem - Murattal",
-    server: "https://server13.mp3quran.net/husr/",
+    server: "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+  },
+  {
+    id: 11802,
+    name: "Mahmoud Khalil Al-Hussary (Mujawwad)",
+    nameArabic: "محمود خليل الحصري - مجود",
+    style: "Hafs A'n Assem - Almusshaf Al Mojawwad",
+    server: "https://cdn.mp3quran.net/audio/mahmoud-husary/r2/",
+  },
+  {
+    id: 112,
+    name: "Mohammed Siddiq Al-Minshawi",
+    nameArabic: "محمد صديق المنشاوي",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/muhammad-minshawi/r3/",
+  },
+  {
+    id: 92,
+    name: "Yasser Al-Dosari",
+    nameArabic: "ياسر الدوسري",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
+  },
+  {
+    id: 4,
+    name: "Shaik Abu Bakr Al Shatri",
+    nameArabic: "شيخ أبو بكر الشاطري",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/",
+  },
+  {
+    id: 86,
+    name: "Nasser Alqatami",
+    nameArabic: "ناصر القطامي",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
+  },
+  {
+    id: 221,
+    name: "Raad Al Kurdi",
+    nameArabic: "رعد محمد الكردي",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/raad-kurdi/r1/",
+  },
+  {
+    id: 12,
+    name: "Idrees Abkr",
+    nameArabic: "إدريس أبكر",
+    style: "Hafs A'n Assem - Murattal",
+    server: "https://cdn.mp3quran.net/audio/idrees-abkar/r1/",
   },
 ];
 
@@ -143,7 +199,12 @@ export interface GlobalAudioContextValue {
   loadSurah: (
     surahNum: number,
     reciterId?: number,
-    options?: { autoplay?: boolean; initialTime?: number; preserveIfSame?: boolean }
+    options?: {
+      autoplay?: boolean;
+      initialTime?: number;
+      preserveIfSame?: boolean;
+      reciterNamespace?: "mp3quran" | "legacy";
+    }
   ) => void;
   selectReciter: (newReciterId: number) => void;
   retry: () => void;
@@ -170,8 +231,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   // Chapters & reciters catalog
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [reciters, setReciters] = useState<Reciter[]>([]);
+  const [recitersLoaded, setRecitersLoaded] = useState<boolean>(false);
   const recitersRef = useRef<Reciter[]>([]);
   recitersRef.current = reciters;
+  const recitersLoadedRef = useRef<boolean>(false);
+  recitersLoadedRef.current = recitersLoaded;
 
   // Core playback state
   const [surah, setSurah] = useState<number>(1);
@@ -220,6 +284,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   const knownDurationRef = useRef<number>(0);
   const wasPlayingBeforeHiddenRef = useRef<boolean>(false);
   const loadedKeyRef = useRef<string>("");
+  const fetchSeqRef = useRef<number>(0);
   const [restored, setRestored] = useState<boolean>(false);
 
   const clearStallWatchdog = useCallback(() => {
@@ -238,6 +303,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       const json = serializeAudioState({
         surah: surahRef.current,
         reciterId: reciterIdRef.current,
+        reciterNamespace: "mp3quran",
         currentTime: timeToSave,
         speed: speedRef.current,
         repeatMode: repeatModeRef.current,
@@ -426,6 +492,12 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
           setReciters(merged);
           recitersRef.current = merged;
         }
+      })
+      .finally(() => {
+        if (active) {
+          recitersLoadedRef.current = true;
+          setRecitersLoaded(true);
+        }
       });
 
     return () => {
@@ -448,9 +520,12 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       const legacyRepeat = localStorage.getItem(LEGACY_STORAGE_KEYS.repeat) as RepeatMode;
       const legacyVol = Number(localStorage.getItem(LEGACY_STORAGE_KEYS.volume));
 
-      const parsedReciter = mapLegacyReciterId(parsed.reciterId);
+      const parsedReciter =
+        parsed.reciterNamespace === "mp3quran"
+          ? parsed.reciterId
+          : mapLegacyReciterId(parsed.reciterId);
       const mappedLegacyReciter =
-        Number.isInteger(legacyReciter) && legacyReciter > 0 ? mapLegacyReciterId(legacyReciter) : null;
+        Number.isInteger(legacyReciter) && legacyReciter > 0 ? legacyReciter : null;
 
       const finalSurah = hasUnified
         ? parsed.surah
@@ -503,8 +578,9 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     setRestored(true);
   }, []);
 
-  // Fetch audio url whenever surah or reciter changes
+  // Fetch audio url whenever surah, reciter, or catalog readiness changes
   const fetchAudio = useCallback(async (surahNum: number, reciterNum: number) => {
+    const seq = ++fetchSeqRef.current;
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
     const targetKey = `${surahNum}_${reciterNum}`;
     if (
@@ -524,36 +600,24 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         const fullOffline = await getOfflineFullAudio(surahNum, reciterNum, {
           allowAnyReciterFallback: isOffline,
         });
+        if (seq !== fetchSeqRef.current) return;
         if (fullOffline?.audioUrl) {
-          const normalizedOfflineReciter =
-            fullOffline.reciterId && fullOffline.reciterId > 0
-              ? mapLegacyReciterId(fullOffline.reciterId)
-              : reciterNum;
-          loadedKeyRef.current = `${surahNum}_${normalizedOfflineReciter}`;
+          const resolvedOfflineReciter =
+            fullOffline.sourceStore === "reader"
+              ? readerToListenReciterId(fullOffline.reciterId)
+              : fullOffline.reciterId;
+          loadedKeyRef.current = `${surahNum}_${resolvedOfflineReciter}`;
           setAudioUrl(fullOffline.audioUrl);
-          if (normalizedOfflineReciter !== reciterNum) {
-            setReciterId(normalizedOfflineReciter);
-          }
-          setLoading(false);
-          return;
-        }
-        const offline = await getOfflineSurahAudio(surahNum, reciterNum, {
-          allowAnyReciterFallback: isOffline,
-        });
-        if (offline?.fullAudioUrl) {
-          const normalizedOfflineReciter =
-            offline.reciterId && offline.reciterId > 0
-              ? mapLegacyReciterId(offline.reciterId)
-              : reciterNum;
-          loadedKeyRef.current = `${surahNum}_${normalizedOfflineReciter}`;
-          setAudioUrl(offline.fullAudioUrl);
-          if (normalizedOfflineReciter !== reciterNum) {
-            setReciterId(normalizedOfflineReciter);
+          if (resolvedOfflineReciter > 0 && resolvedOfflineReciter !== reciterNum) {
+            reciterIdRef.current = resolvedOfflineReciter;
+            setReciterId(resolvedOfflineReciter);
           }
           setLoading(false);
           return;
         }
       } catch {}
+
+      if (seq !== fetchSeqRef.current) return;
 
       // If offline and not saved locally, show clean informative message instead of remote CDN error
       if (isOffline) {
@@ -566,10 +630,12 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         return;
       }
 
-      // 2. Direct MP3Quran CDN stream URL if reciter server is known
-      let server = recitersRef.current.find((r) => r.id === reciterNum)?.server;
+      // 2. Direct MP3Quran CDN stream URL if reciter server is known (or in featured fallback list)
+      let server =
+        recitersRef.current.find((r) => r.id === reciterNum)?.server ??
+        FALLBACK_LISTEN_RECITERS.find((r) => r.id === reciterNum)?.server;
       if (!server && reciterNum === DEFAULT_LISTEN_RECITER_ID) {
-        server = "https://server8.mp3quran.net/afs/";
+        server = "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/";
       }
       if (server) {
         const url = buildListenAudioUrl(server, surahNum);
@@ -579,26 +645,36 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         return;
       }
 
-      // 3. Fallback to /api/quran/audio if reciters catalog is still loading
-      const res = await fetch(`/api/quran/audio?surah=${surahNum}&reciter=${reciterNum}`);
-      if (res.ok) {
-        const data = await res.json();
-        const url = typeof data?.audioUrl === "string" ? data.audioUrl : null;
-        if (url) {
-          loadedKeyRef.current = targetKey;
-          setAudioUrl(url);
-          setLoading(false);
-          return;
+      // 3. Wait for /api/listen/reciters catalog before deciding stream is unavailable
+      // (Never query /api/quran/audio with low MP3Quran IDs 1..49 while catalog loads, as IDs collide!)
+      if (!recitersLoadedRef.current) {
+        return;
+      }
+
+      // 4. Only allow /api/quran/audio fallback for unambiguous IDs > 49 not present in the catalog
+      if (reciterNum > 49) {
+        const res = await fetch(`/api/quran/audio?surah=${surahNum}&reciter=${reciterNum}`);
+        if (seq !== fetchSeqRef.current) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (seq !== fetchSeqRef.current) return;
+          const url = typeof data?.audioUrl === "string" ? data.audioUrl : null;
+          if (url) {
+            loadedKeyRef.current = targetKey;
+            setAudioUrl(url);
+            setLoading(false);
+            return;
+          }
         }
       }
-      throw new Error("Recitation audio could not be loaded.");
+      throw new Error("Recitation stream for this reciter could not be loaded.");
     } catch (e) {
+      if (seq !== fetchSeqRef.current) return;
       loadedKeyRef.current = "";
       setError(e instanceof Error ? e.message : "Failed to load audio stream.");
       setAudioUrl(null);
       setIsPlaying(false);
       shouldAutoPlayRef.current = false;
-    } finally {
       setLoading(false);
     }
   }, []);
@@ -606,7 +682,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!restored) return;
     fetchAudio(surah, reciterId);
-  }, [restored, surah, reciterId, reciters.length, fetchAudio]);
+  }, [restored, surah, reciterId, recitersLoaded, reciters.length, fetchAudio]);
 
   // Refresh audio source when offline storage changes (e.g. a Surah is downloaded)
   useEffect(() => {
@@ -913,11 +989,20 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     (
       surahNum: number,
       newReciterId?: number,
-      options?: { autoplay?: boolean; initialTime?: number; preserveIfSame?: boolean }
+      options?: {
+        autoplay?: boolean;
+        initialTime?: number;
+        preserveIfSame?: boolean;
+        reciterNamespace?: "mp3quran" | "legacy";
+      }
     ) => {
       if (surahNum < 1 || surahNum > 114) return;
       const mappedReciter =
-        newReciterId && newReciterId > 0 ? mapLegacyReciterId(newReciterId) : undefined;
+        newReciterId && newReciterId > 0
+          ? options?.reciterNamespace === "legacy"
+            ? readerToListenReciterId(newReciterId)
+            : newReciterId
+          : undefined;
       const targetReciter = mappedReciter ?? reciterIdRef.current;
       const sameTrack =
         surahNum === surahRef.current && targetReciter === reciterIdRef.current;
@@ -951,12 +1036,15 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       }
 
       clearStallWatchdog();
+      loadedKeyRef.current = "";
       knownDurationRef.current = 0;
       if (options?.autoplay) {
         shouldAutoPlayRef.current = true;
       }
+      surahRef.current = surahNum;
       setSurah(surahNum);
       if (mappedReciter) {
+        reciterIdRef.current = mappedReciter;
         setReciterId(mappedReciter);
         try {
           localStorage.setItem(LEGACY_STORAGE_KEYS.reciter, String(mappedReciter));
@@ -973,6 +1061,18 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       setCurrentTime(nextTime);
       try {
         localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(surahNum));
+        localStorage.setItem(
+          GLOBAL_AUDIO_STORAGE_KEY,
+          serializeAudioState({
+            surah: surahNum,
+            reciterId: targetReciter,
+            reciterNamespace: "mp3quran",
+            currentTime: nextTime,
+            speed: speedRef.current,
+            repeatMode: repeatModeRef.current,
+            volume: volumeRef.current,
+          })
+        );
       } catch {}
     },
     [play, seek, clearStallWatchdog]
@@ -981,12 +1081,25 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   const selectReciter = useCallback((newReciterId: number) => {
     if (!newReciterId || newReciterId <= 0) return;
     clearStallWatchdog();
+    loadedKeyRef.current = "";
     knownDurationRef.current = 0;
-    const mapped = mapLegacyReciterId(newReciterId);
     shouldAutoPlayRef.current = isPlaying;
-    setReciterId(mapped);
+    reciterIdRef.current = newReciterId;
+    setReciterId(newReciterId);
     try {
-      localStorage.setItem(LEGACY_STORAGE_KEYS.reciter, String(mapped));
+      localStorage.setItem(LEGACY_STORAGE_KEYS.reciter, String(newReciterId));
+      localStorage.setItem(
+        GLOBAL_AUDIO_STORAGE_KEY,
+        serializeAudioState({
+          surah: surahRef.current,
+          reciterId: newReciterId,
+          reciterNamespace: "mp3quran",
+          currentTime: currentTimeRef.current,
+          speed: speedRef.current,
+          repeatMode: repeatModeRef.current,
+          volume: volumeRef.current,
+        })
+      );
     } catch {}
   }, [isPlaying, clearStallWatchdog]);
 
@@ -1226,6 +1339,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         const json = serializeAudioState({
           surah,
           reciterId,
+          reciterNamespace: "mp3quran",
           currentTime: timeToSave,
           speed,
           repeatMode,
@@ -1254,6 +1368,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         const json = serializeAudioState({
           surah,
           reciterId,
+          reciterNamespace: "mp3quran",
           currentTime: currentTimeRef.current,
           speed,
           repeatMode,

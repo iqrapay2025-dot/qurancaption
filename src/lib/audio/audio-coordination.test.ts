@@ -65,6 +65,18 @@ describe("saved-state serialization and restoration", () => {
     const restored = parseSavedAudioState(json, new Set([1, 2, 3]));
     expect(restored.reciterId).toBe(1); // fallen back to 1
   });
+
+  it("round-trips reciterNamespace='mp3quran' without affecting legacy IDs", () => {
+    const json = serializeAudioState({
+      surah: 2,
+      reciterId: 4, // Abu Bakr Al Shatri in MP3Quran namespace
+      reciterNamespace: "mp3quran",
+      currentTime: 42.5,
+    });
+    const restored = parseSavedAudioState(json);
+    expect(restored.reciterId).toBe(4);
+    expect(restored.reciterNamespace).toBe("mp3quran");
+  });
 });
 
 describe("single-audio coordination", () => {

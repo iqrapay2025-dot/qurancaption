@@ -6,6 +6,7 @@ import {
   DB_VERSION,
   getAllFromStore,
   getReciterAliasIds,
+  matchesListenOfflineAudio,
   saveOfflineFullAudio,
   getOfflineFullAudio,
   saveOfflineSurahAudio,
@@ -235,6 +236,21 @@ describe("Offline DB & Storage Helpers", () => {
     expect(basit).toContain(4);
   });
 
+  it("matches listen offline audio keys strictly without ID collision", () => {
+    const keys = {
+      fullAudioKeys: new Set(["1_51"]),
+      verseAudioKeys: new Set(["2_1"]),
+    };
+
+    // Listen 51 (Abdulbasit) matches 1_51, while Listen 4 (Abu Bakr Al Shatri) must NOT match 1_51
+    expect(matchesListenOfflineAudio(keys, 1, 51)).toBe(true);
+    expect(matchesListenOfflineAudio(keys, 1, 4)).toBe(false);
+
+    // Listen 123 (Mishary) matches Reader 1 (2_1), while Listen 1 (Ibrahim Al-Akdar) must NOT match 2_1
+    expect(matchesListenOfflineAudio(keys, 2, 123)).toBe(true);
+    expect(matchesListenOfflineAudio(keys, 2, 1)).toBe(false);
+  });
+
   it("safely handles missing stores in getAllFromStore without crashing", async () => {
     const mockDbMissingStore = {
       objectStoreNames: {
@@ -285,13 +301,17 @@ describe("Offline DB Behavioral Integration", () => {
     restore();
   });
 
-  it("enforces strict reciter matching unless allowAnyReciterFallback is enabled", async () => {
+  it("enforces strict reciter matching without colliding IDs unless allowAnyReciterFallback is enabled", async () => {
     await saveOfflineFullAudio(1, 123, "Mishary Alafasi", new Blob(["abc"], { type: "audio/mpeg" }));
 
-    // Alias match (1 -> 123) succeeds strictly
-    const aliasHit = await getOfflineFullAudio(1, 1);
-    expect(aliasHit).not.toBeNull();
-    expect(aliasHit?.reciterId).toBe(123);
+    // Exact MP3Quran match succeeds strictly
+    const exactHit = await getOfflineFullAudio(1, 123);
+    expect(exactHit).not.toBeNull();
+    expect(exactHit?.reciterId).toBe(123);
+    expect(exactHit?.sourceStore).toBe("full");
+
+    // Colliding low MP3Quran ID (1 = Ibrahim Al-Akdar) must NOT match Mishary (123) in strict mode
+    expect(await getOfflineFullAudio(1, 1)).toBeNull();
 
     // Different reciter (54 = Sudais) returns null in strict mode
     const strictMiss = await getOfflineFullAudio(1, 54);
@@ -302,10 +322,15 @@ describe("Offline DB Behavioral Integration", () => {
     expect(fallbackHit).not.toBeNull();
     expect(fallbackHit?.reciterId).toBe(123);
 
-    // Same strict vs fallback check for verse audio store
+    // Reader verse audio (Reader ID 1 = Mishary) resolves to Listen Mishary (123), NOT Listen 1 (Ibrahim Al-Akdar)
     await saveOfflineSurahAudio(2, 1, "Mishary", [
       { verseKey: "2:1", blob: new Blob(["v1"], { type: "audio/mpeg" }), mimeType: "audio/mpeg" },
     ]);
+    const readerToListenHit = await getOfflineFullAudio(2, 123);
+    expect(readerToListenHit?.reciterId).toBe(1);
+    expect(readerToListenHit?.sourceStore).toBe("reader");
+    expect(await getOfflineFullAudio(2, 1)).toBeNull();
+
     expect(await getOfflineSurahAudio(2, 54)).toBeNull();
     const verseFallback = await getOfflineSurahAudio(2, 54, { allowAnyReciterFallback: true });
     expect(verseFallback?.files).toHaveLength(1);

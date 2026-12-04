@@ -99,13 +99,19 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
   // Audio Playback
   const [reciters, setReciters] = useState<Reciter[]>([]);
   const [reciterId, setReciterId] = useState<number>(DEFAULT_RECITER);
+  const reciterIdRef = useRef<number>(DEFAULT_RECITER);
+  reciterIdRef.current = reciterId;
+  const playSeqRef = useRef<number>(0);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("qcs-quran-reciter");
       if (saved) {
         const parsed = Number(saved);
-        if (Number.isInteger(parsed) && parsed > 0) setReciterId(parsed);
+        if (Number.isInteger(parsed) && parsed > 0) {
+          reciterIdRef.current = parsed;
+          setReciterId(parsed);
+        }
       }
     } catch {}
   }, []);
@@ -134,7 +140,14 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
 
   // Save Reciter preference
   const handleSelectReciter = (id: number) => {
+    playSeqRef.current += 1;
+    reciterIdRef.current = id;
     setReciterId(id);
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+    setIsPlaying(false);
+    setActiveAyahKey(null);
     try {
       localStorage.setItem("qcs-quran-reciter", String(id));
     } catch {}
@@ -328,9 +341,10 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
 
     notifyAudioPlaybackStarted("reader");
 
-    const [sStr, aStr] = verseKey.split(":");
+    const [sStr] = verseKey.split(":");
     const surah = parseInt(sStr, 10);
-    const ayah = parseInt(aStr, 10);
+    const reqReciter = reciterIdRef.current;
+    const seq = ++playSeqRef.current;
 
     try {
       let audioUrlToPlay: string | null = null;
@@ -338,20 +352,24 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
       // 1. Try offline stored verse audio
       try {
         const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-        const offlineAudio = await getOfflineSurahAudio(surah, reciterId, {
+        const offlineAudio = await getOfflineSurahAudio(surah, reqReciter, {
           allowAnyReciterFallback: isOffline,
         });
+        if (seq !== playSeqRef.current || reqReciter !== reciterIdRef.current) return;
         const matchOffline = offlineAudio?.files?.find((f) => f.verseKey === verseKey);
         if (matchOffline?.audioUrl) {
           audioUrlToPlay = matchOffline.audioUrl;
         }
       } catch {}
 
+      if (seq !== playSeqRef.current || reqReciter !== reciterIdRef.current) return;
+
       // 2. Fetch from network if not cached offline
       if (!audioUrlToPlay) {
-        const res = await fetch(`/api/quran/audio?surah=${surah}&reciter=${reciterId}`);
+        const res = await fetch(`/api/quran/audio?surah=${surah}&reciter=${reqReciter}`);
         if (!res.ok) throw new Error("Failed to load audio");
         const audioData = await res.json();
+        if (seq !== playSeqRef.current || reqReciter !== reciterIdRef.current) return;
         const files: { verseKey: string; audioUrl: string }[] = audioData.files || [];
         const match = files.find((f) => f.verseKey === verseKey);
 
@@ -360,6 +378,8 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
         }
         audioUrlToPlay = match.audioUrl;
       }
+
+      if (seq !== playSeqRef.current || reqReciter !== reciterIdRef.current) return;
 
       if (!audioRef.current) {
         audioRef.current = new Audio();
