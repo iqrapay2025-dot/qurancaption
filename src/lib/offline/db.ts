@@ -321,6 +321,64 @@ export async function getAllFromStore<T>(db: IDBDatabase, storeName: string): Pr
   });
 }
 
+/**
+ * Stream metadata from an IndexedDB store using a cursor so multi-MB audio/text
+ * blobs are never materialized all at once during listings or storage summaries.
+ */
+async function getAllMetadataFromStore<TRecord, TMeta>(
+  db: IDBDatabase,
+  storeName: string,
+  project: (record: TRecord) => TMeta
+): Promise<TMeta[]> {
+  if (!db || !db.objectStoreNames || !db.objectStoreNames.contains(storeName)) {
+    return [];
+  }
+  return new Promise((resolve) => {
+    let resolved = false;
+    const results: TMeta[] = [];
+    const finish = (out: TMeta[]) => {
+      if (!resolved) {
+        resolved = true;
+        resolve(out);
+      }
+    };
+
+    const timer = setTimeout(() => finish(results), 15000);
+    try {
+      const tx = db.transaction(storeName, "readonly");
+      tx.onabort = () => {
+        clearTimeout(timer);
+        finish(results);
+      };
+      tx.onerror = () => {
+        clearTimeout(timer);
+        finish(results);
+      };
+
+      const req = tx.objectStore(storeName).openCursor();
+      req.onsuccess = (event) => {
+        const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
+        if (!cursor) {
+          clearTimeout(timer);
+          finish(results);
+          return;
+        }
+        try {
+          results.push(project(cursor.value as TRecord));
+        } catch {}
+        cursor.continue();
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        finish(results);
+      };
+    } catch {
+      clearTimeout(timer);
+      finish(results);
+    }
+  });
+}
+
 async function getAllKeysFromStore(db: IDBDatabase, storeName: string): Promise<IDBValidKey[]> {
   if (!db || !db.objectStoreNames || !db.objectStoreNames.contains(storeName)) {
     return [];
@@ -672,11 +730,89 @@ export async function deleteOfflineSurahAudio(surah: number, reciterId: number):
   } catch {}
 }
 
+type OfflineSurahContentMeta = {
+  surah: number;
+  chapter?: Chapter;
+  versesCount: number;
+  downloadedAt: number;
+  sizeBytes: number;
+};
+
+type OfflineSurahAudioMeta = {
+  surah: number;
+  reciterId: number;
+  reciterName: string;
+  filesCount: number;
+  downloadedAt: number;
+  totalBytes: number;
+};
+
+type OfflineFullAudioMeta = {
+  surah: number;
+  reciterId: number;
+  reciterName: string;
+  downloadedAt: number;
+  sizeBytes: number;
+};
+
+type OfflineMushafPageMeta = {
+  page_number: number;
+  surahIds: number[];
+  downloadedAt: number;
+  sizeBytes: number;
+};
+
+type OfflineAdhkarAudioMeta = {
+  category: string;
+  categories?: string[];
+  sizeBytes: number;
+  downloadedAt: number;
+};
+
+const projectSurahContentMeta = (c: OfflineSurahContent): OfflineSurahContentMeta => ({
+  surah: c.surah,
+  chapter: c.chapter,
+  versesCount: c.verses?.length || 0,
+  downloadedAt: c.downloadedAt,
+  sizeBytes: c.sizeBytes || 0,
+});
+
+const projectSurahAudioMeta = (a: OfflineSurahAudio): OfflineSurahAudioMeta => ({
+  surah: a.surah,
+  reciterId: a.reciterId,
+  reciterName: a.reciterName,
+  filesCount: a.files?.length || 0,
+  downloadedAt: a.downloadedAt,
+  totalBytes: a.totalBytes || 0,
+});
+
+const projectFullAudioMeta = (fa: OfflineFullAudio): OfflineFullAudioMeta => ({
+  surah: fa.surah,
+  reciterId: fa.reciterId,
+  reciterName: fa.reciterName,
+  downloadedAt: fa.downloadedAt,
+  sizeBytes: fa.sizeBytes || 0,
+});
+
+const projectMushafPageMeta = (p: OfflineMushafPage): OfflineMushafPageMeta => ({
+  page_number: p.page_number,
+  surahIds: p.data?.surahs?.length ? p.data.surahs.map((s) => s.id) : [],
+  downloadedAt: p.downloadedAt,
+  sizeBytes: p.sizeBytes || 0,
+});
+
+const projectAdhkarAudioMeta = (a: OfflineAdhkarAudioRecord): OfflineAdhkarAudioMeta => ({
+  category: a.category,
+  categories: a.categories,
+  sizeBytes: a.sizeBytes || 0,
+  downloadedAt: a.downloadedAt || 0,
+});
+
 function buildDownloadsSummary(
-  contents: OfflineSurahContent[],
-  audios: OfflineSurahAudio[],
-  fullAudios: OfflineFullAudio[],
-  mushafPages: OfflineMushafPage[]
+  contents: OfflineSurahContentMeta[],
+  audios: OfflineSurahAudioMeta[],
+  fullAudios: OfflineFullAudioMeta[],
+  mushafPages: OfflineMushafPageMeta[]
 ): OfflineDownloadSummary[] {
   const map = new Map<number, OfflineDownloadSummary>();
 
@@ -716,7 +852,7 @@ function buildDownloadsSummary(
       surah: c.surah,
       surahName: c.chapter?.nameSimple || meta?.name_simple || `Surah ${c.surah}`,
       surahNameArabic: c.chapter?.nameArabic || meta?.name_arabic || "",
-      versesCount: c.chapter?.versesCount || meta?.verses_count || c.verses?.length || 0,
+      versesCount: c.chapter?.versesCount || meta?.verses_count || c.versesCount || 0,
       hasText: true,
       hasAudio: false,
       hasMushaf: false,
@@ -736,7 +872,7 @@ function buildDownloadsSummary(
         surah: a.surah,
         surahName: meta?.name_simple || `Surah ${a.surah}`,
         surahNameArabic: meta?.name_arabic || "",
-        versesCount: meta?.verses_count || a.files?.length || 0,
+        versesCount: meta?.verses_count || a.filesCount || 0,
         hasText: false,
         hasAudio: true,
         hasMushaf: false,
@@ -784,8 +920,8 @@ function buildDownloadsSummary(
 
   // Merge Mushaf Pages (group by Surah)
   for (const p of mushafPages) {
-    const surahsForPage: number[] = p.data?.surahs?.length
-      ? p.data.surahs.map((s) => s.id)
+    const surahsForPage: number[] = p.surahIds.length
+      ? p.surahIds
       : SURAHS_META.filter((sm) => p.page_number >= sm.start_page && p.page_number <= sm.end_page).map((sm) => sm.id);
 
     const targetSurahs = surahsForPage.length > 0 ? surahsForPage : [1];
@@ -825,7 +961,7 @@ function buildDownloadsSummary(
 
 function buildAdhkarCategoriesSummary(
   textRecord: { items?: { category?: string }[]; downloadedAt?: number } | null,
-  audios: OfflineAdhkarAudioRecord[]
+  audios: OfflineAdhkarAudioMeta[]
 ): OfflineAdhkarCategorySummary[] {
   const map = new Map<string, OfflineAdhkarCategorySummary>();
   const ensure = (cat: string) => {
@@ -857,8 +993,8 @@ function buildAdhkarCategoriesSummary(
 }
 
 /**
- * Single-pass reader across all 6 offline IndexedDB stores.
- * Avoids scanning multi-MB audio blobs multiple times on `/offline`.
+ * Single-pass cursor reader across all 6 offline IndexedDB stores.
+ * Streams metadata only so multi-MB blobs are never held in memory together.
  */
 export async function getOfflineOverview(): Promise<OfflineOverview> {
   const emptySummary: StorageUsageSummary = {
@@ -877,15 +1013,35 @@ export async function getOfflineOverview(): Promise<OfflineOverview> {
     const db = await openOfflineDb();
 
     const [contents, audios, fullAudios, mushafPages, adhkarRecords, adhkarAudios] = await Promise.all([
-      getAllFromStore<OfflineSurahContent>(db, STORES.CONTENT),
-      getAllFromStore<OfflineSurahAudio>(db, STORES.AUDIO),
-      getAllFromStore<OfflineFullAudio>(db, STORES.FULL_AUDIO),
-      getAllFromStore<OfflineMushafPage>(db, STORES.MUSHAF),
+      getAllMetadataFromStore<OfflineSurahContent, OfflineSurahContentMeta>(
+        db,
+        STORES.CONTENT,
+        projectSurahContentMeta
+      ),
+      getAllMetadataFromStore<OfflineSurahAudio, OfflineSurahAudioMeta>(
+        db,
+        STORES.AUDIO,
+        projectSurahAudioMeta
+      ),
+      getAllMetadataFromStore<OfflineFullAudio, OfflineFullAudioMeta>(
+        db,
+        STORES.FULL_AUDIO,
+        projectFullAudioMeta
+      ),
+      getAllMetadataFromStore<OfflineMushafPage, OfflineMushafPageMeta>(
+        db,
+        STORES.MUSHAF,
+        projectMushafPageMeta
+      ),
       getAllFromStore<{ id: string; items?: { category?: string }[]; sizeBytes?: number; downloadedAt?: number }>(
         db,
         STORES.ADHKAR
       ),
-      getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO),
+      getAllMetadataFromStore<OfflineAdhkarAudioRecord, OfflineAdhkarAudioMeta>(
+        db,
+        STORES.ADHKAR_AUDIO,
+        projectAdhkarAudioMeta
+      ),
     ]);
 
     const downloads = buildDownloadsSummary(contents, audios, fullAudios, mushafPages);
@@ -949,10 +1105,26 @@ export async function listOfflineDownloads(): Promise<OfflineDownloadSummary[]> 
   try {
     const db = await openOfflineDb();
     const [contents, audios, fullAudios, mushafPages] = await Promise.all([
-      getAllFromStore<OfflineSurahContent>(db, STORES.CONTENT),
-      getAllFromStore<OfflineSurahAudio>(db, STORES.AUDIO),
-      getAllFromStore<OfflineFullAudio>(db, STORES.FULL_AUDIO),
-      getAllFromStore<OfflineMushafPage>(db, STORES.MUSHAF),
+      getAllMetadataFromStore<OfflineSurahContent, OfflineSurahContentMeta>(
+        db,
+        STORES.CONTENT,
+        projectSurahContentMeta
+      ),
+      getAllMetadataFromStore<OfflineSurahAudio, OfflineSurahAudioMeta>(
+        db,
+        STORES.AUDIO,
+        projectSurahAudioMeta
+      ),
+      getAllMetadataFromStore<OfflineFullAudio, OfflineFullAudioMeta>(
+        db,
+        STORES.FULL_AUDIO,
+        projectFullAudioMeta
+      ),
+      getAllMetadataFromStore<OfflineMushafPage, OfflineMushafPageMeta>(
+        db,
+        STORES.MUSHAF,
+        projectMushafPageMeta
+      ),
     ]);
     return buildDownloadsSummary(contents, audios, fullAudios, mushafPages);
   } catch {
@@ -1590,7 +1762,11 @@ export async function getOfflineAdhkarAudioBlob(url: string): Promise<Blob | nul
 export async function isAdhkarCategoryAudioOffline(category: string): Promise<boolean> {
   try {
     const db = await openOfflineDb();
-    const audios = await getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO);
+    const audios = await getAllMetadataFromStore<OfflineAdhkarAudioRecord, OfflineAdhkarAudioMeta>(
+      db,
+      STORES.ADHKAR_AUDIO,
+      projectAdhkarAudioMeta
+    );
     return audios.some((rec) => getRecordCategories(rec).includes(category));
   } catch {
     return false;
@@ -1686,7 +1862,11 @@ export async function listOfflineAdhkarByCategory(): Promise<OfflineAdhkarCatego
       }
     });
     const audios = db.objectStoreNames.contains(STORES.ADHKAR_AUDIO)
-      ? await getAllFromStore<OfflineAdhkarAudioRecord>(db, STORES.ADHKAR_AUDIO)
+      ? await getAllMetadataFromStore<OfflineAdhkarAudioRecord, OfflineAdhkarAudioMeta>(
+          db,
+          STORES.ADHKAR_AUDIO,
+          projectAdhkarAudioMeta
+        )
       : [];
 
     return buildAdhkarCategoriesSummary(textRecord, audios);

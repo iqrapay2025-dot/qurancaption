@@ -19,6 +19,7 @@ import {
   deleteOfflineSurah,
   clearAllOfflineData,
   formatBytes,
+  getReciterAliasIds,
   subscribeOfflineStorage,
   type OfflineDownloadSummary,
 } from "@/lib/offline/db";
@@ -236,11 +237,11 @@ export function OfflineDownloadsView() {
                     )
                   )}
                   {item.hasAudio && (() => {
-                    const isThisSurah = currentSurah === item.surah;
+                    const activeAliases = getReciterAliasIds(currentReciterId);
+                    const isThisSurah = currentSurah === item.surah && activeAliases.includes(targetReciter);
                     const isPlayingThis = isThisSurah && isAudioPlaying;
                     const sameTrackLoaded =
                       isThisSurah &&
-                      currentReciterId === targetReciter &&
                       Boolean(audioUrl) &&
                       !audioError;
 

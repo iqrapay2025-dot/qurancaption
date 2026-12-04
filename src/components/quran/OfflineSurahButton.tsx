@@ -56,7 +56,13 @@ export function OfflineSurahButton({
       const hasAudio = hasVerseAudio || hasFullAudio;
 
       setIsDownloaded(hasContent || hasAudio);
-      setTotalSize(content?.sizeBytes || 0);
+      if (hasContent || hasAudio) {
+        const list = await listOfflineDownloads().catch(() => []);
+        const entry = list.find((d) => d.surah === chapter.id);
+        setTotalSize(entry && entry.totalBytes > 0 ? entry.totalBytes : content?.sizeBytes || 0);
+      } else {
+        setTotalSize(0);
+      }
     } catch {
       setIsDownloaded(false);
     }

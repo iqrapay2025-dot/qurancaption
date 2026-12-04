@@ -193,7 +193,13 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
         saveOfflineMushafPage(data).catch(() => {});
       })
       .catch((err) => {
-        if (active) setError(err?.message || "Failed to load Mushaf page");
+        if (!active) return;
+        const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+        setError(
+          isOffline
+            ? `Mushaf page ${initialPageNumber} is not downloaded for offline reading. Connect to the internet or open a downloaded page.`
+            : err?.message || "Failed to load Mushaf page"
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -213,7 +219,12 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
       setLoading(true);
       setError(null);
       setCurrentPage(p);
-      window.history.pushState(null, "", `/mushaf/${p}`);
+      if (typeof window !== "undefined") {
+        const nextUrl = window.location.pathname.startsWith("/offline/mushaf")
+          ? `/offline/mushaf?page=${p}`
+          : `/mushaf/${p}`;
+        window.history.pushState(null, "", nextUrl);
+      }
 
       try {
         // 1. Try offline IndexedDB cache first
@@ -225,6 +236,11 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
         }
 
         // 2. Fetch from network
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          throw new Error(
+            `Mushaf page ${p} is not downloaded for offline reading. Connect to the internet or open a downloaded page.`
+          );
+        }
         const res = await fetch(`/api/quran/mushaf?page=${p}`);
         if (!res.ok) throw new Error("Failed to load page");
         const data = await res.json();
@@ -236,7 +252,12 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
         if (offline && offline.lines && offline.lines.length > 0) {
           setPageData(offline);
         } else {
-          setError(err.message || "Failed to load page");
+          const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+          setError(
+            isOffline
+              ? `Mushaf page ${p} is not downloaded for offline reading. Connect to the internet or open a downloaded page.`
+              : err.message || "Failed to load page"
+          );
         }
       } finally {
         setLoading(false);

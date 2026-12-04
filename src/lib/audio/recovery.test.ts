@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
+  isPrematureTrackEnd,
   pickResumeTime,
   shouldIgnoreZeroTimeUpdate,
   saveReaderAudioProgress,
@@ -84,6 +85,29 @@ describe("audio recovery helpers", () => {
           isOffline: false,
         }),
       ).toBe(false);
+
+      expect(
+        shouldIgnoreZeroTimeUpdate(142.1, 142, {
+          pendingSeek: 142,
+          needsReload: false,
+          hasError: false,
+          isOffline: false,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe("isPrematureTrackEnd", () => {
+    it("detects when a remote stream ends early before track completion", () => {
+      expect(isPrematureTrackEnd(145, 600, 600, false)).toBe(true);
+      expect(isPrematureTrackEnd(45, 0, 600, false)).toBe(true);
+    });
+
+    it("returns false for natural endings, blob URLs, or short/unknown tracks", () => {
+      expect(isPrematureTrackEnd(598.5, 600, 600, false)).toBe(false);
+      expect(isPrematureTrackEnd(145, 600, 600, true)).toBe(false);
+      expect(isPrematureTrackEnd(0, 600, 600, false)).toBe(false);
+      expect(isPrematureTrackEnd(5, 8, 8, false)).toBe(false);
     });
   });
 

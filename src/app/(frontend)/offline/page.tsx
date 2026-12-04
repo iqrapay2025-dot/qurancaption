@@ -31,6 +31,7 @@ import {
   clearAllOfflineData,
   ensurePersistentStorage,
   formatBytes,
+  getReciterAliasIds,
   subscribeOfflineStorage,
   type OfflineDownloadSummary,
   type StorageUsageSummary,
@@ -530,6 +531,15 @@ export default function OfflinePage() {
 
         {/* Downloaded Surahs & Content List */}
         <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-4">
+          {audioError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive font-medium"
+            >
+              <AlertTriangle size={14} className="shrink-0" />
+              <span>{audioError}</span>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-4">
             <div>
               <h2 className="text-base font-bold text-foreground">
@@ -698,17 +708,19 @@ export default function OfflinePage() {
                       ? [{ reciterId: d.reciterId, reciterName: d.reciterName || "Reciter", totalBytes: d.totalBytes, hasVerseAudio: true, hasFullAudio: true }]
                       : [];
                   const primaryReciterId = recitersList[0]?.reciterId || d.reciterId || 123;
+                  const activeReciterAliases = getReciterAliasIds(currentReciterId);
                   const isThisSurah = currentSurah === d.surah;
-                  const isPlayingThis = isThisSurah && isAudioPlaying;
+                  const matchesActiveReciter = activeReciterAliases.includes(primaryReciterId);
+                  const isPlayingThis = isThisSurah && matchesActiveReciter && isAudioPlaying;
 
                   const playForReciter = (targetReciterId: number) => {
+                    const isMatchingRec = isThisSurah && activeReciterAliases.includes(targetReciterId);
                     const sameTrackLoaded =
-                      isThisSurah &&
-                      currentReciterId === targetReciterId &&
+                      isMatchingRec &&
                       Boolean(audioUrl) &&
                       !audioError;
 
-                    if (isThisSurah && currentReciterId === targetReciterId && isAudioPlaying) {
+                    if (isMatchingRec && isAudioPlaying) {
                       audioPause();
                     } else if (sameTrackLoaded) {
                       audioPlay();
@@ -773,7 +785,10 @@ export default function OfflinePage() {
                           {recitersList.length > 1 && (
                             <div className="mt-2 flex flex-wrap gap-1.5">
                               {recitersList.map((rec) => {
-                                const isPlayingRec = isThisSurah && currentReciterId === rec.reciterId && isAudioPlaying;
+                                const isPlayingRec =
+                                  isThisSurah &&
+                                  activeReciterAliases.includes(rec.reciterId) &&
+                                  isAudioPlaying;
                                 return (
                                   <div
                                     key={rec.reciterId}

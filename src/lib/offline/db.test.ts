@@ -22,6 +22,8 @@ import {
   deleteOfflineAdhkarCategoryAudio,
   deleteOfflineAdhkarCategory,
   listOfflineAdhkarByCategory,
+  listOfflineDownloads,
+  getOfflineOverview,
 } from "./db";
 
 function installMockIndexedDB() {
@@ -360,5 +362,50 @@ describe("Offline DB Behavioral Integration", () => {
     expect(await getOfflineSurahContent(114)).toBeNull();
     expect(await getOfflineFullAudio(114, 123)).toBeNull();
     expect(await getOfflineMushafPage(604)).toBeNull();
+  });
+
+  it("summarizes downloaded text, audio, mushaf pages, and adhkar via cursor metadata reads", async () => {
+    await saveOfflineSurahContent(
+      1,
+      { id: 1, nameArabic: "الفاتحة", nameSimple: "Al-Fatihah", meaning: "The Opener", versesCount: 7, available: true },
+      [{ key: "1:1", n: 1, arabic: "بِسْمِ اللَّهِ", translations: { sahih_international: "In the name of Allah" } }]
+    );
+    await saveOfflineFullAudio(1, 123, "Mishary Alafasi", new Blob(["full-audio"], { type: "audio/mpeg" }));
+    await saveOfflineSurahAudio(2, 1, "Mishary", [
+      { verseKey: "2:1", blob: new Blob(["v1"], { type: "audio/mpeg" }), mimeType: "audio/mpeg" },
+    ]);
+    await saveOfflineMushafPage({
+      page_number: 1,
+      juz_number: 1,
+      lines: [],
+      surahs: [{ id: 1, name_simple: "Al-Fatihah", name_arabic: "الفاتحة", name_english: "The Opener", start_page: 1 }],
+      verse_keys: ["1:1"],
+    });
+    await saveOfflineAdhkar([{ id: "m1", category: "morning", audioUrl: "/audio/opendua/OD-001.mp3" }]);
+    await saveOfflineAdhkarAudio([
+      { url: "/audio/opendua/OD-001.mp3", category: "morning", blob: new Blob(["adhkar"]), mimeType: "audio/mpeg", sizeBytes: 6, downloadedAt: 10 },
+    ]);
+
+    const downloads = await listOfflineDownloads();
+    expect(downloads.map((d) => d.surah)).toEqual([1, 2]);
+    expect(downloads[0]).toMatchObject({
+      surah: 1,
+      hasText: true,
+      hasAudio: true,
+      hasMushaf: true,
+      mushafPages: [1],
+    });
+    expect(downloads[1]).toMatchObject({
+      surah: 2,
+      hasAudio: true,
+    });
+
+    const overview = await getOfflineOverview();
+    expect(overview.downloads).toHaveLength(2);
+    expect(overview.mushafPages).toEqual([1]);
+    expect(overview.storageSummary.surahsCount).toBe(1);
+    expect(overview.storageSummary.mushafPagesCount).toBe(1);
+    expect(overview.storageSummary.adhkarCategoriesCount).toBe(1);
+    expect(overview.storageSummary.totalBytes).toBeGreaterThan(0);
   });
 });

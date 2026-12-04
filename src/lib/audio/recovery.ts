@@ -42,11 +42,31 @@ export function shouldIgnoreZeroTimeUpdate(
     isOffline: boolean;
   },
 ): boolean {
-  if (opts.pendingSeek !== null) return true;
+  if (opts.pendingSeek !== null) {
+    return Math.abs(nowTime - opts.pendingSeek) > 2;
+  }
   if (savedTime > 1 && nowTime < 0.25 && (opts.needsReload || opts.hasError || opts.isOffline)) {
     return true;
   }
   return false;
+}
+
+/**
+ * Detects when a remote stream fires `ended` prematurely due to a dropped HTTP chunk
+ * or range truncation before reaching the end of the file, preventing accidental
+ * jumps to the next surah or resetting the user's progress to 0.
+ */
+export function isPrematureTrackEnd(
+  currentTime: number,
+  duration: number,
+  knownDuration: number,
+  isBlobUrl: boolean,
+): boolean {
+  if (isBlobUrl) return false;
+  const finiteDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const finiteKnown = Number.isFinite(knownDuration) && knownDuration > 0 ? knownDuration : 0;
+  const effectiveDuration = Math.max(finiteDuration, finiteKnown);
+  return effectiveDuration > 10 && Number.isFinite(currentTime) && currentTime > 1 && currentTime < effectiveDuration - 3;
 }
 
 export function saveReaderAudioProgress(

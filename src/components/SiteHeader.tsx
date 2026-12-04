@@ -116,10 +116,31 @@ export function SiteHeader({
   const pathname = usePathname();
   const themeHook = useTheme();
   const [showRamadanNav, setShowRamadanNav] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
 
   useEffect(() => {
     setShowRamadanNav(shouldShowRamadanNav(new Date(), loadRamadanSettings().startOffsetDays));
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+
+  const resolveNavHref = (href: string) => {
+    if (isOnline) return href;
+    if (href === "/mushaf") return "/offline/mushaf";
+    if (href === "/quran") return "/offline/read";
+    return href;
+  };
 
   const visibleNavItems = NAV_ITEMS.filter((item) =>
     item.href === "/ramadan" ? showRamadanNav : true
@@ -267,12 +288,21 @@ export function SiteHeader({
       <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <div className="shrink-0">
-          <Link
-            href="/"
-            className="hover:opacity-90 inline-block focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
-          >
-            <Logo compact />
-          </Link>
+          {isOnline ? (
+            <Link
+              href="/"
+              className="hover:opacity-90 inline-block focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
+            >
+              <Logo compact />
+            </Link>
+          ) : (
+            <a
+              href="/"
+              className="hover:opacity-90 inline-block focus-visible:outline-2 focus-visible:outline-ring rounded-sm"
+            >
+              <Logo compact />
+            </a>
+          )}
         </div>
 
         {/* Desktop Floating Pill Navigation */}
@@ -373,32 +403,31 @@ export function SiteHeader({
                           >
                             {item.children.map((child, idx) => {
                               const childActive = isActive(pathname, child.href);
-                              return (
-                                <Link
-                                  key={child.href}
-                                  data-tour={
-                                    child.href === "/listen"
-                                      ? "nav-listen"
-                                      : child.href === "/quran/bookmarks"
-                                        ? "nav-bookmarks"
-                                        : undefined
+                              const targetHref = resolveNavHref(child.href);
+                              const linkProps = {
+                                "data-tour":
+                                  child.href === "/listen"
+                                    ? "nav-listen"
+                                    : child.href === "/quran/bookmarks"
+                                      ? "nav-bookmarks"
+                                      : undefined,
+                                ref: (el: HTMLAnchorElement | null) => {
+                                  if (!itemRefs.current[item.label]) {
+                                    itemRefs.current[item.label] = [];
                                   }
-                                  ref={(el) => {
-                                    if (!itemRefs.current[item.label]) {
-                                      itemRefs.current[item.label] = [];
-                                    }
-                                    itemRefs.current[item.label][idx] = el;
-                                  }}
-                                  href={child.href}
-                                  role="menuitem"
-                                  aria-current={childActive ? "page" : undefined}
-                                  onClick={() => setOpenDropdown(null)}
-                                  className={`flex items-start gap-2.5 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                                    childActive
-                                      ? "bg-muted text-primary font-semibold"
-                                      : "hover:bg-muted text-foreground"
-                                  }`}
-                                >
+                                  itemRefs.current[item.label][idx] = el;
+                                },
+                                role: "menuitem" as const,
+                                "aria-current": childActive ? ("page" as const) : undefined,
+                                onClick: () => setOpenDropdown(null),
+                                className: `flex items-start gap-2.5 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                                  childActive
+                                    ? "bg-muted text-primary font-semibold"
+                                    : "hover:bg-muted text-foreground"
+                                }`,
+                              };
+                              const inner = (
+                                <>
                                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--brand-primary)_14%,transparent)] text-primary">
                                     {renderNavIcon(child.icon)}
                                   </span>
@@ -410,7 +439,16 @@ export function SiteHeader({
                                       {child.description}
                                     </span>
                                   </div>
+                                </>
+                              );
+                              return isOnline ? (
+                                <Link key={child.href} href={targetHref} {...linkProps}>
+                                  {inner}
                                 </Link>
+                              ) : (
+                                <a key={child.href} href={targetHref} {...linkProps}>
+                                  {inner}
+                                </a>
                               );
                             })}
                           </div>
@@ -419,25 +457,25 @@ export function SiteHeader({
                         <div className="p-2">
                           {item.children.map((child, idx) => {
                             const childActive = isActive(pathname, child.href);
-                            return (
-                              <Link
-                                key={child.href}
-                                ref={(el) => {
-                                  if (!itemRefs.current[item.label]) {
-                                    itemRefs.current[item.label] = [];
-                                  }
-                                  itemRefs.current[item.label][idx] = el;
-                                }}
-                                href={child.href}
-                                role="menuitem"
-                                aria-current={childActive ? "page" : undefined}
-                                onClick={() => setOpenDropdown(null)}
-                                className={`flex items-start gap-3 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                                  childActive
-                                    ? "bg-muted text-primary font-semibold"
-                                    : "hover:bg-muted text-foreground"
-                                }`}
-                              >
+                            const targetHref = resolveNavHref(child.href);
+                            const linkProps = {
+                              ref: (el: HTMLAnchorElement | null) => {
+                                if (!itemRefs.current[item.label]) {
+                                  itemRefs.current[item.label] = [];
+                                }
+                                itemRefs.current[item.label][idx] = el;
+                              },
+                              role: "menuitem" as const,
+                              "aria-current": childActive ? ("page" as const) : undefined,
+                              onClick: () => setOpenDropdown(null),
+                              className: `flex items-start gap-3 rounded-xl p-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                                childActive
+                                  ? "bg-muted text-primary font-semibold"
+                                  : "hover:bg-muted text-foreground"
+                              }`,
+                            };
+                            const inner = (
+                              <>
                                 <span className="mt-0.5 text-primary shrink-0">
                                   {renderNavIcon(child.icon)}
                                 </span>
@@ -449,7 +487,16 @@ export function SiteHeader({
                                     {child.description}
                                   </span>
                                 </div>
+                              </>
+                            );
+                            return isOnline ? (
+                              <Link key={child.href} href={targetHref} {...linkProps}>
+                                {inner}
                               </Link>
+                            ) : (
+                              <a key={child.href} href={targetHref} {...linkProps}>
+                                {inner}
+                              </a>
                             );
                           })}
                           {item.label === "Learn" && (
@@ -552,13 +599,9 @@ export function SiteHeader({
               );
             }
 
-            return (
-              <Link
-                key={item.label}
-                href={item.href || "/"}
-                className={pillClass(active)}
-                aria-current={active ? "page" : undefined}
-              >
+            const topHref = resolveNavHref(item.href || "/");
+            const topInner = (
+              <>
                 {item.href === "/ramadan" && (
                   <span className="relative flex h-2 w-2" aria-hidden="true">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2ebd6e] opacity-75" />
@@ -566,7 +609,26 @@ export function SiteHeader({
                   </span>
                 )}
                 {item.label}
+              </>
+            );
+            return isOnline ? (
+              <Link
+                key={item.label}
+                href={topHref}
+                className={pillClass(active)}
+                aria-current={active ? "page" : undefined}
+              >
+                {topInner}
               </Link>
+            ) : (
+              <a
+                key={item.label}
+                href={topHref}
+                className={pillClass(active)}
+                aria-current={active ? "page" : undefined}
+              >
+                {topInner}
+              </a>
             );
           })}
         </nav>
@@ -691,17 +753,12 @@ export function SiteHeader({
                       <div className="flex flex-col pl-4 pr-1 py-1 space-y-1">
                         {item.children.map((child) => {
                           const childActive = isActive(pathname, child.href);
-
-                          return (
-                            <Link
-                              key={child.href}
-                              href={child.href}
-                              onClick={closeMobileMenu}
-                              aria-current={childActive ? "page" : undefined}
-                              className={`flex items-start gap-2.5 rounded-sm px-3 py-2 text-sm hover:bg-muted ${
-                                childActive ? "text-primary font-semibold bg-muted" : "text-foreground"
-                              }`}
-                            >
+                          const targetHref = resolveNavHref(child.href);
+                          const cls = `flex items-start gap-2.5 rounded-sm px-3 py-2 text-sm hover:bg-muted ${
+                            childActive ? "text-primary font-semibold bg-muted" : "text-foreground"
+                          }`;
+                          const inner = (
+                            <>
                               <span className="mt-0.5 text-muted-foreground shrink-0">
                                 {renderNavIcon(child.icon)}
                               </span>
@@ -711,7 +768,29 @@ export function SiteHeader({
                                   {child.description}
                                 </span>
                               </div>
+                            </>
+                          );
+
+                          return isOnline ? (
+                            <Link
+                              key={child.href}
+                              href={targetHref}
+                              onClick={closeMobileMenu}
+                              aria-current={childActive ? "page" : undefined}
+                              className={cls}
+                            >
+                              {inner}
                             </Link>
+                          ) : (
+                            <a
+                              key={child.href}
+                              href={targetHref}
+                              onClick={closeMobileMenu}
+                              aria-current={childActive ? "page" : undefined}
+                              className={cls}
+                            >
+                              {inner}
+                            </a>
                           );
                         })}
 
@@ -812,18 +891,30 @@ export function SiteHeader({
                   </button>
                 );
               }
-              return (
+              const mobileHref = resolveNavHref(item.href || "/");
+              const mobileCls = `rounded-sm px-3 py-3 text-sm font-medium hover:bg-muted ${
+                active ? "text-primary font-semibold" : ""
+              }`;
+              return isOnline ? (
                 <Link
                   key={item.label}
-                  href={item.href || "/"}
+                  href={mobileHref}
                   onClick={closeMobileMenu}
-                  className={`rounded-sm px-3 py-3 text-sm font-medium hover:bg-muted ${
-                    active ? "text-primary font-semibold" : ""
-                  }`}
+                  className={mobileCls}
                   aria-current={active ? "page" : undefined}
                 >
                   {item.label}
                 </Link>
+              ) : (
+                <a
+                  key={item.label}
+                  href={mobileHref}
+                  onClick={closeMobileMenu}
+                  className={mobileCls}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
               );
             })}
 

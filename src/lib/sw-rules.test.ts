@@ -78,6 +78,11 @@ describe("Service Worker Cache Rules (Prompt 7)", () => {
     expect(shouldCache({ url: "https://ayahstudio.com/offline", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/offline/read", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/offline/mushaf", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/listen", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/quran", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/planner", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/planner/progress", method: "GET" })).toBe(true);
+    expect(shouldCache({ url: "https://ayahstudio.com/planner/settings", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/today", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/ramadan", method: "GET" })).toBe(true);
     expect(shouldCache({ url: "https://ayahstudio.com/ramadan/khatam", method: "GET" })).toBe(true);

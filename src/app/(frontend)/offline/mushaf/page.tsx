@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BookOpen, ChevronLeft, HardDrive, Loader2, WifiOff } from "lucide-react";
 import { MushafView } from "@/components/mushaf/MushafView";
@@ -84,13 +83,13 @@ function OfflineMushafContent() {
               <WifiOff size={13} />
               <span>Offline Mushaf Mode</span>
             </span>
-            <Link
+            <a
               href="/offline"
               className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
             >
               <ChevronLeft size={14} />
               <span>Offline Downloads</span>
-            </Link>
+            </a>
           </div>
         </div>
         <MushafView initialPageData={pageData} initialPageNumber={resolvedPage} />
@@ -102,13 +101,13 @@ function OfflineMushafContent() {
     <div className="min-h-screen bg-background text-foreground py-8 px-4">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex items-center justify-between">
-          <Link
+          <a
             href="/offline"
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
             <ChevronLeft size={16} className="text-primary" />
             <span>Back to Offline Downloads</span>
-          </Link>
+          </a>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 text-center space-y-3 shadow-xs">
@@ -126,13 +125,13 @@ function OfflineMushafContent() {
               : "No Mushaf pages are downloaded yet. Download Juz 30 or browse Mushaf pages while online to save them."}
           </p>
           <div className="pt-2">
-            <Link
+            <a
               href="/offline"
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
             >
               <HardDrive size={14} />
               <span>Manage Offline Downloads</span>
-            </Link>
+            </a>
           </div>
         </div>
 
@@ -147,7 +146,7 @@ function OfflineMushafContent() {
                 const firstPage = pages[0] || 1;
                 const lastPage = pages[pages.length - 1] || firstPage;
                 return (
-                  <Link
+                  <a
                     key={s.surah}
                     href={`/offline/mushaf?page=${firstPage}`}
                     className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-3 hover:border-gold/50 hover:bg-muted/40 transition-colors"
@@ -169,7 +168,7 @@ function OfflineMushafContent() {
                         {s.surahNameArabic}
                       </span>
                     )}
-                  </Link>
+                  </a>
                 );
               })}
             </div>

@@ -79,6 +79,7 @@ export function ListenPlayer() {
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
   const [reciterSearch, setReciterSearch] = useState("");
+  const [isOnline, setIsOnline] = useState(true);
   const [offlineKeys, setOfflineKeys] = useState<{
     fullAudioKeys: Set<string>;
     verseAudioKeys: Set<string>;
@@ -97,6 +98,19 @@ export function ListenPlayer() {
     refreshOfflineKeys();
     return subscribeOfflineStorage(refreshOfflineKeys);
   }, [refreshOfflineKeys]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
 
   const isRowAudioDownloaded = useCallback(
     (surahId: number, recId: number) => {
@@ -491,16 +505,29 @@ export function ListenPlayer() {
                   />
                 )}
 
-                <Link
-                  href={`/quran/${chapter.id}`}
-                  onClick={(e) => e.stopPropagation()}
-                  title={`Read Surah ${chapter.nameSimple}`}
-                  aria-label={`Read Surah ${chapter.nameSimple}`}
-                  className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                >
-                  <BookOpen size={13} />
-                  <span className="hidden sm:inline">Read</span>
-                </Link>
+                {isOnline ? (
+                  <Link
+                    href={`/quran/${chapter.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Read Surah ${chapter.nameSimple}`}
+                    aria-label={`Read Surah ${chapter.nameSimple}`}
+                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                  >
+                    <BookOpen size={13} />
+                    <span className="hidden sm:inline">Read</span>
+                  </Link>
+                ) : (
+                  <a
+                    href={`/offline/read?surah=${chapter.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Read Surah ${chapter.nameSimple} offline`}
+                    aria-label={`Read Surah ${chapter.nameSimple} offline`}
+                    className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                  >
+                    <BookOpen size={13} />
+                    <span className="hidden sm:inline">Read</span>
+                  </a>
+                )}
               </div>
             </div>
           );

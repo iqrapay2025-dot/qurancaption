@@ -1,10 +1,18 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v15";
+const APP_CACHE = "ayah-studio-v16";
+const OFFLINE_PAGES_CACHE = "ayah-studio-pages-v1";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
-const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_ASSETS_CACHE]);
-const MAX_CACHE_ENTRIES = 120;
+const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_PAGES_CACHE, OFFLINE_ASSETS_CACHE]);
+const MAX_CACHE_ENTRIES = 300;
+
+const CRITICAL_OFFLINE_PAGES = [
+  "/offline",
+  "/offline/read",
+  "/offline/mushaf",
+  "/listen",
+];
 
 const PRECACHE_ASSETS = [
   "/brand/ayah-badge-dark-48.webp",
@@ -26,6 +34,27 @@ const PRECACHE_ASSETS = [
   "/fonts/UthmanicHafs.woff2",
 ];
 
+function isHtmlResponse(response) {
+  return response?.headers.get("content-type")?.toLowerCase().includes("text/html") === true;
+}
+
+function isOfflineCapablePagePath(pathname) {
+  return (
+    pathname === "/offline" ||
+    pathname === "/offline/read" ||
+    pathname === "/offline/mushaf" ||
+    pathname === "/listen" ||
+    pathname === "/quran" ||
+    pathname === "/today" ||
+    pathname === "/ramadan" ||
+    pathname.startsWith("/ramadan/") ||
+    pathname === "/adhkar" ||
+    pathname.startsWith("/adhkar/") ||
+    pathname === "/planner" ||
+    pathname.startsWith("/planner/")
+  );
+}
+
 async function trimCache(cache, maxEntries = MAX_CACHE_ENTRIES) {
   try {
     const keys = await cache.keys();
@@ -37,11 +66,11 @@ async function trimCache(cache, maxEntries = MAX_CACHE_ENTRIES) {
   } catch {}
 }
 
-async function cachePageWithAssets(cache, url) {
+async function cachePageWithAssets(pagesCache, assetsCache, url) {
   try {
     const res = await fetch(url, { credentials: "same-origin" });
     if (!isHtmlResponse(res) || res.status !== 200) return;
-    await cache.put(url, res.clone());
+    await pagesCache.put(url, res.clone());
     const html = await res.text();
     const rawMatches = html.match(/\/_next\/static\/[^"'\s)\\<>]+/g) || [];
     const assetUrls = new Set(
@@ -50,37 +79,44 @@ async function cachePageWithAssets(cache, url) {
     await Promise.allSettled(
       Array.from(assetUrls).map(async (asset) => {
         try {
-          const hit = await cache.match(asset);
+          const hit = await assetsCache.match(asset);
           if (hit) return;
           const assetRes = await fetch(asset, { credentials: "same-origin" });
           if (assetRes && assetRes.status === 200) {
-            await cache.put(asset, assetRes);
+            await assetsCache.put(asset, assetRes);
           }
         } catch {}
       })
     );
-    await trimCache(cache);
+    await trimCache(assetsCache);
   } catch {}
-}
-
-function isHtmlResponse(response) {
-  return response?.headers.get("content-type")?.toLowerCase().includes("text/html") === true;
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(APP_CACHE).then(async (cache) => {
-      await Promise.allSettled(
-        PRECACHE_ASSETS.map(async (assetUrl) => {
-          try {
-            const res = await fetch(assetUrl, { credentials: "same-origin" });
-            if (res && res.status === 200) {
-              await cache.put(assetUrl, res);
-            }
-          } catch {}
-        })
-      );
-    })
+    Promise.all([
+      caches.open(APP_CACHE).then(async (cache) => {
+        await Promise.allSettled(
+          PRECACHE_ASSETS.map(async (assetUrl) => {
+            try {
+              const res = await fetch(assetUrl, { credentials: "same-origin" });
+              if (res && res.status === 200) {
+                await cache.put(assetUrl, res);
+              }
+            } catch {}
+          })
+        );
+      }),
+      Promise.all([caches.open(OFFLINE_PAGES_CACHE), caches.open(APP_CACHE)]).then(
+        async ([pagesCache, assetsCache]) => {
+          await Promise.allSettled(
+            CRITICAL_OFFLINE_PAGES.map((pageUrl) =>
+              cachePageWithAssets(pagesCache, assetsCache, pageUrl)
+            )
+          );
+        }
+      ),
+    ])
   );
   self.skipWaiting();
 });
@@ -112,9 +148,15 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (isHtmlResponse(response) && response.status === 200) {
             const clone = response.clone();
-            caches.open(APP_CACHE).then(async (cache) => {
+            const url = new URL(req.url);
+            const targetCacheName = isOfflineCapablePagePath(url.pathname)
+              ? OFFLINE_PAGES_CACHE
+              : APP_CACHE;
+            caches.open(targetCacheName).then(async (cache) => {
               await cache.put(req, clone);
-              await trimCache(cache);
+              if (targetCacheName === APP_CACHE) {
+                await trimCache(cache);
+              }
             });
           }
           return response;
@@ -200,9 +242,12 @@ self.addEventListener("message", (event) => {
 
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(APP_CACHE);
+      const [pagesCache, assetsCache] = await Promise.all([
+        caches.open(OFFLINE_PAGES_CACHE),
+        caches.open(APP_CACHE),
+      ]);
       for (const url of data.urls) {
-        await cachePageWithAssets(cache, url);
+        await cachePageWithAssets(pagesCache, assetsCache, url);
       }
       try {
         event.ports?.[0]?.postMessage({ ok: true });

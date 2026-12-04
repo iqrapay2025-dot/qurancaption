@@ -73,6 +73,11 @@ function shouldCache(request) {
     pathname === "/offline" ||
     pathname === "/offline/read" ||
     pathname === "/offline/mushaf" ||
+    pathname === "/listen" ||
+    pathname === "/quran" ||
+    pathname === "/planner" ||
+    pathname === "/planner/progress" ||
+    pathname === "/planner/settings" ||
     pathname === "/today" ||
     pathname === "/ramadan" ||
     pathname.startsWith("/ramadan/") ||
