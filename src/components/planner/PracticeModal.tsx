@@ -24,6 +24,7 @@ import {
 import { DEFAULT_RECITER, type Reciter } from "@/lib/quran/types";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
 import { setMediaPlaybackActive } from "@/lib/app/session-policy";
+import { resolveMediaArtwork } from "@/lib/audio/media-session";
 
 interface PracticeModalProps {
   unit: PlannerUnit | null;
@@ -138,6 +139,11 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
     if (audioRef.current) {
       audioRef.current.pause();
     }
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.playbackState = "paused";
+      } catch {}
+    }
     setIsPlaying(false);
     setActiveVerseKey(null);
   }, []);
@@ -180,12 +186,32 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
       setActiveVerseKey(track.verseKey);
 
       if (!audioRef.current) {
-        audioRef.current = new Audio();
+        const fallbackAudio = new Audio();
+        fallbackAudio.preload = "auto";
+        fallbackAudio.setAttribute("playsinline", "");
+        audioRef.current = fallbackAudio;
       }
 
       const audio = audioRef.current;
       audio.src = track.audioUrl;
       audio.playbackRate = playbackSpeedRef.current;
+
+      if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `Hifz Practice · ${track.verseKey}`,
+            artist: unit?.label || "Aayah Studio Practice",
+            album: "Aayah Studio",
+            artwork: resolveMediaArtwork(),
+          });
+          navigator.mediaSession.playbackState = "playing";
+          navigator.mediaSession.setActionHandler("play", () => {
+            audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => {});
+          });
+          navigator.mediaSession.setActionHandler("pause", () => stopPlayback());
+          navigator.mediaSession.setActionHandler("stop", () => stopPlayback());
+        } catch {}
+      }
 
       audio.onended = () => {
         playTrackAtIndex(index + 1, repeatRef.current);
@@ -204,7 +230,7 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
           setIsPlaying(false);
         });
     },
-    []
+    [stopPlayback, unit?.label]
   );
 
   // Register with global single-audio coordinator
@@ -475,6 +501,7 @@ export function PracticeModal({ unit, isOpen, onClose }: PracticeModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+      <audio ref={audioRef} preload="auto" playsInline className="hidden" />
       <div
         role="dialog"
         aria-modal="true"

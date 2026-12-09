@@ -50,7 +50,15 @@ import {
   isPrematureTrackEnd,
   pickResumeTime,
   shouldIgnoreZeroTimeUpdate,
+  getStallWatchdogDelayMs,
+  canReloadMediaElement,
+  resolveSyncListenUrl,
 } from "@/lib/audio/recovery";
+import {
+  resolveMediaArtwork,
+  safeSetPositionState,
+  shouldSyncPositionState,
+} from "@/lib/audio/media-session";
 
 const FALLBACK_LISTEN_RECITERS: Reciter[] = [
   {
@@ -275,6 +283,10 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   repeatModeRef.current = repeatMode;
   const volumeRef = useRef<number>(volume);
   volumeRef.current = volume;
+  const isMutedRef = useRef<boolean>(isMuted);
+  isMutedRef.current = isMuted;
+  const durationRef = useRef<number>(duration);
+  durationRef.current = duration;
 
   const autoRetryCountRef = useRef<number>(0);
   const needsReloadRef = useRef<boolean>(false);
@@ -283,9 +295,35 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const knownDurationRef = useRef<number>(0);
   const wasPlayingBeforeHiddenRef = useRef<boolean>(false);
+  const userPausedRef = useRef<boolean>(false);
+  const lastPositionSyncRef = useRef<number>(0);
+  const nextSurahOfflineCacheRef = useRef<{ key: string; url: string } | null>(null);
   const loadedKeyRef = useRef<string>("");
   const fetchSeqRef = useRef<number>(0);
   const [restored, setRestored] = useState<boolean>(false);
+
+  const syncAudioElementSrc = useCallback((audio: HTMLAudioElement, nextUrl: string | null) => {
+    if (!nextUrl) {
+      if (audio.hasAttribute("src")) {
+        audio.removeAttribute("src");
+        try {
+          audio.load();
+        } catch {}
+      }
+      return;
+    }
+
+    let resolvedTarget = nextUrl;
+    if (typeof window !== "undefined" && !nextUrl.startsWith("blob:")) {
+      try {
+        resolvedTarget = new URL(nextUrl, window.location.href).href;
+      } catch {}
+    }
+
+    if (audio.src !== resolvedTarget) {
+      audio.src = nextUrl;
+    }
+  }, []);
 
   const clearStallWatchdog = useCallback(() => {
     if (stallTimerRef.current) {
@@ -370,7 +408,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     if (isBlobUrl) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
+    const isHidden =
+      typeof document !== "undefined" && document.visibilityState === "hidden";
+    const delayMs = getStallWatchdogDelayMs(isHidden);
     const baseline = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+
     stallTimerRef.current = setTimeout(() => {
       stallTimerRef.current = null;
       const el = audioRef.current;
@@ -379,18 +421,39 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       if (typeof navigator !== "undefined" && !navigator.onLine) return;
       if (el.currentTime >= baseline + 0.25) return;
 
-      const savedPos = pickResumeTime(el.currentTime, currentTimeRef.current, pendingSeekRef.current);
+      const savedPos = pickResumeTime(
+        el.currentTime,
+        currentTimeRef.current,
+        pendingSeekRef.current,
+      );
       persistPosition(savedPos);
+
+      const hiddenNow =
+        typeof document !== "undefined" && document.visibilityState === "hidden";
+
+      // Never destroy the OS background audio session with audio.load() on a
+      // locked/hidden mobile screen unless the element has actually errored.
+      if (!canReloadMediaElement(hiddenNow, Boolean(el.error), el.networkState)) {
+        wasPlayingBeforeHiddenRef.current = !userPausedRef.current;
+        void el.play().catch(() => {
+          interruptedByNetworkRef.current = true;
+        });
+        return;
+      }
+
       if (autoRetryCountRef.current < 3) {
         autoRetryCountRef.current += 1;
         reloadAndRestore(el, savedPos, true);
       } else {
         needsReloadRef.current = true;
         interruptedByNetworkRef.current = true;
+        if (hiddenNow) {
+          wasPlayingBeforeHiddenRef.current = !userPausedRef.current;
+        }
         setIsPlaying(false);
         setError("Audio connection interrupted. Tap play or retry to continue from where you stopped.");
       }
-    }, 6000);
+    }, delayMs);
   }, [persistPosition, reloadAndRestore]);
 
   useEffect(() => {
@@ -404,6 +467,13 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       if (retryTimerRef.current) {
         clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
+      }
+      const cached = nextSurahOfflineCacheRef.current;
+      if (cached && cached.url.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(cached.url);
+        } catch {}
+        nextSurahOfflineCacheRef.current = null;
       }
     };
   }, [clearStallWatchdog]);
@@ -684,6 +754,37 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     fetchAudio(surah, reciterId);
   }, [restored, surah, reciterId, recitersLoaded, reciters.length, fetchAudio]);
 
+  // Prefetch next Surah offline blob URL while playing so lock-screen transitions are synchronous
+  useEffect(() => {
+    if (!restored || !isPlaying) return;
+    const nextTarget = getNextSurah(surah, repeatMode);
+    if (!nextTarget || nextTarget === surah) return;
+    const targetReciter = reciterId;
+    const cacheKey = `${nextTarget}_${targetReciter}`;
+    if (nextSurahOfflineCacheRef.current?.key === cacheKey) return;
+
+    let active = true;
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    getOfflineFullAudio(nextTarget, targetReciter, {
+      allowAnyReciterFallback: isOffline,
+    })
+      .then((res) => {
+        if (!active || !res?.audioUrl) return;
+        const prev = nextSurahOfflineCacheRef.current;
+        if (prev && prev.url !== audioUrlRef.current && prev.url.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(prev.url);
+          } catch {}
+        }
+        nextSurahOfflineCacheRef.current = { key: cacheKey, url: res.audioUrl };
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [restored, isPlaying, surah, reciterId, repeatMode]);
+
   // Refresh audio source when offline storage changes (e.g. a Surah is downloaded)
   useEffect(() => {
     if (!restored) return;
@@ -701,6 +802,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     const audio = audioRef.current;
     if (!audio) return;
 
+    userPausedRef.current = false;
     setError(null);
     autoRetryCountRef.current = 0;
 
@@ -718,6 +820,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       return;
     }
 
+    syncAudioElementSrc(audio, audioUrlRef.current);
     const isBlobUrl = typeof audio.src === "string" && audio.src.startsWith("blob:");
 
     // When offline on a remote URL, check IndexedDB in case the Surah was downloaded offline
@@ -788,6 +891,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       setIsPlaying(true);
       setHasEverPlayed(true);
       setError(null);
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : knownDurationRef.current;
+      if (dur > 0) {
+        lastPositionSyncRef.current = performance.now();
+        safeSetPositionState(dur, audio.currentTime, speedRef.current);
+      }
     } catch (err: any) {
       // Ignore AbortError caused by rapid clicks or navigation
       if (err?.name === "AbortError") {
@@ -842,6 +950,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
+    userPausedRef.current = true;
     interruptedByNetworkRef.current = false;
     wasPlayingBeforeHiddenRef.current = false;
     const audio = audioRef.current;
@@ -877,6 +986,11 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       audio.currentTime = clamped;
     } else {
       pendingSeekRef.current = clamped;
+    }
+    const dur = durationRef.current || knownDurationRef.current;
+    if (dur > 0) {
+      lastPositionSyncRef.current = performance.now();
+      safeSetPositionState(dur, clamped, speedRef.current);
     }
     persistPosition(clamped);
   }, [persistPosition]);
@@ -945,45 +1059,79 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     setRepeatMode(modes[nextIdx]);
   }, [repeatMode, setRepeatMode]);
 
+  const transitionToSurahSync = useCallback(
+    (targetSurah: number, autoPlay: boolean) => {
+      clearStallWatchdog();
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      interruptedByNetworkRef.current = false;
+      needsReloadRef.current = false;
+      pendingSeekRef.current = null;
+      knownDurationRef.current = 0;
+      autoRetryCountRef.current = 0;
+
+      const currentRec = reciterIdRef.current;
+      const targetKey = `${targetSurah}_${currentRec}`;
+      let syncUrl: string | null = null;
+      if (nextSurahOfflineCacheRef.current?.key === targetKey) {
+        syncUrl = nextSurahOfflineCacheRef.current.url;
+        nextSurahOfflineCacheRef.current = null;
+      } else if (typeof navigator === "undefined" || navigator.onLine) {
+        syncUrl = resolveSyncListenUrl(
+          targetSurah,
+          currentRec,
+          recitersRef.current,
+          FALLBACK_LISTEN_RECITERS,
+        );
+      }
+
+      surahRef.current = targetSurah;
+      currentTimeRef.current = 0;
+      setCurrentTime(0);
+      try {
+        localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(targetSurah));
+      } catch {}
+
+      const audio = audioRef.current;
+      if (syncUrl && audio && autoPlay) {
+        userPausedRef.current = false;
+        loadedKeyRef.current = targetKey;
+        audioUrlRef.current = syncUrl;
+        shouldAutoPlayRef.current = false;
+        syncAudioElementSrc(audio, syncUrl);
+        audio.playbackRate = speedRef.current;
+        audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+        notifyAudioPlaybackStarted("global");
+        void audio.play().catch(() => {
+          // If OS rejects immediate background play, preserve resume intent
+          shouldAutoPlayRef.current = true;
+          wasPlayingBeforeHiddenRef.current = !userPausedRef.current;
+        });
+        setAudioUrl(syncUrl);
+        setSurah(targetSurah);
+        return;
+      }
+
+      if (autoPlay) {
+        userPausedRef.current = false;
+      }
+      shouldAutoPlayRef.current = autoPlay;
+      setSurah(targetSurah);
+    },
+    [clearStallWatchdog, syncAudioElementSrc]
+  );
+
   const nextSurah = useCallback(() => {
-    const next = getNextSurah(surah, repeatMode);
-    clearStallWatchdog();
-    if (retryTimerRef.current) {
-      clearTimeout(retryTimerRef.current);
-      retryTimerRef.current = null;
-    }
-    interruptedByNetworkRef.current = false;
-    needsReloadRef.current = false;
-    pendingSeekRef.current = null;
-    knownDurationRef.current = 0;
-    shouldAutoPlayRef.current = isPlaying;
-    setSurah(next);
-    currentTimeRef.current = 0;
-    setCurrentTime(0);
-    try {
-      localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(next));
-    } catch {}
-  }, [surah, repeatMode, isPlaying, clearStallWatchdog]);
+    const next = getNextSurah(surahRef.current, repeatModeRef.current);
+    transitionToSurahSync(next, isPlayingRef.current);
+  }, [transitionToSurahSync]);
 
   const prevSurah = useCallback(() => {
-    const prev = getPrevSurah(surah, repeatMode);
-    clearStallWatchdog();
-    if (retryTimerRef.current) {
-      clearTimeout(retryTimerRef.current);
-      retryTimerRef.current = null;
-    }
-    interruptedByNetworkRef.current = false;
-    needsReloadRef.current = false;
-    pendingSeekRef.current = null;
-    knownDurationRef.current = 0;
-    shouldAutoPlayRef.current = isPlaying;
-    setSurah(prev);
-    currentTimeRef.current = 0;
-    setCurrentTime(0);
-    try {
-      localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(prev));
-    } catch {}
-  }, [surah, repeatMode, isPlaying, clearStallWatchdog]);
+    const prev = getPrevSurah(surahRef.current, repeatModeRef.current);
+    transitionToSurahSync(prev, isPlayingRef.current);
+  }, [transitionToSurahSync]);
 
   const loadSurah = useCallback(
     (
@@ -1039,6 +1187,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       loadedKeyRef.current = "";
       knownDurationRef.current = 0;
       if (options?.autoplay) {
+        userPausedRef.current = false;
         shouldAutoPlayRef.current = true;
       }
       surahRef.current = surahNum;
@@ -1105,6 +1254,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
 
   const stop = useCallback(() => {
     pause();
+    userPausedRef.current = true;
     interruptedByNetworkRef.current = false;
     needsReloadRef.current = false;
     pendingSeekRef.current = null;
@@ -1118,6 +1268,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
+    userPausedRef.current = false;
     const audio = audioRef.current;
     const savedPos = pickResumeTime(audio?.currentTime ?? 0, currentTimeRef.current, pendingSeekRef.current);
     pendingSeekRef.current = savedPos > 0 ? savedPos : null;
@@ -1169,7 +1320,10 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
   // Handle Autoplay when new audioUrl loads
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !audioUrl) return;
+    if (!audio) return;
+
+    syncAudioElementSrc(audio, audioUrl);
+    if (!audioUrl) return;
 
     audio.playbackRate = speed;
     audio.volume = isMuted ? 0 : volume;
@@ -1178,7 +1332,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       shouldAutoPlayRef.current = false;
       play();
     }
-  }, [audioUrl, speed, volume, isMuted, play]);
+  }, [audioUrl, speed, volume, isMuted, play, syncAudioElementSrc]);
 
   // Audio Event Handlers
   const handleTimeUpdate = () => {
@@ -1204,6 +1358,19 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     }
     currentTimeRef.current = nowTime;
     const now = performance.now();
+    // Sync OS lock-screen position at most every 10s so Media Session stays stable
+    const activeDur =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : knownDurationRef.current;
+    if (
+      isPlayingRef.current &&
+      activeDur > 0 &&
+      shouldSyncPositionState(lastPositionSyncRef.current, now)
+    ) {
+      lastPositionSyncRef.current = now;
+      safeSetPositionState(activeDur, nowTime, speedRef.current);
+    }
     // Throttle React state update to at most once per 250ms (4 fps) to prevent mobile re-render storms
     if (now - lastTimeUpdateRef.current >= 250) {
       lastTimeUpdateRef.current = now;
@@ -1308,20 +1475,17 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     const transition = computeTrackEndTransition(surah, repeatMode);
     if (transition.action === "replay") {
       if (audioRef.current) {
+        userPausedRef.current = false;
         audioRef.current.currentTime = 0;
         currentTimeRef.current = 0;
         setCurrentTime(0);
-        play();
+        notifyAudioPlaybackStarted("global");
+        void audioRef.current.play().catch(() => {
+          play();
+        });
       }
     } else if (transition.action === "advance") {
-      knownDurationRef.current = 0;
-      shouldAutoPlayRef.current = true;
-      setSurah(transition.nextSurah);
-      currentTimeRef.current = 0;
-      setCurrentTime(0);
-      try {
-        localStorage.setItem(LEGACY_STORAGE_KEYS.surah, String(transition.nextSurah));
-      } catch {}
+      transitionToSurahSync(transition.nextSurah, true);
     } else {
       setIsPlaying(false);
       currentTimeRef.current = 0;
@@ -1386,61 +1550,89 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     };
   }, [surah, reciterId, speed, repeatMode, volume]);
 
-  // Media Session API Integration
+  // Media Session API Integration (split to avoid metadata/handler thrashing every 250ms)
+  const mediaHandlersRef = useRef({ play, pause, prevSurah, nextSurah, seek });
+  mediaHandlersRef.current = { play, pause, prevSurah, nextSurah, seek };
+
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!isPlaying && !hasEverPlayed) return;
     const activeSource = getCurrentAudioSource();
     if (!isPlaying && activeSource && activeSource !== "global") return;
 
-    const chap = currentChapter;
-    const rec = currentReciter;
-
     if (isPlaying || activeSource === "global") {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: chap ? `${chap.id}. ${chap.nameSimple} (${chap.nameArabic})` : "Quran Recitation",
-        artist: rec ? rec.name : "Aayah Studio Reciter",
-        album: "Aayah Studio",
-        artwork: [
-          {
-            src: "/brand/ayah-badge-dark.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-        ],
-      });
-
-      navigator.mediaSession.setActionHandler("play", () => play());
-      navigator.mediaSession.setActionHandler("pause", () => pause());
-      navigator.mediaSession.setActionHandler("previoustrack", () => prevSurah());
-      navigator.mediaSession.setActionHandler("nexttrack", () => nextSurah());
-      navigator.mediaSession.setActionHandler("seekto", (details) => {
-        if (details.seekTime !== undefined) seek(details.seekTime);
-      });
-      navigator.mediaSession.setActionHandler("seekbackward", (details) => {
-        const offset = details.seekOffset || 10;
-        seek(Math.max(0, currentTime - offset));
-      });
-      navigator.mediaSession.setActionHandler("seekforward", (details) => {
-        const offset = details.seekOffset || 10;
-        seek(Math.min(duration || Infinity, currentTime + offset));
-      });
-    }
-
-    if (isPlaying || navigator.mediaSession.playbackState === "playing") {
-      navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-    }
-
-    if ("setPositionState" in navigator.mediaSession && duration > 0 && (isPlaying || activeSource === "global")) {
+      const chap = currentChapter;
+      const rec = currentReciter;
       try {
-        navigator.mediaSession.setPositionState({
-          duration,
-          playbackRate: speed,
-          position: Math.min(duration, Math.max(0, currentTime)),
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: chap ? `${chap.id}. ${chap.nameSimple} (${chap.nameArabic})` : `Surah ${surah}`,
+          artist: rec ? rec.name : "Aayah Studio Reciter",
+          album: "Aayah Studio",
+          artwork: resolveMediaArtwork(),
         });
       } catch {}
     }
-  }, [hasEverPlayed, currentChapter, currentReciter, isPlaying, currentTime, duration, speed, play, pause, prevSurah, nextSurah, seek]);
+  }, [
+    hasEverPlayed,
+    isPlaying,
+    surah,
+    reciterId,
+    currentChapter?.id,
+    currentChapter?.nameSimple,
+    currentChapter?.nameArabic,
+    currentReciter?.name,
+  ]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!isPlaying && !hasEverPlayed) return;
+    const activeSource = getCurrentAudioSource();
+    if (!isPlaying && activeSource && activeSource !== "global") return;
+
+    if (isPlaying || activeSource === "global") {
+      try {
+        navigator.mediaSession.setActionHandler("play", () => mediaHandlersRef.current.play());
+        navigator.mediaSession.setActionHandler("pause", () => mediaHandlersRef.current.pause());
+        navigator.mediaSession.setActionHandler("previoustrack", () => mediaHandlersRef.current.prevSurah());
+        navigator.mediaSession.setActionHandler("nexttrack", () => mediaHandlersRef.current.nextSurah());
+        navigator.mediaSession.setActionHandler("seekto", (details) => {
+          if (details.seekTime !== undefined) mediaHandlersRef.current.seek(details.seekTime);
+        });
+        navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+          const offset = details.seekOffset || 10;
+          mediaHandlersRef.current.seek(Math.max(0, currentTimeRef.current - offset));
+        });
+        navigator.mediaSession.setActionHandler("seekforward", (details) => {
+          const offset = details.seekOffset || 10;
+          const maxDur = durationRef.current || knownDurationRef.current || Infinity;
+          mediaHandlersRef.current.seek(Math.min(maxDur, currentTimeRef.current + offset));
+        });
+      } catch {}
+    }
+  }, [hasEverPlayed, isPlaying]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!isPlaying && !hasEverPlayed) return;
+    const activeSource = getCurrentAudioSource();
+    if (!isPlaying && activeSource && activeSource !== "global") return;
+
+    if (isPlaying || navigator.mediaSession.playbackState === "playing") {
+      try {
+        navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      } catch {}
+    }
+  }, [hasEverPlayed, isPlaying]);
+
+  useEffect(() => {
+    if (!hasEverPlayed) return;
+    const activeSource = getCurrentAudioSource();
+    if (!isPlaying && activeSource && activeSource !== "global") return;
+    if (duration > 0) {
+      lastPositionSyncRef.current = performance.now();
+      safeSetPositionState(duration, currentTimeRef.current, speed);
+    }
+  }, [hasEverPlayed, isPlaying, surah, duration, speed]);
 
   const value = useMemo(
     () => ({
@@ -1574,10 +1766,17 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       return;
     }
 
+    const isHidden =
+      typeof document !== "undefined" && document.visibilityState === "hidden";
+
     // 4. If actively playing, attempt delayed automatic recovery before surfacing error to user
     if (autoRetryCountRef.current < 2) {
       const attempt = autoRetryCountRef.current + 1;
       autoRetryCountRef.current = attempt;
+      if (isHidden && !userPausedRef.current) {
+        wasPlayingBeforeHiddenRef.current = true;
+        interruptedByNetworkRef.current = true;
+      }
       if (retryTimerRef.current) {
         clearTimeout(retryTimerRef.current);
       }
@@ -1594,6 +1793,9 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     // 5. True unrecoverable error after retries (keep saved position for manual retry / reconnect)
     needsReloadRef.current = true;
     interruptedByNetworkRef.current = true;
+    if (isHidden && !userPausedRef.current) {
+      wasPlayingBeforeHiddenRef.current = true;
+    }
     setError("Audio connection interrupted. Tap play or retry to continue from where you stopped.");
     setIsPlaying(false);
   }, [audioUrl, persistPosition, reloadAndRestore]);
@@ -1607,7 +1809,8 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       const isBlobUrl = typeof audio?.src === "string" && audio.src.startsWith("blob:");
 
       if (document.visibilityState === "hidden") {
-        wasPlayingBeforeHiddenRef.current = isPlayingRef.current;
+        wasPlayingBeforeHiddenRef.current =
+          (isPlayingRef.current || shouldAutoPlayRef.current) && !userPausedRef.current;
         const savedPos = pickResumeTime(
           audio?.currentTime ?? 0,
           currentTimeRef.current,
@@ -1620,24 +1823,67 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         return;
       }
 
-      if (document.visibilityState === "visible" && audio && !isBlobUrl) {
-        const savedPos = currentTimeRef.current;
-        if (savedPos > 1 && (audio.currentTime < 0.5 || Boolean(audio.error))) {
-          pendingSeekRef.current = savedPos;
-          needsReloadRef.current = true;
+      if (document.visibilityState === "visible" && audio) {
+        // Audio continued playing smoothly in the background/lock screen — do not disturb it
+        if (!audio.paused) {
+          wasPlayingBeforeHiddenRef.current = false;
+          return;
         }
+
+        const savedPos = pickResumeTime(
+          audio.currentTime,
+          currentTimeRef.current,
+          pendingSeekRef.current
+        );
+
         if (
           (wasPlayingBeforeHiddenRef.current || interruptedByNetworkRef.current) &&
-          audio.paused &&
-          (typeof navigator === "undefined" || navigator.onLine)
+          !userPausedRef.current
         ) {
           wasPlayingBeforeHiddenRef.current = false;
           interruptedByNetworkRef.current = false;
-          needsReloadRef.current = false;
-          reloadAndRestore(audio, savedPos, true);
-        } else {
-          wasPlayingBeforeHiddenRef.current = false;
+
+          if (isBlobUrl) {
+            void play();
+            return;
+          }
+
+          if (typeof navigator === "undefined" || navigator.onLine) {
+            const healthyBuffered =
+              !audio.error &&
+              !needsReloadRef.current &&
+              audio.readyState >= 2 &&
+              (savedPos <= 1 || audio.currentTime >= 0.5);
+
+            if (healthyBuffered) {
+              notifyAudioPlaybackStarted("global");
+              audio
+                .play()
+                .then(() => {
+                  setIsPlaying(true);
+                  setHasEverPlayed(true);
+                  setError(null);
+                })
+                .catch(() => {
+                  needsReloadRef.current = false;
+                  reloadAndRestore(audio, savedPos, true);
+                });
+            } else {
+              if (savedPos > 1) {
+                pendingSeekRef.current = savedPos;
+              }
+              needsReloadRef.current = false;
+              reloadAndRestore(audio, savedPos, true);
+            }
+          }
+          return;
         }
+
+        if (!isBlobUrl && savedPos > 1 && (audio.currentTime < 0.5 || Boolean(audio.error))) {
+          pendingSeekRef.current = savedPos;
+          needsReloadRef.current = true;
+        }
+        wasPlayingBeforeHiddenRef.current = false;
       }
     };
 
@@ -1645,7 +1891,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [persistPosition, reloadAndRestore]);
+  }, [persistPosition, reloadAndRestore, play]);
 
   // Network disconnect / reconnect recovery
   useEffect(() => {
@@ -1726,8 +1972,7 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
       {/* Single persistent audio element in root */}
       <audio
         ref={audioRef}
-        src={audioUrl || undefined}
-        preload="metadata"
+        preload={hasEverPlayed || isPlaying ? "auto" : "metadata"}
         playsInline
         data-duration={duration}
         data-current-time={currentTime}
@@ -1741,11 +1986,23 @@ export function GlobalAudioProvider({ children }: { children: React.ReactNode })
         onPlaying={handlePlaying}
         onWaiting={handleWaiting}
         onEnded={handleEnded}
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          userPausedRef.current = false;
+          setIsPlaying(true);
+        }}
         onPause={() => {
           clearStallWatchdog();
           setIsPlaying(false);
           const audio = audioRef.current;
+          if (
+            typeof document !== "undefined" &&
+            document.visibilityState === "hidden" &&
+            !userPausedRef.current &&
+            audio &&
+            !audio.ended
+          ) {
+            wasPlayingBeforeHiddenRef.current = true;
+          }
           if (audio && (audio.currentTime > 0 || currentTimeRef.current > 0)) {
             persistPosition(
               pickResumeTime(audio.currentTime, currentTimeRef.current, pendingSeekRef.current)

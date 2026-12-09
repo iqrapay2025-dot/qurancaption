@@ -33,6 +33,7 @@ import {
 } from "@/lib/practice/engine";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
+import { resolveMediaArtwork } from "@/lib/audio/media-session";
 
 const STORAGE_KEYS = {
   repeatEach: "ayah-practice-repeat-each",
@@ -241,6 +242,11 @@ export function PracticeDrawer({
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.playbackState = "none";
+      } catch {}
+    }
     onActiveAyahChange(null);
   }, [onActiveAyahChange]);
 
@@ -293,14 +299,26 @@ export function PracticeDrawer({
             title: `${chapter.nameSimple} ${chapter.id}:${state.currentAyah}`,
             artist: reciterName,
             album: "Aayah Studio Practice",
-            artwork: [{ src: "/brand/ayah-badge-dark.png", sizes: "512x512", type: "image/png" }],
+            artwork: resolveMediaArtwork(),
           });
+          navigator.mediaSession.playbackState = "playing";
           navigator.mediaSession.setActionHandler("play", () => {
-            audioRef.current?.play().then(() => setIsPaused(false)).catch(() => {});
+            audioRef.current
+              ?.play()
+              .then(() => {
+                setIsPaused(false);
+                try {
+                  navigator.mediaSession.playbackState = "playing";
+                } catch {}
+              })
+              .catch(() => {});
           });
           navigator.mediaSession.setActionHandler("pause", () => {
             audioRef.current?.pause();
             setIsPaused(true);
+            try {
+              navigator.mediaSession.playbackState = "paused";
+            } catch {}
           });
           navigator.mediaSession.setActionHandler("stop", () => stopPractice());
         } catch {}
@@ -456,7 +474,8 @@ export function PracticeDrawer({
         {/* Hidden single audio element keeps playing in background */}
         <audio
           ref={audioRef}
-          preload="none"
+          preload="auto"
+          playsInline
           onPlay={() => notifyAudioPlaybackStarted("practice")}
           onEnded={handleAudioEnded}
           onLoadedMetadata={handleLoadedMetadata}
@@ -558,7 +577,8 @@ export function PracticeDrawer({
       {/* Hidden single audio element for practice mode */}
       <audio
         ref={audioRef}
-        preload="none"
+        preload="auto"
+        playsInline
         onPlay={() => notifyAudioPlaybackStarted("practice")}
         onEnded={handleAudioEnded}
         onLoadedMetadata={handleLoadedMetadata}

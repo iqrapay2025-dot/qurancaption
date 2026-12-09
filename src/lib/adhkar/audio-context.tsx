@@ -26,6 +26,11 @@ import {
 } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
 import { setMediaPlaybackActive } from "@/lib/app/session-policy";
+import {
+  resolveMediaArtwork,
+  safeSetPositionState,
+  shouldSyncPositionState,
+} from "@/lib/audio/media-session";
 
 export interface AdhkarAudioState {
   activeItem: AdhkarItem | null;
@@ -114,6 +119,7 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
   const onItemCountedRef = useRef<((id: string) => void) | null>(onItemCounted ?? null);
   const playRef = useRef<((item: AdhkarItem, allItems?: AdhkarItem[]) => Promise<void>) | null>(null);
   const playRequestIdRef = useRef(0);
+  const lastPositionSyncRef = useRef(0);
 
   // Quran playlist state if dhikr uses Quran verses
   const isQuranRef = useRef(false);
@@ -394,6 +400,11 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
     setCurrentTime(audio.currentTime);
     if (audio.duration && !isNaN(audio.duration)) {
       setDuration(audio.duration);
+      const now = performance.now();
+      if (shouldSyncPositionState(lastPositionSyncRef.current, now)) {
+        lastPositionSyncRef.current = now;
+        safeSetPositionState(audio.duration, audio.currentTime, settingsRef.current.speed);
+      }
     }
   }, []);
 
@@ -661,6 +672,10 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
   );
 
   // Media Session API integration for background & lock-screen playback
+  // (split so metadata/action handlers never thrash on every currentTime tick)
+  const mediaHandlersRef = useRef({ resume, pause, stop, previousDhikr, nextDhikr, skipSeconds });
+  mediaHandlersRef.current = { resume, pause, stop, previousDhikr, nextDhikr, skipSeconds };
+
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!activeItem) return;
@@ -675,67 +690,67 @@ export function AdhkarAudioProvider({ children, onItemCounted }: AdhkarAudioProv
         title: activeItem.title,
         artist: reciterName,
         album: "Aayah Studio · Adhkar",
-        artwork: [
-          {
-            src: "/brand/ayah-badge-dark.png",
-            sizes: "512x512",
-            type: "image/png",
-          },
-        ],
+        artwork: resolveMediaArtwork(),
       });
     } catch {}
+  }, [activeItem, isPlaying, reciterName]);
 
-    navigator.mediaSession.playbackState =
-      isPlaying || repeatPhase === "user-turn" ? "playing" : "paused";
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!activeItem) return;
+
+    const currentSource = getCurrentAudioSource();
+    if (!isPlaying && currentSource && currentSource !== "adhkar") {
+      return;
+    }
 
     try {
       navigator.mediaSession.setActionHandler("play", () => {
-        void resume();
+        void mediaHandlersRef.current.resume();
       });
       navigator.mediaSession.setActionHandler("pause", () => {
-        pause();
+        mediaHandlersRef.current.pause();
       });
       navigator.mediaSession.setActionHandler("stop", () => {
-        stop();
+        mediaHandlersRef.current.stop();
       });
       navigator.mediaSession.setActionHandler("previoustrack", () => {
-        previousDhikr();
+        mediaHandlersRef.current.previousDhikr();
       });
       navigator.mediaSession.setActionHandler("nexttrack", () => {
-        nextDhikr();
+        mediaHandlersRef.current.nextDhikr();
       });
       navigator.mediaSession.setActionHandler("seekbackward", (details) => {
-        skipSeconds(-(details.seekOffset || 5));
+        mediaHandlersRef.current.skipSeconds(-(details.seekOffset || 5));
       });
       navigator.mediaSession.setActionHandler("seekforward", (details) => {
-        skipSeconds(details.seekOffset || 5);
+        mediaHandlersRef.current.skipSeconds(details.seekOffset || 5);
       });
     } catch {}
+  }, [activeItem, isPlaying]);
 
-    if ("setPositionState" in navigator.mediaSession && duration > 0) {
-      try {
-        navigator.mediaSession.setPositionState({
-          duration,
-          playbackRate: settings.speed,
-          position: Math.min(duration, Math.max(0, currentTime)),
-        });
-      } catch {}
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!activeItem) return;
+
+    const currentSource = getCurrentAudioSource();
+    if (!isPlaying && currentSource && currentSource !== "adhkar") {
+      return;
     }
-  }, [
-    activeItem,
-    isPlaying,
-    repeatPhase,
-    reciterName,
-    currentTime,
-    duration,
-    settings.speed,
-    resume,
-    pause,
-    stop,
-    previousDhikr,
-    nextDhikr,
-    skipSeconds,
-  ]);
+
+    try {
+      navigator.mediaSession.playbackState =
+        isPlaying || repeatPhase === "user-turn" ? "playing" : "paused";
+    } catch {}
+  }, [activeItem, isPlaying, repeatPhase]);
+
+  useEffect(() => {
+    if (!activeItem || duration <= 0) return;
+    const currentSource = getCurrentAudioSource();
+    if (!isPlaying && currentSource && currentSource !== "adhkar") return;
+    lastPositionSyncRef.current = performance.now();
+    safeSetPositionState(duration, audioRef.current?.currentTime ?? 0, settings.speed);
+  }, [activeItem, isPlaying, duration, settings.speed]);
 
   const progress = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
 

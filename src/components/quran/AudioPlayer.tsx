@@ -14,7 +14,10 @@ import {
   shouldIgnoreZeroTimeUpdate,
   loadReaderAudioProgress,
   saveReaderAudioProgress,
+  getStallWatchdogDelayMs,
+  canReloadMediaElement,
 } from "@/lib/audio/recovery";
+import { resolveMediaArtwork } from "@/lib/audio/media-session";
 
 const COMPLETE_RECITER_IDS = new Set(
   audioCoverage.filter((entry) => entry.complete).map((entry) => entry.reciterId)
@@ -140,6 +143,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRetryCountRef = useRef<number>(0);
   const fetchSeqRef = useRef<number>(0);
+  const wasPlayingBeforeHiddenRef = useRef<boolean>(false);
+  const userPausedRef = useRef<boolean>(false);
 
   const clearStallWatchdog = useCallback(() => {
     if (stallTimerRef.current) {
@@ -231,6 +236,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   // Single-audio coordination
   useEffect(() => {
     const unregister = registerAudioPlayback("reader", () => {
+      userPausedRef.current = true;
+      wasPlayingBeforeHiddenRef.current = false;
       if (audioRef.current) {
         audioRef.current.pause();
         setIsPlaying(false);
@@ -313,6 +320,9 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       const audio = audioRef.current;
       if (!audio) return;
 
+      if (startPlaying) {
+        userPausedRef.current = false;
+      }
       if (scope) {
         setPlaybackScope(scope);
         playbackScopeRef.current = scope;
@@ -363,19 +373,25 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         targetHref = new URL(file.audioUrl, window.location.href).href;
       } catch {}
 
-      const needsLoad =
-        audio.src !== targetHref ||
+      const isSourceChange = audio.src !== targetHref;
+      const isErrorReload =
         needsReloadRef.current ||
         Boolean(audio.error) ||
         audio.networkState === HTMLMediaElement.NETWORK_NO_SOURCE;
 
-      if (needsLoad) {
-        audio.src = file.audioUrl;
+      if (isSourceChange || isErrorReload) {
+        if (isSourceChange) {
+          audio.src = file.audioUrl;
+        }
         needsReloadRef.current = false;
         loadedVerseKeyRef.current = verseKey;
-        try {
-          audio.load();
-        } catch {}
+        // Avoid tearing down the active OS background session with explicit
+        // audio.load() during normal ayah transitions unless error/seek requires it.
+        if (isErrorReload || resumePos > 0) {
+          try {
+            audio.load();
+          } catch {}
+        }
         if (resumePos > 0) {
           pendingSeekRef.current = resumePos;
           await new Promise<void>((resolve) => {
@@ -488,6 +504,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       playAyah: (ayah: number, scope: PlaybackScope = "single") => {
         if (currentAyahRef.current === ayah && isPlayingRef.current) {
           if (audioRef.current) {
+            userPausedRef.current = true;
+            wasPlayingBeforeHiddenRef.current = false;
             audioRef.current.pause();
             setIsPlaying(false);
             onActiveAyahChange(null);
@@ -504,6 +522,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       },
       stop: () => {
         if (audioRef.current) {
+          userPausedRef.current = true;
+          wasPlayingBeforeHiddenRef.current = false;
           const pos = pickResumeTime(
             audioRef.current.currentTime,
             savedTimeRef.current,
@@ -580,7 +600,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     if (isBlobUrl) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
+    const isHidden =
+      typeof document !== "undefined" && document.visibilityState === "hidden";
+    const delayMs = getStallWatchdogDelayMs(isHidden);
     const baseline = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+
     stallTimerRef.current = setTimeout(() => {
       stallTimerRef.current = null;
       const el = audioRef.current;
@@ -594,16 +618,29 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       if (preservedPos > 0) pendingSeekRef.current = preservedPos;
       persistReaderProgress(currentAyahRef.current, preservedPos);
 
+      const hiddenNow =
+        typeof document !== "undefined" && document.visibilityState === "hidden";
+      if (!canReloadMediaElement(hiddenNow, Boolean(el.error), el.networkState)) {
+        wasPlayingBeforeHiddenRef.current = !userPausedRef.current;
+        void el.play().catch(() => {
+          interruptedByNetworkRef.current = true;
+        });
+        return;
+      }
+
       if (autoRetryCountRef.current < 2) {
         autoRetryCountRef.current += 1;
         needsReloadRef.current = true;
         void playAyah(currentAyahRef.current, true, playbackScopeRef.current);
       } else {
         needsReloadRef.current = true;
+        if (hiddenNow) {
+          wasPlayingBeforeHiddenRef.current = !userPausedRef.current;
+        }
         setErrorMsg("Audio connection interrupted. Tap play to continue from where you stopped.");
         setIsPlaying(false);
       }
-    }, 6000);
+    }, delayMs);
   }, [persistReaderProgress, playAyah]);
 
   const handleStalled = useCallback(() => {
@@ -726,23 +763,58 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     setIsPlaying(false);
   }, [persistReaderProgress]);
 
-  // Persist reader progress on visibility change (tab switch / screen lock)
+  // Persist reader progress & resume interrupted background playback on visibility change
   useEffect(() => {
     if (typeof document === "undefined") return;
     const handleVisibility = () => {
-      if (document.visibilityState !== "hidden") return;
       const audio = audioRef.current;
-      const pos = pickResumeTime(
-        audio?.currentTime ?? 0,
-        savedTimeRef.current,
-        pendingSeekRef.current
-      );
-      savedTimeRef.current = pos;
-      persistReaderProgress(currentAyahRef.current, pos);
+      if (document.visibilityState === "hidden") {
+        wasPlayingBeforeHiddenRef.current = isPlayingRef.current && !userPausedRef.current;
+        const pos = pickResumeTime(
+          audio?.currentTime ?? 0,
+          savedTimeRef.current,
+          pendingSeekRef.current
+        );
+        savedTimeRef.current = pos;
+        persistReaderProgress(currentAyahRef.current, pos);
+        return;
+      }
+
+      if (document.visibilityState === "visible" && audio) {
+        if (!audio.paused) {
+          wasPlayingBeforeHiddenRef.current = false;
+          return;
+        }
+        if (
+          (wasPlayingBeforeHiddenRef.current || interruptedByNetworkRef.current) &&
+          !userPausedRef.current
+        ) {
+          wasPlayingBeforeHiddenRef.current = false;
+          interruptedByNetworkRef.current = false;
+          const isBlobUrl = typeof audio.src === "string" && audio.src.startsWith("blob:");
+          if (isBlobUrl || (!audio.error && !needsReloadRef.current && audio.readyState >= 2)) {
+            audio
+              .play()
+              .then(() => {
+                setIsPlaying(true);
+                onActiveAyahChange(currentAyahRef.current);
+              })
+              .catch(() => {
+                void playAyah(currentAyahRef.current, true, playbackScopeRef.current);
+              });
+            return;
+          }
+          if (typeof navigator === "undefined" || navigator.onLine) {
+            void playAyah(currentAyahRef.current, true, playbackScopeRef.current);
+          }
+        } else {
+          wasPlayingBeforeHiddenRef.current = false;
+        }
+      }
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [persistReaderProgress]);
+  }, [onActiveAyahChange, persistReaderProgress, playAyah]);
 
   // Network disconnect / reconnect auto-resume for Reader audio
   useEffect(() => {
@@ -793,6 +865,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     const currentlyPlaying = isPlayingRef.current;
     const activeAyah = currentAyahRef.current;
 
+    userPausedRef.current = !currentlyPlaying;
+    wasPlayingBeforeHiddenRef.current = false;
     clearStallWatchdog();
     if (audioRef.current) {
       audioRef.current.pause();
@@ -839,6 +913,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     if (!audio) return;
 
     if (isPlaying) {
+      userPausedRef.current = true;
+      wasPlayingBeforeHiddenRef.current = false;
       const pos = pickResumeTime(audio.currentTime, savedTimeRef.current, pendingSeekRef.current);
       savedTimeRef.current = pos;
       persistReaderProgress(currentAyah, pos);
@@ -846,6 +922,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       audio.pause();
       setIsPlaying(false);
     } else {
+      userPausedRef.current = false;
       if (playbackScopeRef.current === "single") {
         setPlaybackScope("continuous");
         playbackScopeRef.current = "continuous";
@@ -910,31 +987,42 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   const mediaHandlersRef = useRef({ togglePlayPause, handlePrev, handleNext });
   mediaHandlersRef.current = { togglePlayPause, handlePrev, handleNext };
 
-  // Media Session API integration
+  // Media Session API integration (separate handlers, metadata, and playbackState)
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!isPlaying) return;
 
     const currentReciter = reciters.find((r) => r.id === reciterId);
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: `${chapter.nameSimple} ${chapter.id}:${currentAyah}`,
-      artist: currentReciter?.name || "Aayah Studio Recitation",
-      album: `Surah ${chapter.nameSimple}`,
-      artwork: [
-        {
-          src: "/brand/ayah-badge-dark.png",
-          sizes: "512x512",
-          type: "image/png",
-        },
-      ],
-    });
-
-    navigator.mediaSession.playbackState = "playing";
-    navigator.mediaSession.setActionHandler("play", () => mediaHandlersRef.current.togglePlayPause());
-    navigator.mediaSession.setActionHandler("pause", () => mediaHandlersRef.current.togglePlayPause());
-    navigator.mediaSession.setActionHandler("previoustrack", () => mediaHandlersRef.current.handlePrev());
-    navigator.mediaSession.setActionHandler("nexttrack", () => mediaHandlersRef.current.handleNext());
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${chapter.nameSimple} ${chapter.id}:${currentAyah}`,
+        artist: currentReciter?.name || "Aayah Studio Recitation",
+        album: `Surah ${chapter.nameSimple}`,
+        artwork: resolveMediaArtwork(),
+      });
+    } catch {}
   }, [isPlaying, reciters, reciterId, chapter.id, chapter.nameSimple, currentAyah]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!isPlaying) return;
+
+    try {
+      navigator.mediaSession.setActionHandler("play", () => mediaHandlersRef.current.togglePlayPause());
+      navigator.mediaSession.setActionHandler("pause", () => mediaHandlersRef.current.togglePlayPause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => mediaHandlersRef.current.handlePrev());
+      navigator.mediaSession.setActionHandler("nexttrack", () => mediaHandlersRef.current.handleNext());
+    } catch {}
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (isPlaying || navigator.mediaSession.playbackState === "playing") {
+      try {
+        navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      } catch {}
+    }
+  }, [isPlaying]);
 
   const isFirstAyah = currentAyah <= 1;
   const isLastAyah = currentAyah >= chapter.versesCount;
@@ -953,10 +1041,23 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         onStalled={handleStalled}
         onWaiting={startStallWatchdog}
         onPlaying={handlePlaying}
-        onPlay={handlePlayEvent}
+        onPlay={() => {
+          userPausedRef.current = false;
+          handlePlayEvent();
+        }}
         onPause={() => {
           clearStallWatchdog();
           const audio = audioRef.current;
+          if (
+            typeof document !== "undefined" &&
+            document.visibilityState === "hidden" &&
+            !userPausedRef.current &&
+            audio &&
+            !audio.ended
+          ) {
+            wasPlayingBeforeHiddenRef.current = true;
+            setIsPlaying(false);
+          }
           if (audio) {
             const pos = pickResumeTime(audio.currentTime, savedTimeRef.current, pendingSeekRef.current);
             savedTimeRef.current = pos;

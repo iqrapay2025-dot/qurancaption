@@ -14,6 +14,7 @@ import { Reciter, DEFAULT_RECITER } from "@/lib/quran/types";
 import { saveContinueReading } from "@/lib/library/storage";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
 import { setMediaPlaybackActive } from "@/lib/app/session-policy";
+import { resolveMediaArtwork } from "@/lib/audio/media-session";
 import {
   getOfflineMushafPage,
   saveOfflineMushafPage,
@@ -384,14 +385,39 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
       if (!audioRef.current) {
         audioRef.current = new Audio();
       }
-
       audioRef.current.src = audioUrlToPlay;
       setActiveAyahKey(verseKey);
       setIsPlaying(true);
 
+      if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+        try {
+          const recName =
+            reciters.find((r) => r.id === reqReciter)?.name || "Aayah Studio Recitation";
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `Mushaf Page ${currentPage} · ${verseKey}`,
+            artist: recName,
+            album: "Aayah Studio",
+            artwork: resolveMediaArtwork(),
+          });
+          navigator.mediaSession.playbackState = "playing";
+          navigator.mediaSession.setActionHandler("play", () => {
+            audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => {});
+          });
+          navigator.mediaSession.setActionHandler("pause", () => {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+          });
+        } catch {}
+      }
+
       audioRef.current.onended = () => {
         setIsPlaying(false);
         setActiveAyahKey(null);
+        if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+          try {
+            navigator.mediaSession.playbackState = "paused";
+          } catch {}
+        }
       };
 
       audioRef.current.onerror = () => {
@@ -438,6 +464,24 @@ export function MushafView({ initialPageData, initialPageNumber }: MushafViewPro
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-gold/30">
+      {/* Persistent DOM audio element for Mushaf lock-screen playback */}
+      <audio
+        ref={audioRef}
+        preload="auto"
+        playsInline
+        className="hidden"
+        onPause={() => {
+          if (audioRef.current && !audioRef.current.ended) {
+            setIsPlaying(false);
+            if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+              try {
+                navigator.mediaSession.playbackState = "paused";
+              } catch {}
+            }
+          }
+        }}
+      />
+
       {/* Header */}
       <MushafHeader
         pageNumber={currentPage}

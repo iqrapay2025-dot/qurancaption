@@ -1,5 +1,60 @@
+import { buildListenAudioUrl, DEFAULT_LISTEN_RECITER_ID } from "@/lib/listen/mp3quran";
+
 export const READER_AUDIO_PROGRESS_KEY = "qcs-reader-audio-progress";
 const MAX_READER_PROGRESS_ENTRIES = 20;
+
+const NETWORK_NO_SOURCE_STATE = 3;
+
+export const DEFAULT_MISHARY_LISTEN_SERVER =
+  "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/";
+
+/**
+ * Uses a longer stall grace period when the page is hidden/locked so brief
+ * cellular radio Doze sleeps on mobile do not trigger premature reloads.
+ */
+export function getStallWatchdogDelayMs(isHidden: boolean): number {
+  return isHidden ? 18000 : 6000;
+}
+
+/**
+ * Calling `audio.load()` while a mobile tab is hidden/locked tears down the active
+ * OS background audio session and triggers autoplay blocks until the phone unlocks.
+ * While hidden, only reload when the element actually errored or lost its source.
+ */
+export function canReloadMediaElement(
+  isHidden: boolean,
+  hasMediaError: boolean,
+  networkState: number,
+): boolean {
+  if (!isHidden) return true;
+  return hasMediaError || networkState === NETWORK_NO_SOURCE_STATE;
+}
+
+/**
+ * Synchronously resolves an MP3Quran direct stream URL for instant Surah transitions
+ * inside `onended` (preserving background audio gesture continuity on mobile).
+ */
+export function resolveSyncListenUrl(
+  surahNum: number,
+  reciterId: number,
+  reciters: ReadonlyArray<{ id: number; server?: string | null }>,
+  fallbackReciters: ReadonlyArray<{ id: number; server?: string | null }>,
+): string | null {
+  if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+    return null;
+  }
+  let server =
+    reciters.find((r) => r.id === reciterId)?.server ??
+    fallbackReciters.find((r) => r.id === reciterId)?.server ??
+    null;
+
+  if (!server && reciterId === DEFAULT_LISTEN_RECITER_ID) {
+    server = DEFAULT_MISHARY_LISTEN_SERVER;
+  }
+
+  if (!server) return null;
+  return buildListenAudioUrl(server, surahNum);
+}
 
 export interface ReaderAudioProgress {
   ayah: number;

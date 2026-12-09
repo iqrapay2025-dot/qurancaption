@@ -5,8 +5,12 @@ import {
   shouldIgnoreZeroTimeUpdate,
   saveReaderAudioProgress,
   loadReaderAudioProgress,
+  getStallWatchdogDelayMs,
+  canReloadMediaElement,
+  resolveSyncListenUrl,
   READER_AUDIO_PROGRESS_KEY,
 } from "./recovery";
+import { resolveMediaArtwork, shouldSyncPositionState } from "./media-session";
 
 describe("audio recovery helpers", () => {
   beforeEach(() => {
@@ -139,6 +143,69 @@ describe("audio recovery helpers", () => {
       const raw = localStorage.getItem(READER_AUDIO_PROGRESS_KEY);
       expect(raw).toBeTruthy();
       expect(Object.keys(JSON.parse(raw!)).length).toBeLessThanOrEqual(20);
+    });
+  });
+
+  describe("background playback & media session helpers", () => {
+    it("uses a longer stall grace period when hidden on mobile", () => {
+      expect(getStallWatchdogDelayMs(false)).toBe(6000);
+      expect(getStallWatchdogDelayMs(true)).toBe(18000);
+    });
+
+    it("prevents tearing down active hidden audio elements unless errored or sourceless", () => {
+      expect(canReloadMediaElement(false, false, 2)).toBe(true);
+      expect(canReloadMediaElement(true, false, 2)).toBe(false);
+      expect(canReloadMediaElement(true, false, 1)).toBe(false);
+      expect(canReloadMediaElement(true, true, 2)).toBe(true);
+      expect(canReloadMediaElement(true, false, 3)).toBe(true);
+    });
+
+    it("resolves synchronous listen stream URLs from primary, fallback, or default reciters", () => {
+      expect(
+        resolveSyncListenUrl(
+          2,
+          54,
+          [{ id: 54, server: "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/" }],
+          [],
+        ),
+      ).toBe("https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/002.mp3");
+
+      expect(
+        resolveSyncListenUrl(
+          114,
+          31,
+          [],
+          [{ id: 31, server: "https://cdn.mp3quran.net/audio/saud-shuraim/r1/" }],
+        ),
+      ).toBe("https://cdn.mp3quran.net/audio/saud-shuraim/r1/114.mp3");
+
+      expect(resolveSyncListenUrl(1, 123, [], [])).toBe(
+        "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/001.mp3",
+      );
+
+      expect(resolveSyncListenUrl(1, 999999, [], [])).toBeNull();
+    });
+
+    it("resolves absolute artwork URLs when origin is provided", () => {
+      expect(resolveMediaArtwork("https://aayahstudio.com")).toEqual([
+        {
+          src: "https://aayahstudio.com/brand/ayah-badge-dark.png",
+          sizes: "512x512",
+          type: "image/png",
+        },
+        {
+          src: "https://aayahstudio.com/apple-touch-icon.png",
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ]);
+    });
+
+    it("throttles position state syncs to 10s unless forced", () => {
+      expect(shouldSyncPositionState(0, 1000)).toBe(true);
+      expect(shouldSyncPositionState(1000, 5000)).toBe(false);
+      expect(shouldSyncPositionState(1000, 11000)).toBe(true);
+      expect(shouldSyncPositionState(1000, 1200, true)).toBe(true);
     });
   });
 });
