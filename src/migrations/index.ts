@@ -19,6 +19,7 @@ import * as migration_20261201_130000_add_ramadan_daily_reminder from './2026120
 import * as migration_20261202_130000_audit_indexes_and_post_likes_rel from './20261202_130000_audit_indexes_and_post_likes_rel';
 import * as migration_20261220_061500_add_push_subscriptions from './20261220_061500_add_push_subscriptions';
 import * as migration_20261220_063500_push_schedules from './20261220_063500_push_schedules';
+import * as migration_20261220_065800_add_push_subscriptions_rels from './20261220_065800_add_push_subscriptions_rels';
 
 export const migrations = [
   {
@@ -125,5 +126,10 @@ export const migrations = [
     up: migration_20261220_063500_push_schedules.up,
     down: migration_20261220_063500_push_schedules.down,
     name: '20261220_063500_push_schedules',
+  },
+  {
+    up: migration_20261220_065800_add_push_subscriptions_rels.up,
+    down: migration_20261220_065800_add_push_subscriptions_rels.down,
+    name: '20261220_065800_add_push_subscriptions_rels',
   },
 ];
