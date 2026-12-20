@@ -64,12 +64,16 @@ export function getPublicVapidKey(): string | null {
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
     process.env.VAPID_PUBLIC_KEY ||
     ""
-  ).trim();
+  )
+    .trim()
+    .replace(/^["']|["']$/g, "");
   return key || null;
 }
 
 function getPrivateVapidKey(): string | null {
-  const key = (process.env.VAPID_PRIVATE_KEY || "").trim();
+  const key = (process.env.VAPID_PRIVATE_KEY || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
   return key || null;
 }
 

@@ -62,16 +62,16 @@ export type SupportedTimezones =
   | 'Pacific/Fiji';
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LexicalNodes_8112BFF7".
+ * via the `definition` "LexicalNodes_A04FA4AB".
  */
-export type LexicalNodes_8112BFF7 =
+export type LexicalNodes_A04FA4AB =
   | SerializedTextNode
   | SerializedTabNode
   | SerializedLineBreakNode
-  | SerializedParagraphNode<LexicalNodes_8112BFF7>
+  | SerializedParagraphNode<LexicalNodes_A04FA4AB>
   | SerializedHorizontalRuleNode
   | SerializedUploadNode<'media'>
-  | SerializedQuoteNode<LexicalNodes_8112BFF7>
+  | SerializedQuoteNode<LexicalNodes_A04FA4AB>
   | SerializedRelationshipNode<
       | 'admins'
       | 'folders'
@@ -85,16 +85,17 @@ export type LexicalNodes_8112BFF7 =
       | 'posts'
       | 'post-likes'
       | 'newsletter-subscribers'
+      | 'push-subscriptions'
       | 'payload-kv'
       | 'payload-locked-documents'
       | 'payload-preferences'
       | 'payload-migrations'
     >
-  | SerializedAutoLinkNode<LexicalNodes_8112BFF7, LexicalLinkFields>
-  | SerializedLinkNode<LexicalNodes_8112BFF7, LexicalLinkFields>
-  | SerializedListNode<LexicalNodes_8112BFF7>
-  | SerializedListItemNode<LexicalNodes_8112BFF7>
-  | SerializedHeadingNode<LexicalNodes_8112BFF7>;
+  | SerializedAutoLinkNode<LexicalNodes_A04FA4AB, LexicalLinkFields>
+  | SerializedLinkNode<LexicalNodes_A04FA4AB, LexicalLinkFields>
+  | SerializedListNode<LexicalNodes_A04FA4AB>
+  | SerializedListItemNode<LexicalNodes_A04FA4AB>
+  | SerializedHeadingNode<LexicalNodes_A04FA4AB>;
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "LexicalNodes_3DE324E4".
@@ -128,6 +129,7 @@ export interface Config {
     posts: Post;
     'post-likes': PostLike;
     'newsletter-subscribers': NewsletterSubscriber;
+    'push-subscriptions': PushSubscription;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -149,6 +151,7 @@ export interface Config {
     posts: PostsSelect<false> | PostsSelect<true>;
     'post-likes': PostLikesSelect<false> | PostLikesSelect<true>;
     'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
+    'push-subscriptions': PushSubscriptionsSelect<false> | PushSubscriptionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -653,12 +656,12 @@ export interface Post {
    */
   slug?: string | null;
   /**
-   * Auto-filled when first published
+   * Leave blank to publish immediately, or choose a future date & time to schedule. Scheduled posts stay hidden from /blog and the Monday newsletter until that time arrives.
    */
   publishedAt?: string | null;
   excerpt: string;
   coverImage?: (number | null) | Media;
-  content: LexicalRichText<LexicalNodes_8112BFF7>;
+  content: LexicalRichText<LexicalNodes_A04FA4AB>;
   authorName?: string | null;
   /**
    * Auto-estimated from article length if left blank
@@ -770,6 +773,58 @@ export interface NewsletterSubscriber {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "push-subscriptions".
+ */
+export interface PushSubscription {
+  id: number;
+  user?: (number | null) | User;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent?: string | null;
+  enabled?: boolean | null;
+  lastUsedAt?: string | null;
+  schedule?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  lastSentMap?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -843,6 +898,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'newsletter-subscribers';
         value: number | NewsletterSubscriber;
+      } | null)
+    | ({
+        relationTo: 'push-subscriptions';
+        value: number | PushSubscription;
       } | null);
   globalSlug?: string | null;
   user:
@@ -1203,6 +1262,25 @@ export interface NewsletterSubscribersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "push-subscriptions_select".
+ */
+export interface PushSubscriptionsSelect<T extends boolean = true> {
+  user?: T;
+  endpoint?: T;
+  p256dh?: T;
+  auth?: T;
+  userAgent?: T;
+  enabled?: T;
+  lastUsedAt?: T;
+  schedule?: T;
+  lastSentMap?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -1297,7 +1375,8 @@ export interface CollectionQueryWidget {
       | 'usage-auto-time'
       | 'posts'
       | 'post-likes'
-      | 'newsletter-subscribers';
+      | 'newsletter-subscribers'
+      | 'push-subscriptions';
     where?:
       | {
           [k: string]: unknown;
@@ -1334,6 +1413,7 @@ export interface ActivityWidget {
           | 'posts'
           | 'post-likes'
           | 'newsletter-subscribers'
+          | 'push-subscriptions'
         )[]
       | null;
   };

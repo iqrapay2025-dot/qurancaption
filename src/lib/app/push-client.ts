@@ -179,12 +179,17 @@ export async function enablePushNotifications(): Promise<{
       message: "Notifications enabled for this device.",
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err || "");
+    if (/push service error/i.test(rawMsg)) {
+      return {
+        ok: false,
+        message:
+          "Browser push service failed to register. Common fixes: (1) don't use Incognito/Private mode, (2) in Brave enable 'Use Google services for push messaging' under brave://settings/privacy, or (3) disable VPN/ad-blocker blocking push servers and try again.",
+      };
+    }
     return {
       ok: false,
-      message:
-        err instanceof Error
-          ? err.message
-          : "Could not enable push notifications on this device.",
+      message: rawMsg || "Could not enable push notifications on this device.",
     };
   }
 }

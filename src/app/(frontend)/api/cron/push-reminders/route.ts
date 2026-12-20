@@ -103,9 +103,86 @@ export async function GET(req: Request) {
   }
 
   const now = new Date();
+  const reqUrl = new URL(req.url);
+  const testMode = reqUrl.searchParams.get("test");
+  const emailsParam = reqUrl.searchParams.get("emails");
   const deadline = Date.now() + 50_000;
   const payload = await getPayloadClient();
   const prayerCache = new Map<string, PrayerTimings | null>();
+
+  if (testMode === "morning-adhkar") {
+    const emailFilter = emailsParam
+      ? emailsParam
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean)
+      : [];
+
+    let userIds: Array<string | number> | null = null;
+    if (emailFilter.length > 0) {
+      const usersRes = await payload.find({
+        collection: "users",
+        where: { email: { in: emailFilter } },
+        limit: 50,
+        depth: 0,
+        overrideAccess: true,
+      });
+      userIds = (usersRes.docs ?? []).map((u) => u.id);
+      if (userIds.length === 0) {
+        return Response.json({
+          ok: true,
+          mode: "morning-adhkar",
+          matchedUsers: 0,
+          sent: 0,
+          failed: 0,
+          deleted: 0,
+        });
+      }
+    }
+
+    const subsRes = await payload.find({
+      collection: "push-subscriptions" as any,
+      where: userIds
+        ? {
+            and: [
+              { enabled: { not_equals: false } },
+              { user: { in: userIds } },
+            ],
+          }
+        : { enabled: { not_equals: false } },
+      limit: 100,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const subs = (subsRes.docs ?? []) as StoredPushSubscription[];
+    let sent = 0;
+    let failed = 0;
+    let deleted = 0;
+    for (const sub of subs) {
+      if (Date.now() >= deadline) break;
+      const outcome = await sendPushToSubscription(sub, {
+        title: "Morning Adhkar Time",
+        body: "Start your day with light, remembrance and protection.",
+        url: "/adhkar/morning",
+        tag: `adhkar-morning-test-${now.toISOString().slice(0, 10)}`,
+      });
+      if (outcome.ok) sent++;
+      else {
+        failed++;
+        if (outcome.deleted) deleted++;
+      }
+    }
+
+    return Response.json({
+      ok: true,
+      mode: "morning-adhkar",
+      matchedDevices: subs.length,
+      sent,
+      failed,
+      deleted,
+    });
+  }
 
   let checked = 0;
   let sent = 0;
