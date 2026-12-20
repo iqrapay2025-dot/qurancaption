@@ -116,4 +116,29 @@ describe("push-scheduler", () => {
       "2026-12-20_planner_sabaq": "2026-12-20T05:31:00Z",
     });
   });
+
+  it("fires exact Salah-time Adhan push alert opening playAdhan URL", () => {
+    const now = new Date("2026-12-20T11:42:00Z"); // 12:42 Lagos
+    const schedule = sanitizePushSchedule({
+      timezone: "Africa/Lagos",
+      adhan: {
+        enabled: true,
+        muezzinId: "madinah",
+        prayers: { Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true },
+      },
+    })!;
+    const timings = {
+      Fajr: "05:40",
+      Sunrise: "06:55",
+      Dhuhr: "12:40",
+      Asr: "16:00",
+      Maghrib: "18:30",
+      Isha: "19:45",
+    };
+
+    const res = evaluateDuePushReminders({ now, schedule, timings });
+    expect(res.due).toHaveLength(1);
+    expect(res.due[0].key).toBe("2026-12-20_adhan_Dhuhr");
+    expect(res.due[0].url).toBe("/today?playAdhan=dhuhr&muezzin=madinah");
+  });
 });

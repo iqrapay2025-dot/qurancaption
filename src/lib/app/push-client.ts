@@ -17,7 +17,7 @@ export interface LocalNotificationPayload {
 }
 
 const DEFAULT_ICON = "/icon-192.png";
-const DEFAULT_BADGE = "/brand/ayah-badge-light-96.png";
+const DEFAULT_BADGE = "/notification-badge.png";
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -274,8 +274,8 @@ export async function showRealNotification(
       : "/";
   const options: NotificationOptions = {
     body: payload.body || "",
-    icon: DEFAULT_ICON,
-    badge: DEFAULT_BADGE,
+    icon: new URL(DEFAULT_ICON, window.location.origin).href,
+    badge: new URL(DEFAULT_BADGE, window.location.origin).href,
     tag: payload.tag,
     data: { url },
   };

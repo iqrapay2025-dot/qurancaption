@@ -35,7 +35,7 @@ export interface PushBatchResult {
 }
 
 const DEFAULT_ICON = "/icon-192.png";
-const DEFAULT_BADGE = "/brand/ayah-badge-light-96.png";
+const DEFAULT_BADGE = "/notification-badge.png";
 const DEFAULT_SUBJECT = "mailto:support@aayahstudio.com";
 
 /**

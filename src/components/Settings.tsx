@@ -6,6 +6,7 @@ import { appFetch, type AppUser } from "../lib/app/client";
 import { FREE_LIMITS, FREE_MONTHLY_VERSES, MONTHLY_PERIOD_DAYS, PRO_PRICE_NGN } from "../lib/app/plans";
 import AccountMenu from "./AccountMenu";
 import { PushNotificationsCard } from "./PushNotificationsCard";
+import { AdhanSettingsCard } from "./prayer-times/AdhanSettingsCard";
 import { Logo, ThemeToggle } from "./shared";
 import { useWeeklyScheduleTime } from "./useWeeklyScheduleTime";
 import {
@@ -511,6 +512,10 @@ export default function Settings({ user, ready, dark, toggleTheme, checkout, ref
 
               <div className="mt-3">
                 <PushNotificationsCard />
+              </div>
+
+              <div className="mt-3">
+                <AdhanSettingsCard />
               </div>
             </section>
 

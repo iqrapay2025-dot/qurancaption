@@ -15,6 +15,7 @@ import CookieSettingsBar from "@/components/CookieSettingsBar"
 import SplashLoader from "@/components/SplashLoader"
 import BackToTop from "@/components/BackToTop"
 import { PlannerReminderToast } from "@/components/planner/PlannerReminderToast"
+import { AdhanAlarmController } from "@/components/prayer-times/AdhanAlarmController"
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -157,6 +158,7 @@ export default function RootLayout({
                   <MiniPlayer />
                   <AdhkarMiniPlayer />
                   <PlannerReminderToast />
+                  <AdhanAlarmController />
                 </GlobalAuthGate>
                 <BackToTop />
               </TourProvider>

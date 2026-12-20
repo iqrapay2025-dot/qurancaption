@@ -1,4 +1,4 @@
-export type AudioPlaybackSource = "global" | "reader" | "daily" | "practice" | "editor" | "adhkar" | "blog";
+export type AudioPlaybackSource = "global" | "reader" | "daily" | "practice" | "editor" | "adhkar" | "blog" | "adhan" | "adhan-test";
 
 type Listener = (newSource: AudioPlaybackSource) => void;
 

@@ -42,12 +42,19 @@ export interface PushPrayerSchedule {
   adjustments?: Partial<Record<PrayerName, number>>;
 }
 
+export interface PushAdhanSchedule {
+  enabled: boolean;
+  muezzinId: string;
+  prayers: Record<"Fajr" | "Dhuhr" | "Asr" | "Maghrib" | "Isha", boolean>;
+}
+
 export interface PushScheduleSnapshot {
   timezone: string;
   planner?: PushPlannerSchedule;
   adhkar?: PushAdhkarSchedule;
   ramadan?: PushRamadanSchedule;
   prayer?: PushPrayerSchedule;
+  adhan?: PushAdhanSchedule;
 }
 
 export interface DuePushReminder {
@@ -183,6 +190,28 @@ export function sanitizePushSchedule(input: unknown): PushScheduleSnapshot | nul
       useCustomTimes: Boolean(pr.useCustomTimes),
       customTimes,
       adjustments,
+    };
+  }
+
+  if (raw.adhan && typeof raw.adhan === "object") {
+    const ad = raw.adhan as Record<string, unknown>;
+    const prObj =
+      ad.prayers && typeof ad.prayers === "object"
+        ? (ad.prayers as Record<string, unknown>)
+        : {};
+    snapshot.adhan = {
+      enabled: Boolean(ad.enabled),
+      muezzinId:
+        typeof ad.muezzinId === "string" && /^[a-z0-9_-]{1,32}$/i.test(ad.muezzinId)
+          ? ad.muezzinId
+          : "makkah",
+      prayers: {
+        Fajr: prObj.Fajr !== false,
+        Dhuhr: prObj.Dhuhr !== false,
+        Asr: prObj.Asr !== false,
+        Maghrib: prObj.Maghrib !== false,
+        Isha: prObj.Isha !== false,
+      },
     };
   }
 
@@ -351,7 +380,35 @@ export function evaluateDuePushReminders(params: {
     }
   }
 
-  // 3. Ramadan reminders (only during Ramadan)
+  // 3. Exact Salah-time Adhan alerts
+  if (schedule.adhan && schedule.adhan.enabled && timings) {
+    const prayers: Array<"Fajr" | "Dhuhr" | "Asr" | "Maghrib" | "Isha"> = [
+      "Fajr",
+      "Dhuhr",
+      "Asr",
+      "Maghrib",
+      "Isha",
+    ];
+    for (const prayer of prayers) {
+      if (!schedule.adhan.prayers[prayer]) continue;
+      const base = parseHHMMToMinutes(timings[prayer]);
+      if (base === null) continue;
+      pushIfDue(
+        {
+          key: `${dateKey}_adhan_${prayer}`,
+          title: `Time for ${prayer} (${timings[prayer]})`,
+          body: `It is time for ${prayer} prayer. Tap to hear the Adhan.`,
+          url: `/today?playAdhan=${prayer.toLowerCase()}&muezzin=${encodeURIComponent(
+            schedule.adhan.muezzinId
+          )}`,
+          tag: `adhan-${prayer}-${dateKey}`,
+        },
+        base
+      );
+    }
+  }
+
+  // 4. Ramadan reminders (only during Ramadan)
   if (schedule.ramadan && timings) {
     const r = schedule.ramadan;
     const state = getRamadanState(now, r.startOffsetDays);

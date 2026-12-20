@@ -7,6 +7,7 @@ import { loadReminderSettings } from "@/lib/adhkar/scheduler";
 import { loadPrayerSettings } from "@/lib/prayer-times/client";
 import { loadRamadanSettings } from "@/lib/ramadan/dates";
 import { loadRamadanReminderSettings } from "@/lib/ramadan/reminders";
+import { loadAdhanSettings } from "@/lib/prayer-times/adhan";
 
 export function buildLocalPushScheduleSnapshot() {
   let timezone = "UTC";
@@ -20,6 +21,7 @@ export function buildLocalPushScheduleSnapshot() {
   const prayerSettings = loadPrayerSettings();
   const ramadanSettings = loadRamadanSettings();
   const ramadanReminders = loadRamadanReminderSettings();
+  const adhanSettings = loadAdhanSettings();
 
   return {
     timezone: prayerSettings.location?.timezone || timezone,
@@ -61,6 +63,11 @@ export function buildLocalPushScheduleSnapshot() {
       useCustomTimes: prayerSettings.useCustomTimes,
       customTimes: prayerSettings.customTimes,
       adjustments: prayerSettings.adjustments,
+    },
+    adhan: {
+      enabled: adhanSettings.enabled,
+      muezzinId: adhanSettings.muezzinId,
+      prayers: adhanSettings.prayers,
     },
   };
 }

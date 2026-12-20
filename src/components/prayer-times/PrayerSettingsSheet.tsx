@@ -19,6 +19,7 @@ import {
   type PrayerName,
   type PrayerLocation,
 } from "@/lib/prayer-times/types";
+import { AdhanSettingsCard } from "./AdhanSettingsCard";
 import {
   requestRoundedGeolocation,
   savePrayerSettings,
@@ -295,6 +296,8 @@ export function PrayerSettingsSheet({
               className="w-full accent-primary h-2 bg-muted rounded-lg cursor-pointer"
             />
           </div>
+
+          <AdhanSettingsCard compact />
 
           {/* Per-Prayer Adjustments (-/+ 30 min) */}
           <div>

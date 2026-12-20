@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v17";
+const APP_CACHE = "ayah-studio-v18";
 const OFFLINE_PAGES_CACHE = "ayah-studio-pages-v1";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_PAGES_CACHE, OFFLINE_ASSETS_CACHE]);
@@ -20,6 +20,7 @@ const PRECACHE_ASSETS = [
   "/brand/ayah-badge-light-48.webp",
   "/brand/ayah-badge-light-96.webp",
   "/icon-192.png",
+  "/notification-badge.png",
   "/icon-512.png",
   "/icon-512-maskable.png",
   "/apple-touch-icon.png",
@@ -269,8 +270,10 @@ self.addEventListener("push", (event) => {
 
   const title = typeof payload.title === "string" && payload.title.trim() ? payload.title.trim() : "Aayah Studio";
   const body = typeof payload.body === "string" ? payload.body : "";
-  const icon = typeof payload.icon === "string" && payload.icon ? payload.icon : "/icon-192.png";
-  const badge = typeof payload.badge === "string" && payload.badge ? payload.badge : "/brand/ayah-badge-light-96.png";
+  const iconPath = typeof payload.icon === "string" && payload.icon ? payload.icon : "/icon-192.png";
+  const badgePath = typeof payload.badge === "string" && payload.badge ? payload.badge : "/notification-badge.png";
+  const icon = new URL(iconPath, self.location.origin).href;
+  const badge = new URL(badgePath, self.location.origin).href;
   const rawUrl = typeof payload.url === "string" && payload.url.trim() ? payload.url.trim() : "/";
   const safeUrl = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl : "/";
 

@@ -223,7 +223,7 @@ export async function GET(req: Request) {
       if (!schedule) continue;
 
       let timings: PrayerTimings | null = null;
-      if ((schedule.adhkar?.enabled || schedule.ramadan) && schedule.prayer) {
+      if ((schedule.adhkar?.enabled || schedule.adhan?.enabled || schedule.ramadan) && schedule.prayer) {
         const local = getLocalClockParts(now, schedule.timezone);
         timings = await fetchDailyPrayerTimings(
           schedule.prayer,
