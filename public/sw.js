@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v16";
+const APP_CACHE = "ayah-studio-v17";
 const OFFLINE_PAGES_CACHE = "ayah-studio-pages-v1";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_PAGES_CACHE, OFFLINE_ASSETS_CACHE]);
@@ -253,5 +253,59 @@ self.addEventListener("message", (event) => {
         event.ports?.[0]?.postMessage({ ok: true });
       } catch {}
     })()
+  );
+});
+
+// Web Push notifications (branded with Aayah Studio name & logo).
+self.addEventListener("push", (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+
+  const title = typeof payload.title === "string" && payload.title.trim() ? payload.title.trim() : "Aayah Studio";
+  const body = typeof payload.body === "string" ? payload.body : "";
+  const icon = typeof payload.icon === "string" && payload.icon ? payload.icon : "/icon-192.png";
+  const badge = typeof payload.badge === "string" && payload.badge ? payload.badge : "/brand/ayah-badge-light-96.png";
+  const rawUrl = typeof payload.url === "string" && payload.url.trim() ? payload.url.trim() : "/";
+  const safeUrl = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl : "/";
+
+  const options = {
+    body,
+    icon,
+    badge,
+    data: { url: safeUrl },
+    ...(typeof payload.tag === "string" && payload.tag ? { tag: payload.tag } : {}),
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl = event.notification?.data?.url;
+  const targetUrl =
+    typeof rawUrl === "string" && rawUrl.startsWith("/") && !rawUrl.startsWith("//")
+      ? rawUrl
+      : "/";
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        try {
+          const clientUrl = new URL(client.url);
+          if (clientUrl.origin === self.location.origin) {
+            if ("focus" in client) client.focus();
+            if ("navigate" in client) return client.navigate(targetUrl);
+            return undefined;
+          }
+        } catch {}
+      }
+      return self.clients.openWindow(targetUrl);
+    })
   );
 });

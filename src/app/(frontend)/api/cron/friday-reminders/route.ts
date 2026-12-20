@@ -3,6 +3,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { getPayloadClient } from "@/lib/payload";
 import { sendMail } from "@/lib/app/mail";
+import { sendPushToUser } from "@/lib/app/web-push";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
 import {
   buildFridayReminderEmail,
@@ -193,6 +194,14 @@ export async function GET(req: Request) {
       sent++;
       const nowIso = new Date().toISOString();
       if (r.userId !== undefined) {
+        try {
+          await sendPushToUser(r.userId, {
+            title: "Aayah Studio",
+            body: "Today's Friday reminder has been sent to your email.",
+            url: `/quran/${featured.surah}#ayah-${featured.ayah}`,
+            tag: `friday-mail-${todayKey}`,
+          });
+        } catch {}
         try {
           await payload.update({
             collection: "users",

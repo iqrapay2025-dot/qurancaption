@@ -5,6 +5,7 @@ import { getAdhkarByCategory } from "@/lib/adhkar/data";
 import { normalizeNewsletterEmail } from "@/lib/app/blog-newsletter";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
 import { sendMail } from "@/lib/app/mail";
+import { sendPushToUser } from "@/lib/app/web-push";
 import {
   buildRamadanDailyEmail,
   buildRamadanUnsubscribeUrl,
@@ -162,6 +163,14 @@ export async function GET(req: Request) {
       sent++;
       const nowIso = new Date().toISOString();
       if (r.userId !== undefined) {
+        try {
+          await sendPushToUser(r.userId, {
+            title: "Aayah Studio",
+            body: "Today's Ramadan reminder has been sent to your email.",
+            url: "/ramadan",
+            tag: `ramadan-mail-${todayKey}`,
+          });
+        } catch {}
         try {
           await payload.update({
             collection: "users",

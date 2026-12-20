@@ -1,9 +1,24 @@
 import { csrf, ok } from "@/lib/app/http";
 import { clearSession, currentUser, readSessionTokenMeta } from "@/lib/app/session";
+import { deleteSubscriptionByEndpoint, isValidPushEndpoint } from "@/lib/app/web-push";
 import { getPayloadClient } from "@/lib/payload";
 
 export async function POST(req: Request) {
   const bad = csrf(req); if (bad) return bad;
+
+  // Delete this device's push subscription so the next person on the device
+  // does not receive the previous user's notifications.
+  try {
+    const text = await req.text();
+    if (text) {
+      const body = JSON.parse(text) as { pushEndpoint?: unknown };
+      if (isValidPushEndpoint(body?.pushEndpoint)) {
+        await deleteSubscriptionByEndpoint(body.pushEndpoint);
+      }
+    }
+  } catch {
+    // Non-fatal: still revoke session and clear cookie.
+  }
 
   // Revoke the active session server-side from users.sessions before clearing cookie.
   try {

@@ -35,6 +35,8 @@ import { PlannerPlan, LessonSize } from "@/lib/planner/types";
 import { getPaceEstimate } from "@/lib/planner/pace";
 import { DEFAULT_RECITER, type Reciter } from "@/lib/quran/types";
 import { PlannerShell } from "./PlannerShell";
+import { PushNotificationsCard } from "@/components/PushNotificationsCard";
+import { syncPushSchedule } from "@/lib/app/push-schedule-sync";
 
 export function PlannerSettings() {
   const router = useRouter();
@@ -92,6 +94,7 @@ export function PlannerSettings() {
     try {
       localStorage.setItem("qcs-quran-reciter", String(selectedReciterId));
     } catch {}
+    void syncPushSchedule(undefined, true);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
   };
@@ -130,16 +133,6 @@ export function PlannerSettings() {
     clearAllPlannerData();
     setShowDeleteModal(false);
     router.push("/planner");
-  };
-
-  const handleRequestNotification = async () => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    const perm = await Notification.requestPermission();
-    if (perm === "granted") {
-      setReminders({ ...reminders, browserNotifications: true });
-    } else {
-      setReminders({ ...reminders, browserNotifications: false });
-    }
   };
 
   return (
@@ -407,25 +400,18 @@ export function PlannerSettings() {
           />
         </div>
 
-        {/* Browser Notifications */}
-        <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
-          <div>
-            <span className="font-bold text-foreground block">Browser Notifications (In-App)</span>
-            <span className="text-muted-foreground">
-              Alerts while Aayah Studio is open in your browser. Background push when closed is not yet available.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleRequestNotification}
-            className={`px-3 py-1 rounded-lg border text-xs font-semibold ${
-              reminders.browserNotifications
-                ? "bg-emerald-600 text-white border-emerald-600"
-                : "bg-background border-border text-foreground hover:bg-muted"
-            }`}
-          >
-            {reminders.browserNotifications ? "Enabled ✓" : "Enable"}
-          </button>
+        {/* Real Push Notifications */}
+        <div className="pt-2 border-t border-border">
+          <PushNotificationsCard
+            compact
+            onStatusChange={(subscribed) =>
+              setReminders((prev) =>
+                prev.browserNotifications === subscribed
+                  ? prev
+                  : { ...prev, browserNotifications: subscribed }
+              )
+            }
+          />
         </div>
       </div>
 

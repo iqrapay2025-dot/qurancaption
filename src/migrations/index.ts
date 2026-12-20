@@ -17,6 +17,8 @@ import * as migration_20261130_152000_backfill_newsletter_subscribers_from_users
 import * as migration_20261201_040000_blog_engagement from './20261201_040000_blog_engagement';
 import * as migration_20261201_130000_add_ramadan_daily_reminder from './20261201_130000_add_ramadan_daily_reminder';
 import * as migration_20261202_130000_audit_indexes_and_post_likes_rel from './20261202_130000_audit_indexes_and_post_likes_rel';
+import * as migration_20261220_061500_add_push_subscriptions from './20261220_061500_add_push_subscriptions';
+import * as migration_20261220_063500_push_schedules from './20261220_063500_push_schedules';
 
 export const migrations = [
   {
@@ -113,5 +115,15 @@ export const migrations = [
     up: migration_20261202_130000_audit_indexes_and_post_likes_rel.up,
     down: migration_20261202_130000_audit_indexes_and_post_likes_rel.down,
     name: '20261202_130000_audit_indexes_and_post_likes_rel',
+  },
+  {
+    up: migration_20261220_061500_add_push_subscriptions.up,
+    down: migration_20261220_061500_add_push_subscriptions.down,
+    name: '20261220_061500_add_push_subscriptions',
+  },
+  {
+    up: migration_20261220_063500_push_schedules.up,
+    down: migration_20261220_063500_push_schedules.down,
+    name: '20261220_063500_push_schedules',
   },
 ];

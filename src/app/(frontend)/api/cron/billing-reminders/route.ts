@@ -3,6 +3,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { getPayloadClient } from "@/lib/payload";
 import { sendMail } from "@/lib/app/mail";
+import { sendPushToUser } from "@/lib/app/web-push";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
 import { renderBillingReminderEmailHtml } from "@/lib/app/email-templates";
 
@@ -74,6 +75,15 @@ export async function GET(req: Request) {
         if (!sent) {
           console.error("[cron] reminder email failed for", u.id);
           await releaseEvent(reminderKey);
+        } else {
+          try {
+            await sendPushToUser(u.id, {
+              title: "Aayah Studio",
+              body: "Today's Pro reminder has been sent to your email.",
+              url: "/#/settings",
+              tag: `billing-mail-${proUntil}`,
+            });
+          } catch {}
         }
       } catch (e) {
         console.error("[cron] reminder send threw for", u.id, e instanceof Error ? e.message : e);

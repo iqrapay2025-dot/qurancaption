@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getPayloadClient } from "@/lib/payload";
 import { sendMail } from "@/lib/app/mail";
+import { sendPushToUser } from "@/lib/app/web-push";
 import { claimEvent, releaseEvent, siteUrl } from "@/lib/app/billing";
 import { isPostLive } from "@/lib/blog/utils";
 import {
@@ -201,6 +202,14 @@ export async function GET(req: Request) {
         } catch {}
       }
       if (r.userId !== undefined) {
+        try {
+          await sendPushToUser(r.userId, {
+            title: "Aayah Studio",
+            body: "Today's weekly newsletter has been sent to your email.",
+            url: "/blog",
+            tag: `blog-mail-${todayKey}`,
+          });
+        } catch {}
         try {
           await payload.update({
             collection: "users",

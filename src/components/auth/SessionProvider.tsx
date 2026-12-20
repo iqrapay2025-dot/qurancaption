@@ -95,8 +95,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
         if (!opts?.skipRemote) {
           broadcastAuthEvent({ type: "logout", reason: opts?.reason ?? "user" });
+          let pushEndpoint: string | null = null;
           try {
-            await appFetch("/api/app/auth/logout", { method: "POST", body: {} });
+            if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+              const sub = await reg?.pushManager.getSubscription();
+              if (sub) {
+                pushEndpoint = sub.endpoint;
+                await sub.unsubscribe().catch(() => {});
+              }
+            }
+          } catch {}
+          try {
+            await appFetch("/api/app/auth/logout", {
+              method: "POST",
+              body: pushEndpoint ? { pushEndpoint } : {},
+            });
           } catch {}
         }
       } finally {

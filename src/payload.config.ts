@@ -18,6 +18,7 @@ import { UsageAutoTime } from './collections/UsageAutoTime'
 import { Posts } from './collections/Posts'
 import { PostLikes } from './collections/PostLikes'
 import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
+import { PushSubscriptions } from './collections/PushSubscriptions'
 import { createPayloadEmailAdapter } from './lib/app/payload-email-adapter'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -112,6 +113,7 @@ export default buildConfig({
     Posts,
     PostLikes,
     NewsletterSubscribers,
+    PushSubscriptions,
   ],
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   localization: { locales: [{ code: 'en', label: 'English' }], fallback: true, defaultLocale: 'en' },
