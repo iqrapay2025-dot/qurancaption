@@ -62,7 +62,14 @@ export function Reader({ chapter, initialVerses }: Props) {
     id: 1,
     name: "Mishari Rashid al-`Afasy",
   });
+  const [mistakeReportHref, setMistakeReportHref] = useState(() =>
+    buildMistakeReportMailto("")
+  );
   const tafsirButtonRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+
+  useEffect(() => {
+    setMistakeReportHref(buildMistakeReportMailto(window.location.href));
+  }, [chapter.id]);
   const playerRef = useRef<AudioPlayerHandle>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingHashAyahRef = useRef<number | null>(null);
@@ -655,7 +662,7 @@ export function Reader({ chapter, initialVerses }: Props) {
         <div className="mt-4 pt-3 border-t border-border/60 text-center text-xs text-muted-foreground">
           Notice an error in text or audio?{" "}
           <a
-            href={buildMistakeReportMailto()}
+            href={mistakeReportHref}
             className="text-primary underline hover:text-foreground transition-colors"
           >
             Report a mistake

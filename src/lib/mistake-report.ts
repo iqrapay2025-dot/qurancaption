@@ -7,7 +7,7 @@ import { SITE } from "./site";
 export function buildMistakeReportMailto(pageUrl?: string): string {
   const email = SITE.email;
   const subject = "Mistake report";
-  const url = pageUrl || (typeof window !== "undefined" ? window.location.href : "");
+  const url = pageUrl !== undefined ? pageUrl : (typeof window !== "undefined" ? window.location.href : "");
   const body = `Tell us what you found and where.\n\nPage: ${url}`;
 
   const query = new URLSearchParams();

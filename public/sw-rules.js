@@ -55,6 +55,14 @@ function shouldCache(request) {
     return true;
   }
 
+  // NEVER cache Next.js dev chunks on localhost/127.0.0.1 (causes infinite HMR reload loops)
+  if (
+    pathname.startsWith("/_next/static/") &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+  ) {
+    return false;
+  }
+
   // Cache static assets: /_next/static, /brand, /fonts, /icon-*, font files, apple-touch-icon
   if (
     pathname.startsWith("/_next/static/") ||

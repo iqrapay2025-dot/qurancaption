@@ -459,13 +459,81 @@ const TRANSLATION_META: Record<string, { name: string; author: string; language:
   spanish: { name: "Spanish", author: "", language: "spanish" },
   malay: { name: "Malay", author: "", language: "malay" },
   bosnian: { name: "Bosnian", author: "", language: "bosnian" },
+  yoruba_mikail: {
+    name: "Yoruba (Abu Rahmah / Mikail)",
+    author: "Shaykh Abu Rahmah Ibrahim Muhammad / Dr. Mikail",
+    language: "yoruba",
+  },
+  hausa_gummi: {
+    name: "Hausa (Abubakar Gumi)",
+    author: "Abubakar Mahmoud Gumi",
+    language: "hausa",
+  },
 };
+
+export const QURANENC_TRANSLATION_KEYS = new Set<string>([
+  "yoruba_mikail",
+  "hausa_gummi",
+]);
+
+/**
+ * Strips inline bracketed footnote numbers like `[1]` from QuranEnc translations
+ * so reader text and video captions stay clean.
+ */
+export function cleanQuranEncTranslation(raw: string): string {
+  return raw
+    .replace(/\[\d+\]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .trim();
+}
+
+async function getQuranEncSurah(key: string, surah: number): Promise<Map<number, string>> {
+  assertSurah(surah);
+  return cached(`quranenc:${key}:${surah}`, DAY, async () => {
+    const url = `https://quranenc.com/api/v1/translation/sura/${encodeURIComponent(key)}/${surah}`;
+    const res = await fetch(url, {
+      headers: { accept: "application/json", "User-Agent": "AayahStudio/1.0" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      throw new ApiError("upstream", `QuranEnc returned HTTP ${res.status}.`, 502);
+    }
+    const body = (await res.json()) as {
+      result?: Array<{ aya?: string | number; translation?: string }>;
+    };
+    const map = new Map<number, string>();
+    if (Array.isArray(body?.result)) {
+      for (const row of body.result) {
+        const ayahNum = Number(row?.aya);
+        if (Number.isInteger(ayahNum) && ayahNum > 0 && typeof row?.translation === "string") {
+          map.set(ayahNum, cleanQuranEncTranslation(row.translation));
+        }
+      }
+    }
+    return map;
+  }, 250);
+}
+
+function appendQuranEncTranslations(list: TranslationRes[]): TranslationRes[] {
+  const existing = new Set(list.map((t) => t.id));
+  const out = [...list];
+  for (const key of QURANENC_TRANSLATION_KEYS) {
+    if (!existing.has(key) && TRANSLATION_META[key]) {
+      out.push({ id: key, ...TRANSLATION_META[key] });
+    }
+  }
+  return out;
+}
 
 export async function getTranslations() {
   return cached("translations", DAY, async () => {
     const local = readLocalSnapshot<{ translations: TranslationRes[]; attribution: string | null }>("translations.json");
     if (local && Array.isArray(local.translations) && local.translations.length > 0) {
-      return local;
+      return {
+        translations: appendQuranEncTranslations(local.translations),
+        attribution: local.attribution,
+      };
     }
     const d = await ummah<{ translations_available: unknown; attribution?: string }>("/quran");
     need(Array.isArray(d.translations_available), 0);
@@ -473,7 +541,10 @@ export async function getTranslations() {
       .filter((k): k is string => typeof k === "string")
       .map((k) => ({ id: k, ...(TRANSLATION_META[k] ?? { name: k.replace(/_/g, " "), author: "", language: "other" }) }));
     need(translations.length > 0, 0);
-    return { translations, attribution: typeof d.attribution === "string" ? d.attribution : null };
+    return {
+      translations: appendQuranEncTranslations(translations),
+      attribution: typeof d.attribution === "string" ? d.attribution : null,
+    };
   });
 }
 
@@ -882,13 +953,38 @@ export async function getVerses(surah: number, from: number, to: number, keys: s
   const all = await getSurah(surah);
   if (from > all.length) throw new ApiError("bad_request", `Surah ${surah} has only ${all.length} verses.`, 400);
   const want = new Set(keys);
+  const externalKeys = keys.filter((k) => QURANENC_TRANSLATION_KEYS.has(k));
+  const externalMaps = new Map<string, Map<number, string>>();
+  if (externalKeys.length > 0) {
+    await Promise.all(
+      externalKeys.map(async (k) => {
+        try {
+          externalMaps.set(k, await getQuranEncSurah(k, surah));
+        } catch (e) {
+          console.error(
+            "[quran-api] quranenc unavailable:",
+            k,
+            surah,
+            e instanceof Error ? e.message : "error"
+          );
+        }
+      })
+    );
+  }
   let taj: Map<string, [string, string?][]> | null = null;
   if (tajweed) {
     try { taj = await getTajweed(surah); }
     catch (e) { console.error("[quran-api] tajweed unavailable, surah", surah, e instanceof Error ? e.message : "error"); }
   }  const verses = all
     .filter((v) => v.n >= from && v.n <= to)
-    .map((v) => ({ ...v, translations: Object.fromEntries(Object.entries(v.translations).filter(([k]) => want.has(k))), ...(taj?.get(v.key) ? { tajweed: taj.get(v.key) } : {}) }));
+    .map((v) => {
+      const merged = Object.fromEntries(Object.entries(v.translations).filter(([k]) => want.has(k)));
+      for (const [k, map] of externalMaps.entries()) {
+        const text = map.get(v.n);
+        if (text) merged[k] = text;
+      }
+      return { ...v, translations: merged, ...(taj?.get(v.key) ? { tajweed: taj.get(v.key) } : {}) };
+    });
   return { verses };
 }
 

@@ -1,7 +1,7 @@
 // public/sw.js
 importScripts("/sw-rules.js");
 
-const APP_CACHE = "ayah-studio-v18";
+const APP_CACHE = "ayah-studio-v19";
 const OFFLINE_PAGES_CACHE = "ayah-studio-pages-v1";
 const OFFLINE_ASSETS_CACHE = "ayah-studio-offline-v1";
 const KEEP_CACHES = new Set([APP_CACHE, OFFLINE_PAGES_CACHE, OFFLINE_ASSETS_CACHE]);

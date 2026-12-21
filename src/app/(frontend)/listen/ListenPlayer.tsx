@@ -538,46 +538,48 @@ export function ListenPlayer() {
         aria-label="Audio player"
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-card/95 backdrop-blur-md shadow-2xl px-3 sm:px-4 py-2 sm:py-3 transition-transform pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       >
-        <div className="mx-auto max-w-6xl flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 w-full">
-          {/* Top row on mobile / Left column on desktop: Surah Info */}
-          <div className="flex items-center justify-between md:justify-start gap-2 sm:gap-3 min-w-0 md:w-64 shrink-0">
-            <div className="flex flex-col min-w-0 truncate">
-              <div className="flex items-center gap-1.5 truncate">
-                <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
-                  {currentChapter ? `${currentChapter.id}. ${currentChapter.nameSimple}` : "Quran Recitation"}
-                </span>
-                {currentChapter?.nameArabic && (
-                  <span className="text-xs font-quran text-foreground/80 hidden sm:inline shrink-0">
-                    {currentChapter.nameArabic}
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] text-muted-foreground truncate">
-                {currentReciter?.name || "Reciter"}
-              </span>
-            </div>
-
-            {loading && (
-              <div className="shrink-0 flex items-center gap-1">
-                <BadgeLoader size="inline" className="scale-75" />
-              </div>
-            )}
-          </div>
-
-          {/* Error notice in player bar */}
-          {error ? (
-            <div className="flex flex-1 items-center justify-center gap-3 py-1 text-xs text-red-600 dark:text-red-400 font-medium">
-              <span>{error}</span>
+        <div className="mx-auto max-w-6xl flex flex-col gap-2 w-full">
+          {/* Compact error notice above controls so seek, mute, and volume stay visible */}
+          {error && (
+            <div className="flex items-center justify-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs text-red-600 dark:text-red-400 font-medium">
+              <span className="truncate">{error}</span>
               <button
                 type="button"
                 onClick={retry}
-                className="rounded-sm border border-border bg-card px-2 py-0.5 text-xs text-foreground hover:bg-muted font-normal focus-visible:outline-2 focus-visible:outline-ring"
+                className="shrink-0 rounded-sm border border-border bg-card px-2 py-0.5 text-xs text-foreground hover:bg-muted font-normal focus-visible:outline-2 focus-visible:outline-ring"
               >
                 Retry
               </button>
             </div>
-          ) : (
-            /* Center Controls & Seek Bar */
+          )}
+
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-4 w-full">
+            {/* Top row on mobile / Left column on desktop: Surah Info */}
+            <div className="flex items-center justify-between md:justify-start gap-2 sm:gap-3 min-w-0 md:w-64 shrink-0">
+              <div className="flex flex-col min-w-0 truncate">
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
+                    {currentChapter ? `${currentChapter.id}. ${currentChapter.nameSimple}` : "Quran Recitation"}
+                  </span>
+                  {currentChapter?.nameArabic && (
+                    <span className="text-xs font-quran text-foreground/80 hidden sm:inline shrink-0">
+                      {currentChapter.nameArabic}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] text-muted-foreground truncate">
+                  {currentReciter?.name || "Reciter"}
+                </span>
+              </div>
+
+              {loading && (
+                <div className="shrink-0 flex items-center gap-1">
+                  <BadgeLoader size="inline" className="scale-75" />
+                </div>
+              )}
+            </div>
+
+            {/* Center Controls & Seek Bar (always visible) */}
             <div data-tour="listen-playback-controls" className="flex flex-1 flex-col items-center gap-1 min-w-0 w-full">
               {/* Control buttons: Prev, Play/Pause, Next */}
               <div className="flex items-center gap-4">
@@ -617,8 +619,9 @@ export function ListenPlayer() {
                 <input
                   type="range"
                   min={0}
-                  max={duration || 100}
-                  value={currentTime}
+                  max={duration > 0 ? duration : 100}
+                  step={0.5}
+                  value={Math.min(currentTime, duration > 0 ? duration : 100)}
                   onChange={(e) => seek(Number(e.target.value))}
                   aria-label="Seek time"
                   className="h-1.5 w-full cursor-pointer accent-primary rounded-lg bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring"
@@ -628,115 +631,115 @@ export function ListenPlayer() {
                 </span>
               </div>
             </div>
-          )}
 
-          {/* Right side controls: Offline Download, Speed, Repeat, Sleep Timer, Volume */}
-          <div data-tour="listen-extra-controls" className="flex items-center justify-center md:justify-end gap-1.5 sm:gap-2 w-full md:w-auto shrink-0">
-            {/* Offline download button */}
-            <OfflineAudioButton
-              surah={surah}
-              reciterId={reciterId}
-              reciterName={currentReciter?.name || "Reciter"}
-              audioUrl={
-                currentReciter?.server
-                  ? buildListenAudioUrl(currentReciter.server, surah)
-                  : audioUrl && !audioUrl.startsWith("blob:")
-                  ? audioUrl
-                  : null
-              }
-              isDownloadedOverride={isRowAudioDownloaded(surah, reciterId)}
-              onStatusChange={refreshOfflineKeys}
-            />
+            {/* Right side controls: Offline Download, Speed, Repeat, Sleep Timer, Volume */}
+            <div data-tour="listen-extra-controls" className="flex flex-wrap items-center justify-center md:justify-end gap-1.5 sm:gap-2 w-full md:w-auto shrink-0">
+              {/* Offline download button */}
+              <OfflineAudioButton
+                surah={surah}
+                reciterId={reciterId}
+                reciterName={currentReciter?.name || "Reciter"}
+                audioUrl={
+                  currentReciter?.server
+                    ? buildListenAudioUrl(currentReciter.server, surah)
+                    : audioUrl && !audioUrl.startsWith("blob:")
+                    ? audioUrl
+                    : null
+                }
+                isDownloadedOverride={isRowAudioDownloaded(surah, reciterId)}
+                onStatusChange={refreshOfflineKeys}
+              />
 
-            {/* Speed button */}
-            <button
-              type="button"
-              onClick={cycleSpeed}
-              title={`Playback speed: ${speed}x`}
-              aria-label={`Playback speed: ${speed}x`}
-              className="rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-mono font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
-            >
-              {speed}x
-            </button>
-
-            {/* Repeat button */}
-            <button
-              type="button"
-              onClick={cycleRepeat}
-              title={`Repeat: ${repeatMode}`}
-              aria-label={`Repeat mode: ${repeatMode}`}
-              className={`grid size-8 place-items-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation ${
-                repeatMode !== "off"
-                  ? "border-primary/50 bg-primary/10 text-primary font-bold"
-                  : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
-              }`}
-            >
-              {repeatMode === "surah" ? <Repeat1 size={15} /> : <Repeat size={15} />}
-            </button>
-
-            {/* Sleep timer button with menu */}
-            <div className="relative">
+              {/* Speed button */}
               <button
                 type="button"
-                onClick={() => setSleepMenuOpen((prev) => !prev)}
-                title={sleepTimerMinutes ? `Sleep timer: ${sleepTimerMinutes}m` : "Sleep timer"}
-                aria-label={sleepTimerMinutes ? `Sleep timer: ${sleepTimerMinutes}m` : "Sleep timer"}
-                className={`flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation ${
-                  sleepTimerMinutes
-                    ? "border-primary/50 bg-primary/10 text-primary font-semibold"
+                onClick={cycleSpeed}
+                title={`Playback speed: ${speed}x`}
+                aria-label={`Playback speed: ${speed}x`}
+                className="rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-mono font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+              >
+                {speed}x
+              </button>
+
+              {/* Repeat button */}
+              <button
+                type="button"
+                onClick={cycleRepeat}
+                title={`Repeat: ${repeatMode}`}
+                aria-label={`Repeat mode: ${repeatMode}`}
+                className={`grid size-8 place-items-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation ${
+                  repeatMode !== "off"
+                    ? "border-primary/50 bg-primary/10 text-primary font-bold"
                     : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
                 }`}
               >
-                <Clock size={14} />
-                {sleepTimerMinutes ? <span>{sleepTimerMinutes}m</span> : null}
+                {repeatMode === "surah" ? <Repeat1 size={15} /> : <Repeat size={15} />}
               </button>
 
-              {sleepMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Sleep timer options"
-                  className="absolute bottom-full right-0 mb-2 w-32 rounded-sm border border-border bg-card p-1 shadow-lg z-50 text-xs"
+              {/* Sleep timer button with menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSleepMenuOpen((prev) => !prev)}
+                  title={sleepTimerMinutes ? `Sleep timer: ${sleepTimerMinutes}m` : "Sleep timer"}
+                  aria-label={sleepTimerMinutes ? `Sleep timer: ${sleepTimerMinutes}m` : "Sleep timer"}
+                  className={`flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation ${
+                    sleepTimerMinutes
+                      ? "border-primary/50 bg-primary/10 text-primary font-semibold"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
                 >
-                  {[null, 15, 30, 60].map((min) => (
-                    <button
-                      key={String(min)}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setSleepTimer(min);
-                        setSleepMenuOpen(false);
-                      }}
-                      className={`w-full rounded-sm px-2.5 py-1.5 text-left font-medium transition-colors hover:bg-muted ${
-                        sleepTimerMinutes === min ? "text-primary font-bold bg-muted/60" : "text-foreground"
-                      }`}
-                    >
-                      {min === null ? "Off" : `${min} minutes`}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                  <Clock size={14} />
+                  {sleepTimerMinutes ? <span>{sleepTimerMinutes}m</span> : null}
+                </button>
 
-            {/* Volume control */}
-            <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-border/60">
-              <button
-                type="button"
-                aria-label={isMuted || volume === 0 ? "Unmute" : "Mute"}
-                onClick={toggleMute}
-                className="grid size-7 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring rounded-sm touch-manipulation"
-              >
-                {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={isMuted ? 0 : volume}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                aria-label="Volume slider"
-                className="h-1.5 w-14 sm:w-16 cursor-pointer accent-primary rounded bg-muted focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
-              />
+                {sleepMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Sleep timer options"
+                    className="absolute bottom-full right-0 mb-2 w-32 rounded-sm border border-border bg-card p-1 shadow-lg z-50 text-xs"
+                  >
+                    {[null, 15, 30, 60].map((min) => (
+                      <button
+                        key={String(min)}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setSleepTimer(min);
+                          setSleepMenuOpen(false);
+                        }}
+                        className={`w-full rounded-sm px-2.5 py-1.5 text-left font-medium transition-colors hover:bg-muted ${
+                          sleepTimerMinutes === min ? "text-primary font-bold bg-muted/60" : "text-foreground"
+                        }`}
+                      >
+                        {min === null ? "Off" : `${min} minutes`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Volume control */}
+              <div className="flex items-center gap-1 pl-1.5 sm:pl-2 border-l border-border/60">
+                <button
+                  type="button"
+                  aria-label={isMuted || volume === 0 ? "Unmute" : "Mute"}
+                  onClick={toggleMute}
+                  className="grid size-7 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring rounded-sm touch-manipulation"
+                >
+                  {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                  aria-label="Volume slider"
+                  className="h-1.5 w-16 sm:w-20 cursor-pointer accent-primary rounded bg-muted focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+                />
+              </div>
             </div>
           </div>
         </div>

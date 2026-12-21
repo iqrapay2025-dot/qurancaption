@@ -73,6 +73,8 @@ export const VALID_TRANSLATION_KEYS = [
   "spanish",
   "malay",
   "bosnian",
+  "yoruba_mikail",
+  "hausa_gummi",
 ] as const;
 
 export type TranslationKey = (typeof VALID_TRANSLATION_KEYS)[number];

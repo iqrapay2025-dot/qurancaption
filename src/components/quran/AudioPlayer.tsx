@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useImperativeHandle, forwardRef, useCallback, useMemo } from "react";
-import { Play, Pause, SkipBack, SkipForward, AlertCircle, Loader2, Search, ChevronDown, Check, X } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, AlertCircle, Loader2, Search, ChevronDown, Check, X, Volume2, VolumeX } from "lucide-react";
 import type { Chapter } from "@/lib/quran/server";
 import { DEFAULT_RECITER, type AyahFile, type SurahAudio, type Reciter } from "@/lib/quran/types";
 import { findStartIndex, nextFile, prevFile, shouldAdvanceAyah, type PlaybackScope } from "@/lib/quran/player";
+import { formatTime } from "@/lib/listen/player";
 import audioCoverage from "@/lib/quran/audio-coverage.json";
 import { registerAudioPlayback, notifyAudioPlaybackStarted } from "@/lib/audio/single-audio";
 import { getOfflineSurahAudio } from "@/lib/offline/db";
@@ -64,6 +65,22 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
   const [currentAyah, setCurrentAyah] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(0);
+  const [volume, setVolumeState] = useState<number>(() => {
+    if (typeof window === "undefined") return 1;
+    try {
+      const raw = localStorage.getItem("qcs-quran-volume");
+      if (raw !== null && raw.trim() !== "") {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return 1;
+  });
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [playbackScope, setPlaybackScope] = useState<PlaybackScope>("single");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
@@ -132,6 +149,14 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
 
   const currentReciterRef = useRef<number>(reciterId);
   currentReciterRef.current = reciterId;
+
+  const volumeRef = useRef<number>(volume);
+  volumeRef.current = volume;
+
+  const isMutedRef = useRef<boolean>(isMuted);
+  isMutedRef.current = isMuted;
+
+  const lastTimeUiUpdateRef = useRef<number>(0);
 
   const loadedVerseKeyRef = useRef<string | null>(null);
   const savedTimeRef = useRef<number>(0);
@@ -251,11 +276,85 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     notifyAudioPlaybackStarted("reader");
   }, []);
 
+  // Sync volume & mute state to the audio element
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = isMuted ? 0 : volume;
+    audio.muted = isMuted || volume === 0;
+  }, [volume, isMuted]);
+
+  const handleVolumeChange = useCallback((newVol: number) => {
+    const clamped = Math.max(0, Math.min(1, newVol));
+    setVolumeState(clamped);
+    volumeRef.current = clamped;
+    setIsMuted(clamped === 0);
+    isMutedRef.current = clamped === 0;
+    if (audioRef.current) {
+      audioRef.current.volume = clamped;
+      audioRef.current.muted = clamped === 0;
+    }
+    try {
+      localStorage.setItem("qcs-quran-volume", String(clamped));
+    } catch {}
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    if (isMutedRef.current || volumeRef.current === 0) {
+      const targetVol = volumeRef.current > 0 ? volumeRef.current : 1;
+      setIsMuted(false);
+      isMutedRef.current = false;
+      if (volumeRef.current === 0) {
+        setVolumeState(targetVol);
+        volumeRef.current = targetVol;
+        try {
+          localStorage.setItem("qcs-quran-volume", String(targetVol));
+        } catch {}
+      }
+      if (audioRef.current) {
+        audioRef.current.muted = false;
+        audioRef.current.volume = targetVol;
+      }
+    } else {
+      setIsMuted(true);
+      isMutedRef.current = true;
+      if (audioRef.current) {
+        audioRef.current.muted = true;
+      }
+    }
+  }, []);
+
+  const handleSeek = useCallback(
+    (seconds: number) => {
+      if (!Number.isFinite(seconds)) return;
+      const audio = audioRef.current;
+      const maxDur =
+        audio && Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : knownDurationRef.current;
+      const clamped = maxDur > 0 ? Math.max(0, Math.min(seconds, maxDur)) : Math.max(0, seconds);
+      savedTimeRef.current = clamped;
+      setCurrentTime(clamped);
+      if (audio && audio.readyState >= 1) {
+        pendingSeekRef.current = null;
+        try {
+          audio.currentTime = clamped;
+        } catch {}
+      } else {
+        pendingSeekRef.current = clamped;
+      }
+      persistReaderProgress(currentAyahRef.current, clamped);
+    },
+    [persistReaderProgress]
+  );
+
   // Fetch audio for given surah and reciter
-  const fetchAudioData = useCallback(async (surah: number, reciter: number): Promise<SurahAudio | null> => {
+  const fetchAudioData = useCallback(async (surah: number, reciter: number, opts?: { silent?: boolean }): Promise<SurahAudio | null> => {
     const seq = ++fetchSeqRef.current;
-    setIsLoading(true);
-    setErrorMsg(null);
+    if (!opts?.silent) {
+      setIsLoading(true);
+      setErrorMsg(null);
+    }
     try {
       // 1. Check offline storage first
       try {
@@ -284,9 +383,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
 
       // 2. Fall back to online API
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setErrorMsg("Verse audio for this Surah is not downloaded offline yet. Tap Download offline while connected.");
-        setIsPlaying(false);
-        onActiveAyahChange(null);
+        if (!opts?.silent) {
+          setErrorMsg("Verse audio for this Surah is not downloaded offline yet. Tap Download offline while connected.");
+          setIsPlaying(false);
+          onActiveAyahChange(null);
+        }
         return null;
       }
 
@@ -303,16 +404,28 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       return data;
     } catch {
       if (seq !== fetchSeqRef.current) return null;
-      setErrorMsg("Failed to load recitation audio");
-      setIsPlaying(false);
-      onActiveAyahChange(null);
+      if (!opts?.silent) {
+        setErrorMsg("Failed to load recitation audio");
+        setIsPlaying(false);
+        onActiveAyahChange(null);
+      }
       return null;
     } finally {
-      if (seq === fetchSeqRef.current) {
+      if (seq === fetchSeqRef.current && !opts?.silent) {
         setIsLoading(false);
       }
     }
   }, [onActiveAyahChange]);
+
+  // Prefetch surah audio manifest on mount/surah/reciter change so first Play click
+  // runs synchronously inside the user gesture (prevents mobile autoplay blocks).
+  useEffect(() => {
+    const existing = audioDataRef.current;
+    if (existing && existing.surah === chapter.id && existing.reciterId === reciterId) {
+      return;
+    }
+    void fetchAudioData(chapter.id, reciterId, { silent: true });
+  }, [chapter.id, reciterId, fetchAudioData]);
 
   // Play a specific ayah
   const playAyah = useCallback(
@@ -356,6 +469,8 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
         needsReloadRef.current = false;
         knownDurationRef.current = 0;
         autoRetryCountRef.current = 0;
+        setCurrentTime(0);
+        setDuration(0);
       }
       clearStallWatchdog();
 
@@ -431,6 +546,9 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
 
       if (startPlaying) {
         try {
+          audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+          audio.muted = isMutedRef.current || volumeRef.current === 0;
+          notifyAudioPlaybackStarted("reader");
           await audio.play();
           setIsPlaying(true);
           onActiveAyahChange(ayahNum);
@@ -573,6 +691,10 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     }
     savedTimeRef.current = audio.currentTime;
     const now = performance.now();
+    if (now - lastTimeUiUpdateRef.current >= 200) {
+      lastTimeUiUpdateRef.current = now;
+      setCurrentTime(audio.currentTime);
+    }
     if (now - lastSavedAtRef.current >= 2000) {
       lastSavedAtRef.current = now;
       persistReaderProgress(currentAyahRef.current, audio.currentTime);
@@ -584,6 +706,7 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
     if (!audio) return;
     if (Number.isFinite(audio.duration) && audio.duration > 0) {
       knownDurationRef.current = Math.max(knownDurationRef.current, audio.duration);
+      setDuration(audio.duration);
     }
   }, []);
 
@@ -1073,189 +1196,249 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, Props>(function AudioPl
       <aside
         data-tour="quran-audio-player"
         aria-label="Quran audio player"
-        className="fixed bottom-0 inset-x-0 z-20 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 sm:px-6 sm:py-3 shadow-lg"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2 sm:px-6 sm:py-2.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-lg"
       >
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 sm:gap-4">
-          {/* Left: Current Ayah Label */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span
-              className="font-mono text-xs sm:text-sm font-semibold rounded bg-muted px-2 py-1 text-foreground"
-              aria-label={`Current ayah ${chapter.id}:${currentAyah}`}
-            >
-              {chapter.id}:{currentAyah}
-            </span>
-
-            {isLoading && (
-              <span className="inline-flex items-center text-xs text-muted-foreground gap-1">
-                <Loader2 size={13} className="animate-spin text-primary" />
-                <span className="hidden sm:inline">Loading...</span>
-              </span>
-            )}
-          </div>
-
-          {/* Center: Controls (Prev, Play/Pause, Next) */}
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={handlePrev}
-              disabled={isFirstAyah}
-              aria-label="Previous ayah"
-              className="rounded-full p-1.5 text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <SkipBack size={18} />
-            </button>
-
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              disabled={isLoading}
-              aria-label={isPlaying ? "Pause audio" : "Play audio"}
-              className="flex size-9 sm:size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {isPlaying ? <Pause size={18} /> : <Play size={18} className="translate-x-0.5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={isLastAyah}
-              aria-label="Next ayah"
-              className="rounded-full p-1.5 text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <SkipForward size={18} />
-            </button>
-
-            {/* Scope toggle: Single Ayah vs Entire Surah */}
-            <button
-              type="button"
-              onClick={() => {
-                const nextScope = playbackScope === "single" ? "continuous" : "single";
-                setPlaybackScope(nextScope);
-                playbackScopeRef.current = nextScope;
-              }}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium border transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring ${
-                playbackScope === "continuous"
-                  ? "border-primary/40 bg-primary/10 text-primary font-semibold"
-                  : "border-border bg-muted/60 text-muted-foreground hover:text-foreground"
-              }`}
-              title={
-                playbackScope === "continuous"
-                  ? "Entire Surah: Playing verses continuously"
-                  : "Single Ayah: Playing just one ayah and stopping"
-              }
-              aria-label={`Playback mode: ${playbackScope === "continuous" ? "Entire Surah" : "Single Ayah"}. Click to toggle.`}
-            >
-              <span className="hidden sm:inline">
-                {playbackScope === "continuous" ? "Entire Surah" : "Single Ayah"}
-              </span>
-              <span className="sm:hidden text-[11px] font-mono">
-                {playbackScope === "continuous" ? "All" : "1 Ayah"}
-              </span>
-            </button>
-          </div>
-
-          {/* Right: Searchable Reciter Selector */}
-          <div className="relative flex items-center shrink-0" ref={reciterDropdownRef}>
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={reciterMenuOpen}
-              aria-label="Choose reciter"
-              onClick={() => {
-                const next = !reciterMenuOpen;
-                setReciterMenuOpen(next);
-                if (next) {
-                  setTimeout(() => reciterSearchInputRef.current?.focus(), 50);
-                }
-              }}
-              className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-ring max-w-35 sm:max-w-55 truncate cursor-pointer"
-            >
-              <span className="truncate">
-                {currentReciter?.name || "Choose reciter"}
-              </span>
-              <ChevronDown size={13} className={`shrink-0 text-muted-foreground transition-transform ${reciterMenuOpen ? "rotate-180" : ""}`} />
-            </button>
-
-            {reciterMenuOpen && (
-              <div
-                role="listbox"
-                className="absolute bottom-full right-0 z-50 mb-1.5 w-64 sm:w-72 max-h-72 rounded-md border border-border bg-card shadow-xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
+        <div className="mx-auto flex max-w-5xl flex-col gap-1.5">
+          {/* Short error message with Retry if audio fails */}
+          {errorMsg && (
+            <div className="text-center text-xs text-destructive flex items-center justify-center gap-2">
+              <AlertCircle size={12} className="shrink-0" />
+              <span className="truncate">{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null);
+                  needsReloadRef.current = true;
+                  void playAyah(currentAyah, true, playbackScopeRef.current);
+                }}
+                className="shrink-0 rounded-sm border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
               >
-                {/* Search input header */}
-                <div className="p-2 border-b border-border bg-muted/30 shrink-0">
-                  <div className="relative w-full">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                    <input
-                      ref={reciterSearchInputRef}
-                      type="text"
-                      value={reciterSearch}
-                      onChange={(e) => setReciterSearch(e.target.value)}
-                      placeholder="Search reciters..."
-                      className="w-full rounded-sm border border-border bg-card pl-8 pr-7 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    />
-                    {reciterSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setReciterSearch("")}
-                        aria-label="Clear search"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        <X size={12} />
-                      </button>
-                    )}
-                  </div>
-                </div>
+                Retry
+              </button>
+            </div>
+          )}
 
-                {/* Reciters list */}
-                <div className="overflow-y-auto max-h-56 p-1 divide-y divide-border/20">
-                  {filteredReciters.length > 0 ? (
-                    filteredReciters.map((r) => {
-                      const isSelected = r.id === reciterId;
-                      return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={() => {
-                            handleReciterChange(r.id);
-                            setReciterMenuOpen(false);
-                            setReciterSearch("");
-                          }}
-                          className={`flex items-center justify-between gap-2 w-full px-2.5 py-1.5 text-left rounded-sm transition-colors text-xs cursor-pointer ${
-                            isSelected
-                              ? "bg-primary/10 text-primary font-semibold"
-                              : "hover:bg-muted/60 text-foreground"
-                          }`}
-                        >
-                          <div className="flex flex-col min-w-0">
-                            <span className="truncate">{r.name}</span>
-                            {r.style && (
-                              <span className="text-[10px] text-muted-foreground truncate">{r.style}</span>
-                            )}
-                          </div>
-                          {isSelected && <Check size={13} className="shrink-0 text-primary ml-1" />}
-                        </button>
-                      );
-                    })
-                  ) : (
-                    <div className="py-6 text-center text-xs text-muted-foreground">
-                      No reciters found matching &ldquo;{reciterSearch}&rdquo;
-                    </div>
-                  )}
-                </div>
+          {/* Seek Bar Row */}
+          <div className="flex w-full items-center gap-2">
+            <span className="w-9 text-right font-mono text-[10px] sm:text-[11px] text-muted-foreground shrink-0">
+              {formatTime(currentTime)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={duration > 0 ? duration : 100}
+              step={0.1}
+              value={Math.min(currentTime, duration > 0 ? duration : 100)}
+              onChange={(e) => handleSeek(Number(e.target.value))}
+              aria-label="Seek ayah audio"
+              className="h-1.5 w-full cursor-pointer accent-primary rounded-lg bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+            />
+            <span className="w-9 text-left font-mono text-[10px] sm:text-[11px] text-muted-foreground shrink-0">
+              {formatTime(duration)}
+            </span>
+          </div>
+
+          {/* Main Controls Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            {/* Left: Current Ayah Label */}
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                className="font-mono text-xs sm:text-sm font-semibold rounded bg-muted px-2 py-1 text-foreground"
+                aria-label={`Current ayah ${chapter.id}:${currentAyah}`}
+              >
+                {chapter.id}:{currentAyah}
+              </span>
+
+              {isLoading && (
+                <span className="inline-flex items-center text-xs text-muted-foreground gap-1">
+                  <Loader2 size={13} className="animate-spin text-primary" />
+                  <span className="hidden sm:inline">Loading...</span>
+                </span>
+              )}
+            </div>
+
+            {/* Center: Controls (Prev, Play/Pause, Next, Scope) */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={handlePrev}
+                disabled={isFirstAyah}
+                aria-label="Previous ayah"
+                className="rounded-full p-1.5 text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+              >
+                <SkipBack size={18} />
+              </button>
+
+              <button
+                type="button"
+                onClick={togglePlayPause}
+                disabled={isLoading}
+                aria-label={isPlaying ? "Pause audio" : "Play audio"}
+                className="flex size-9 sm:size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+              >
+                {isPlaying ? <Pause size={18} /> : <Play size={18} className="translate-x-0.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={isLastAyah}
+                aria-label="Next ayah"
+                className="rounded-full p-1.5 text-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+              >
+                <SkipForward size={18} />
+              </button>
+
+              {/* Scope toggle: Single Ayah vs Entire Surah */}
+              <button
+                type="button"
+                onClick={() => {
+                  const nextScope = playbackScope === "single" ? "continuous" : "single";
+                  setPlaybackScope(nextScope);
+                  playbackScopeRef.current = nextScope;
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium border transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-ring ${
+                  playbackScope === "continuous"
+                    ? "border-primary/40 bg-primary/10 text-primary font-semibold"
+                    : "border-border bg-muted/60 text-muted-foreground hover:text-foreground"
+                }`}
+                title={
+                  playbackScope === "continuous"
+                    ? "Entire Surah: Playing verses continuously"
+                    : "Single Ayah: Playing just one ayah and stopping"
+                }
+                aria-label={`Playback mode: ${playbackScope === "continuous" ? "Entire Surah" : "Single Ayah"}. Click to toggle.`}
+              >
+                <span className="hidden sm:inline">
+                  {playbackScope === "continuous" ? "Entire Surah" : "Single Ayah"}
+                </span>
+                <span className="sm:hidden text-[11px] font-mono">
+                  {playbackScope === "continuous" ? "All" : "1 Ayah"}
+                </span>
+              </button>
+            </div>
+
+            {/* Right: Mute/Volume + Searchable Reciter Selector */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Mute/Unmute & Volume Slider */}
+              <div className="flex items-center gap-1 pr-1.5 sm:pr-2 border-r border-border/60">
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  aria-label={isMuted || volume === 0 ? "Unmute audio" : "Mute audio"}
+                  title={isMuted || volume === 0 ? "Unmute" : "Mute"}
+                  className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+                >
+                  {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                  aria-label="Volume slider"
+                  className="h-1.5 w-14 sm:w-20 cursor-pointer accent-primary rounded bg-muted focus-visible:outline-2 focus-visible:outline-ring touch-manipulation"
+                />
               </div>
-            )}
+
+              {/* Searchable Reciter Selector */}
+              <div className="relative flex items-center shrink-0" ref={reciterDropdownRef}>
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={reciterMenuOpen}
+                  aria-label="Choose reciter"
+                  onClick={() => {
+                    const next = !reciterMenuOpen;
+                    setReciterMenuOpen(next);
+                    if (next) {
+                      setTimeout(() => reciterSearchInputRef.current?.focus(), 50);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-ring max-w-32 sm:max-w-52 truncate cursor-pointer"
+                >
+                  <span className="truncate">
+                    {currentReciter?.name || "Choose reciter"}
+                  </span>
+                  <ChevronDown size={13} className={`shrink-0 text-muted-foreground transition-transform ${reciterMenuOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {reciterMenuOpen && (
+                  <div
+                    role="listbox"
+                    className="absolute bottom-full right-0 z-50 mb-1.5 w-64 sm:w-72 max-h-72 rounded-md border border-border bg-card shadow-xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
+                  >
+                    {/* Search input header */}
+                    <div className="p-2 border-b border-border bg-muted/30 shrink-0">
+                      <div className="relative w-full">
+                        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                        <input
+                          ref={reciterSearchInputRef}
+                          type="text"
+                          value={reciterSearch}
+                          onChange={(e) => setReciterSearch(e.target.value)}
+                          placeholder="Search reciters..."
+                          className="w-full rounded-sm border border-border bg-card pl-8 pr-7 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        />
+                        {reciterSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setReciterSearch("")}
+                            aria-label="Clear search"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Reciters list */}
+                    <div className="overflow-y-auto max-h-56 p-1 divide-y divide-border/20">
+                      {filteredReciters.length > 0 ? (
+                        filteredReciters.map((r) => {
+                          const isSelected = r.id === reciterId;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                handleReciterChange(r.id);
+                                setReciterMenuOpen(false);
+                                setReciterSearch("");
+                              }}
+                              className={`flex items-center justify-between gap-2 w-full px-2.5 py-1.5 text-left rounded-sm transition-colors text-xs cursor-pointer ${
+                                isSelected
+                                  ? "bg-primary/10 text-primary font-semibold"
+                                  : "hover:bg-muted/60 text-foreground"
+                              }`}
+                            >
+                              <div className="flex flex-col min-w-0">
+                                <span className="truncate">{r.name}</span>
+                                {r.style && (
+                                  <span className="text-[10px] text-muted-foreground truncate">{r.style}</span>
+                                )}
+                              </div>
+                              {isSelected && <Check size={13} className="shrink-0 text-primary ml-1" />}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="py-6 text-center text-xs text-muted-foreground">
+                          No reciters found matching &ldquo;{reciterSearch}&rdquo;
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
-
-        {/* Short error message if audio fails */}
-        {errorMsg && (
-          <div className="mt-1 text-center text-xs text-destructive flex items-center justify-center gap-1">
-            <AlertCircle size={12} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
       </aside>
     </>
   );
